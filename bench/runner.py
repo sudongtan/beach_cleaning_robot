@@ -49,7 +49,8 @@ def parse_seeds(text, default):
 
 
 # bench.yaml components -> `make run` variables (the launched implementations, B4)
-MAKE_VARS = {'locomotion': 'LOCO', 'localization': 'LOC', 'perception': 'PERC', 'classifier': 'CLS'}
+MAKE_VARS = {'locomotion': 'LOCO', 'localization': 'LOC', 'perception': 'PERC', 'classifier': 'CLS',
+             'planner': 'PLANNER'}
 
 
 def make_vars(components):

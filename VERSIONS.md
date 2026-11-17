@@ -29,6 +29,7 @@ Recorded 2026-10-12 on the dev machine (native, no container).
 | vision-msgs | 4.1.1 | `/sim/ground_truth/objects`, `/people` (A1b) |
 | gz-transport-vendor (Python bindings `gz.transport13`, `gz.msgs10`) | 0.0.9 | sim_bridge_gazebo nodes talk to Gazebo directly (A1b); comes with ros-gz |
 | navigation2 (Nav2), incl. `nav2_regulated_pure_pursuit_controller`, `nav2_navfn_planner`, `nav2_velocity_smoother`, `nav2_bt_navigator` | 1.3.13 | navigation (A2): `packages/navigation` |
+| moveit, moveit-py, pilz-industrial-motion-planner (OMPL via moveit-planners-ompl, KDL kinematics) | 2.12.4 | arm paths with `planner:=moveit` (B6): `packages/grasping/grasping/moveit_planner.py` |
 
 ## Python (system, Ubuntu 24.04 packages)
 

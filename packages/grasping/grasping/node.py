@@ -19,7 +19,9 @@ With config `collision` set (B5), every planned move is checked against the robo
 the items in it, the bin and the held item (grasping.collision, ground truth of the items and the
 bin pose of the goal); a failing plan is replanned (next slot, IK restart, lower release) or refused,
 and every rejection is logged. null = off: the plans of 9ac4816.
-Parameters: repo, grasp_mode. Settings: config/grasping.yaml, config/robot_limits.yaml.
+With planner:=moveit (B6, grasping.moveit_planner) MoveIt 2 plans the path of each checked arm move and B5's
+check judges it; the arm then follows the planned path (a multi-point goal). scripted: the straight line, as B5.
+Parameters: repo, grasp_mode, planner. Settings: config/grasping.yaml, config/robot_limits.yaml.
 """
 
 import math
@@ -53,6 +55,7 @@ from perception.true_pose import TruePose
 from grasping.arm import (ARM, TIPS, Arm, bin_release_target, first_plan_only, in_basket, near, plan_pick,
                           plan_store, plan_unload, release_clearances)
 from grasping.collision import Collision, State, bin_boxes, describe, reason
+from grasping.moveit_planner import path_length, plan_paths, timed_points
 from grasping.sequence import (Runner, Step, bin_steps, ground_steps, pick_steps, recovery_steps,
                                store_steps)
 
@@ -98,11 +101,18 @@ class RosIo:
             time.sleep(0.01)
         return fut.done()
 
-    def _trajectory(self, client, joints, positions, secs, watch_safety):
+    def _trajectory(self, client, joints, positions, secs, watch_safety, path=None):
+        """path: (points, times) of a planned move instead of the single point (positions only: the controller
+        interpolates linearly between the points, so no joint is faster than between two points)."""
         goal = FollowJointTrajectory.Goal()
         goal.trajectory.joint_names = joints
-        goal.trajectory.points = [JointTrajectoryPoint(positions=[float(p) for p in positions],
-                                                       time_from_start=duration(secs))]
+        if path is None:
+            goal.trajectory.points = [JointTrajectoryPoint(positions=[float(p) for p in positions],
+                                                           time_from_start=duration(secs))]
+        else:
+            goal.trajectory.points = [JointTrajectoryPoint(positions=[float(v) for v in p],
+                                                           time_from_start=duration(float(t))) for p, t in zip(*path)]
+            secs = float(path[1][-1])
         if not client.wait_for_server(timeout_sec=5.0):
             return 'failed'
         sent = client.send_goal_async(goal)
@@ -139,12 +149,21 @@ class RosIo:
             self.n.get_logger().warn('hold goal not accepted; cancelling the move')
         self._wait(handle.cancel_goal_async(), 2.0)
 
-    def move_arm(self, q, secs):
+    def move_arm(self, q, secs, path=None):
         # the goal has positions only, so the controller moves each joint at |dq| / secs; stretch the move
         # so that no joint is faster than max_joint_speed_radps (from the controller reference, if fresh)
         vmax = self.n.cfg['max_joint_speed_radps']
         ref, stamp = self.n.arm_reference
-        if vmax > 0 and time.monotonic() - stamp < 1.0 and all(j in ref for j in ARM):
+        fresh = time.monotonic() - stamp < 1.0 and all(j in ref for j in ARM)
+        if path is not None:                      # B6: a planned path, timed and resumed by timed_points
+            mc = self.n.cfg['moveit']
+            pts, ts, why = timed_points(path, q, np.array([ref[j] for j in ARM]) if fresh else None, secs, vmax,
+                                        mc['match_scripted_timing'], mc['resume_max_off_rad'])
+            if why is not None:
+                self.n.get_logger().error(f'planned move refused: {why}')
+                return 'failed'
+            return self._trajectory(self.n.arm_client, ARM, q, secs, watch_safety=True, path=(pts, ts))
+        if vmax > 0 and fresh:
             secs = max(secs, max(abs(float(p) - ref[j]) for j, p in zip(ARM, q)) / vmax)
         return self._trajectory(self.n.arm_client, ARM, q, secs, watch_safety=True)
 
@@ -191,6 +210,17 @@ class GraspingNode(Node):
         self.collision = Collision.from_config(self.arm, col)
         if self.collision:
             self.check_named_moves()
+        self.planner_name = self.declare_parameter('planner', self.cfg.get('planner', 'scripted')).value
+        self.planner, self.paths = None, []        # B6: [(start, goal, record)] of the checked plans of an action
+        if self.planner_name == 'moveit':
+            if not self.collision:
+                raise RuntimeError('planner:=moveit needs the collision check (grasping.collision)')
+            from grasping.moveit_planner import MoveItPlanner
+            self.planner = MoveItPlanner(self.arm, self.collision, self.cfg['moveit'], self.cfg['max_joint_speed_radps'],
+                                         repo / 'packages' / 'beach_description' / 'moveit')
+            self.get_logger().info(f"planner moveit: {self.cfg['moveit']}")
+        elif self.planner_name != 'scripted':
+            raise RuntimeError(f'planner {self.planner_name!r} unknown (scripted | moveit)')
         self.safety_state = 'stop'                 # not ok until the supervisor says so
         self.arm_reference = ({}, 0.0)             # arm controller reference {joint: rad}, wall stamp
         self.scene_ids = {}
@@ -271,9 +301,12 @@ class GraspingNode(Node):
                    else PlaceObject.Feedback())
             msg.phase = phase
             goal_handle.publish_feedback(msg)
+        steps, q = self.with_paths(steps, self.start_q())
         ok, message = self.runner.run(steps, feedback, lambda: goal_handle.is_cancel_requested)
         if ok and then is not None:
             more, failure = then()
+            if more is not None:
+                more, _ = self.with_paths(more, q)
             ok, message = (False, failure) if more is None else \
                 self.runner.run(more, feedback, lambda: goal_handle.is_cancel_requested)
         if not ok and self.runner.held:
@@ -309,18 +342,60 @@ class GraspingNode(Node):
             return np.array([ref[j] for j in ARM])
         return np.asarray(self.arm.poses['rest']['arm'], dtype=float)
 
-    def check(self, plan_name, steps, start, state, until=None):
+    def check(self, plan_name, steps, start, state, until=None, moveit=True):
         """Collision check of a step list (until: stop before the first step with this phase).
-        Returns (failure text or None, end pose, end state); rejections are logged."""
+        Returns (failure text or None, end pose, end state); rejections are logged. With planner:=moveit (and
+        moveit) every arm move is planned (plan_paths) and the paths of a passing list are kept for run();
+        moveit=False: the straight line (the unload-at-store check, store.check_unload, plans no move it runs)."""
         if until is not None:
             steps = steps[:next(i for i, st in enumerate(steps) if st.phase == until)]
         t = time.monotonic()
-        failure, q, end = self.collision.check_steps(steps, start, state)
+        if self.planner is None or not moveit:
+            failure, q, end = self.collision.check_steps(steps, start, state)
+        else:
+            failure, q, end, paths, tried = plan_paths(self.collision, self.planner, steps, start, state)
+            if failure is not None and tried:
+                self.get_logger().info(f"moveit reject {plan_name} {failure['phase']}: {'; '.join(tried)}")
+            if failure is None:
+                self.paths += [(np.asarray(k[0]) * 1e-4, np.asarray(k[1]) * 1e-4, r) for k, r in paths.items()]
         if failure is not None:
             self.get_logger().info(f'collision reject {plan_name}: {describe(failure)} '
                                    f'({(time.monotonic() - t) * 1000:.0f} ms)')
             return reason(failure), q, end
         return None, q, end
+
+    def with_paths(self, steps, q):
+        """(steps with the planned path of each arm move (planner:=moveit), end pose). The path of a move from
+        q to a step's target is the latest checked one with that start (1 mrad) and target (0.1 mrad); a move
+        without one (recovery, unchecked) runs straight and is logged (B6 rule (h))."""
+        q = np.asarray(q, dtype=float)
+        if self.planner is None:
+            for st in steps:
+                q = np.asarray(st.value, dtype=float) if st.kind == 'arm' else q
+            return steps, q
+        out = []
+        for st in steps:
+            if st.kind != 'arm':
+                out.append(st)
+                continue
+            qb = np.asarray(st.value, dtype=float)
+            rec = next((r for a, b, r in reversed(self.paths)
+                        if np.max(np.abs(a - q)) < 1e-3 and np.max(np.abs(b - qb)) < 2e-4), None)
+            if rec is None:
+                self.get_logger().info(f'path {st.phase}: unplanned (straight)')
+                out.append(st)
+            elif rec['points'] is None:
+                self.get_logger().info(f"path {st.phase}: scripted (no MoveIt path passed: {'; '.join(rec['tried'])})")
+                out.append(st)
+            else:
+                d, pair = self.collision.min_path_distance(rec['points'], rec['state'])
+                self.get_logger().info(
+                    f"path {st.phase}: {rec['planner']} {len(rec['points'])} points, plan {rec['plan_s']:.3f} s, "
+                    f"length {path_length(rec['points']):.3f} rad (straight {float(np.abs(qb - q).sum()):.3f}), "
+                    f"{rec['times'][-1]:.2f} s, min {d * 1000:.1f} mm ({pair[0]}/{pair[1]})")
+                out.append(Step(st.kind, st.value, st.phase, path=rec))
+            q = qb
+        return out, q
 
     def check_named_moves(self):
         """Moves between the named poses with an empty basket and nothing held (B5.2); a failure is a bug."""
@@ -362,6 +437,7 @@ class GraspingNode(Node):
             return self.refuse(goal_handle, result, f'grasp_mode {self.mode} not implemented (A2 uses attach)')
         if not self.busy.acquire(blocking=False):
             return self.refuse(goal_handle, result, 'busy')
+        self.paths = []
         try:
             pose = self.to_base(g.pose)
             if pose is None:
@@ -429,6 +505,7 @@ class GraspingNode(Node):
             return self.refuse(goal_handle, result, f'grasp_mode {self.mode} not implemented (A2 uses attach)')
         if not self.busy.acquire(blocking=False):
             return self.refuse(goal_handle, result, 'busy')
+        self.paths = []
         try:
             obj = self.sim_object(g.item_id)
             if not obj:
@@ -550,7 +627,7 @@ class GraspingNode(Node):
             def check(plan):
                 steps = bin_steps(self.arm.poses, bin_id, plan, plan['above'], self.arm.finger_open,
                                   self.arm.finger_closed, obj)
-                return self.check('unload at store', steps, rest, state, until='over_bin')[0]
+                return self.check('unload at store', steps, rest, state, until='over_bin', moveit=False)[0]
             ok, why, _ = plan_unload(self.arm, bin_id, box['centre'], height, cfg, check)
             return None if ok else why
         return unload_check

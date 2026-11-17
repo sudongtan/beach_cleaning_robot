@@ -2,7 +2,7 @@
 
   ros2 launch bringup skeleton.launch.py seed:=3 [repo:=<repository root>]
       [localization:=ground_truth] [mapping:=ground_truth] [perception:=ground_truth]
-      [classifier:=ground_truth] [navigation:=nav2] [grasp_mode:=attach]
+      [classifier:=ground_truth] [navigation:=nav2] [grasp_mode:=attach] [planner:=scripted]
 
 Starts localization, mapping, perception, classifier, world model, safety supervisor,
 navigation (Nav2), grasping and task, all with use_sim_time. The simulator side (sim.launch.py)
@@ -30,6 +30,7 @@ IMPLEMENTATIONS = {
 }
 NAVIGATION = ('nav2',)
 GRASP_MODES = ('attach',)          # physics: not implemented yet (decisions 2026-10-30)
+PLANNERS = ('scripted', 'moveit')  # arm paths (B6, grasping.moveit_planner)
 
 
 def launch_setup(context):
@@ -58,6 +59,8 @@ def launch_setup(context):
         raise RuntimeError(f"navigation:={cfg['navigation']} unknown (available: {', '.join(NAVIGATION)})")
     if cfg['grasp_mode'] not in GRASP_MODES:
         raise RuntimeError(f"grasp_mode:={cfg['grasp_mode']} not available ({', '.join(GRASP_MODES)})")
+    if cfg['planner'] not in PLANNERS:
+        raise RuntimeError(f"planner:={cfg['planner']} unknown (available: {', '.join(PLANNERS)})")
 
     safety_cfg = os.path.join(get_package_share_directory('safety'), 'config', 'safety.yaml')
     nodes += [
@@ -68,7 +71,7 @@ def launch_setup(context):
         IncludeLaunchDescription(PythonLaunchDescriptionSource(
             os.path.join(get_package_share_directory('navigation'), 'launch', 'navigation.launch.py'))),
         Node(package='grasping', executable='grasping', output='screen',
-             parameters=[{'repo': repo, 'grasp_mode': cfg['grasp_mode'], **common}]),
+             parameters=[{'repo': repo, 'grasp_mode': cfg['grasp_mode'], 'planner': cfg['planner'], **common}]),
         Node(package='task', executable='task', output='screen',
              parameters=[{**scene, 'run_id': cfg['run_id'], 'locomotion': cfg['locomotion']}]),
     ]
@@ -87,6 +90,7 @@ def generate_launch_description():
         DeclareLaunchArgument('repo', default_value='', description='repository root (default: $BEACH_REPO)'),
         DeclareLaunchArgument('navigation', default_value='nav2'),
         DeclareLaunchArgument('grasp_mode', default_value='attach'),
+        DeclareLaunchArgument('planner', default_value='scripted', description='arm paths: scripted | moveit (B6)'),
         DeclareLaunchArgument('run_id', default_value='', description='event log name (default: time + seed)'),
         DeclareLaunchArgument('locomotion', default_value='legubiao_robot_lab',
                               description='walking controller (sim.launch.py); the task adapts its small moves'),

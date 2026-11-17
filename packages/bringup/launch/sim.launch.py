@@ -63,7 +63,7 @@ def launch_setup(context):
             PythonLaunchDescriptionSource(
                 os.path.join(get_package_share_directory('bringup'), 'launch', 'skeleton.launch.py')),
             launch_arguments={'seed': str(seed), 'run_id': cfg['run_id'], 'clock_topic': CLOCK,
-                              'locomotion': loco,
+                              'locomotion': loco, 'planner': cfg['planner'],
                               **{c: cfg[c] for c in SKELETON_COMPONENTS}}.items()))
     if cfg['rviz'] == 'true':
         nodes.append(Node(package='rviz2', executable='rviz2', output='log',
@@ -89,6 +89,7 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='false', description='RViz with robot, TF, camera images'),
         *[DeclareLaunchArgument(c, default_value='ground_truth', description=f'{c} implementation (skeleton)')
           for c in SKELETON_COMPONENTS],
+        DeclareLaunchArgument('planner', default_value='scripted', description='arm paths: scripted | moveit (B6, skeleton)'),
         DeclareLaunchArgument('skeleton', default_value='false',
                               description='true: also start the A2 skeleton (skeleton.launch.py) for the scene'),
         DeclareLaunchArgument('run_id', default_value='', description='task event log name (skeleton only)'),

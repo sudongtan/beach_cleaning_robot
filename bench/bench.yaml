@@ -28,6 +28,7 @@ bench:
     classifier: ground_truth
     navigation: nav2
     grasp_mode: attach
+    planner: scripted                # B6: arm paths, scripted | moveit (grasping planner:=)
   # R1.7 sensor bag per run (C0 sensor replay of C1: the inputs of both EKFs), <log dir>/sensors (MCAP, zstd
   # chunk compression), started and stopped with the recorder; [] = off. The EKFs' topics only (localization
   # ekf.yaml: /leg_odom, /imu, /gnss/fix) plus ground truth and the clock: with /joint_states (~990 Hz, 71 % of

@@ -7,6 +7,7 @@ pose (the robot stands still to classify, then stores).
 
 io interface:
   move_arm(q, secs) -> 'ok' | 'interrupted' | 'failed'   ('interrupted': stopped for safety)
+  move_arm(q, secs, path)                                (B6: a planned path to q, for a step with one)
   fingers(value, secs) -> bool
   attach(object_id) -> bool, detach(object_id) -> bool   (attach mode: /sim/attach, /sim/detach)
   safety_ok() -> bool                                    (/safety/state == ok)
@@ -21,6 +22,7 @@ class Step:
     kind: str           # arm, fingers, attach, detach
     value: object       # joint list, finger value or object id
     phase: str          # feedback text
+    path: object = None  # arm: a planned path to value (B6, grasping.moveit_planner); None = straight
 
 
 def pick_steps(plan, poses, show_pose, finger_open, finger_closed, object_id):
@@ -134,7 +136,8 @@ class Runner:
                     return False, 'safety_hold_timeout'
                 feedback(step.phase)
                 if step.kind == 'arm':
-                    r = self.io.move_arm(step.value, self.move_time)
+                    r = self.io.move_arm(step.value, self.move_time) if step.path is None else \
+                        self.io.move_arm(step.value, self.move_time, step.path)
                     if r == 'interrupted':
                         continue
                     if r != 'ok':
