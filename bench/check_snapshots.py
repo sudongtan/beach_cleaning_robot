@@ -23,6 +23,8 @@ sys.path.insert(0, str(REPO / 'sim' / 'gazebo'))
 from load_scene import person_timeline  # noqa: E402
 
 POS_TOL, YAW_TOL, POSE_SHARE = 0.02, 0.02, 0.95
+TOL = 0.05                     # s: half a task tick (event times round to 0.01; the recorder's clock
+                               # reads /task/state up to a tick apart from the task's)
 
 
 def jsonl(path):
@@ -30,16 +32,63 @@ def jsonl(path):
 
 
 def entries(events, states):
-    """(state, item) per entry of a snapshot state, from the task's state events (repeats collapsed)."""
+    """[(t, state, item, t_next)] per entry of a snapshot state, from the task's state events (repeats
+    collapsed); t_next: the next state event of another value (inf for the last)."""
     out, last = [], None
     for e in events:
         if e.get('event') != 'state':
             continue
         key = (e['state'], e.get('item') or None)
-        if key != last and key[0] in states:
-            out.append(key)
+        if key != last:
+            if out and out[-1][3] is None:
+                out[-1][3] = e['t']
+            if key[0] in states:
+                out.append([e['t'], *key, None])
         last = key
-    return out
+    return [(t, s, i, math.inf if n is None else n) for t, s, i, n in out]
+
+
+def check_edges(ent, snaps, places, end_state):
+    """(a) The recorder takes an edge per /task/state value, and the task's state string carries the item
+    the PLACE action works on (fsm.state_place sets it without a state event): one state event entry is
+    then several snapshot entries. Pass: enter / exit lines alternate with the same (state, item); every
+    event entry is covered from its own time to the next state event by snapshot entries of that state
+    (the first entering at the event's time); an entry's item is the event's, or in PLACE none or the
+    item of a place event inside it (or the open last entry, cut by the run's end); every place event lies inside a PLACE entry of its item; only the
+    run's last state may lack its exit."""
+    errs, segs, open_ = [], [], None
+    for s in snaps:
+        key = (s['state'], s['item'])
+        if s['edge'] == 'enter':
+            if open_ is not None:
+                errs.append(f"enter {key} at {s['t']} while {open_[1:]} open")
+            open_ = (s['t'], *key)
+        else:
+            if open_ is None or open_[1:] != key:
+                errs.append(f"exit {key} at {s['t']} without its enter")
+            else:
+                segs.append((open_[0], s['t'], *key))
+            open_ = None
+    if open_ is not None:
+        if open_[1] != end_state:
+            errs.append(f'{open_[1:]} open at the end, run ended in {end_state}')
+        segs.append((open_[0], math.inf, *open_[1:]))
+    used = set()
+    for t, state, item, t_next in ent:
+        mine = [k for k, sg in enumerate(segs) if sg[2] == state and t - TOL <= sg[0] < t_next - TOL]
+        if not mine or abs(segs[mine[0]][0] - t) > TOL:
+            errs.append(f'entry {state} {item} at {t}: no snapshot entry at its time')
+        for k in mine:
+            a, b, _, it = segs[k]
+            if it != item and not (state == 'PLACE' and item is None and
+                                   (it is None or b == math.inf or any(a - TOL <= pt <= b + TOL and pi == it for pt, pi in places))):
+                errs.append(f'entry {state} {item} at {t}: snapshot item {it} at {a}')
+            used.add(k)
+    errs += [f'snapshot entry {segs[k][2:]} at {segs[k][0]} outside every event entry'
+             for k in range(len(segs)) if k not in used]
+    errs += [f'place {pi} at {pt} outside a PLACE {pi} entry' for pt, pi in places
+             if not any(sg[2] == 'PLACE' and sg[3] == pi and sg[0] - TOL <= pt <= sg[1] + TOL for sg in segs)]
+    return errs, len(segs)
 
 
 def timeline_at(tl, loop, t):
@@ -74,18 +123,13 @@ def main():
 
     # (a)
     ent = entries(events, states)
-    enters = [(s['state'], s['item']) for s in snaps if s['edge'] == 'enter']
-    exits = [(s['state'], s['item']) for s in snaps if s['edge'] == 'exit']
-    last_open = bool(ent) and len(exits) == len(ent) - 1 and run.get('recorder', {}).get('task_state', '').split(
-        ' ', 1)[0] == ent[-1][0]
-    ok_a = enters == ent and (exits == ent or (last_open and exits == ent[:-1]))
-    res['a'] = {'pass': ok_a, 'event_entries': len(ent), 'enter_lines': len(enters), 'exit_lines': len(exits),
-                'last_state_open': last_open}
-    if not ok_a:
-        res['a']['first_diff'] = next(([i, ent[i] if i < len(ent) else None, enters[i] if i < len(enters) else None]
-                                       for i in range(max(len(ent), len(enters)))
-                                       if (ent[i] if i < len(ent) else None) != (enters[i] if i < len(enters) else None)),
-                                      None)
+    places = [(e['t'], e['item']) for e in events if e.get('event') == 'place']
+    end_state = run.get('recorder', {}).get('task_state', '').split(' ', 1)[0]
+    errs, n_segs = check_edges(ent, snaps, places, end_state)
+    res['a'] = {'pass': not errs and bool(ent), 'event_entries': len(ent), 'snapshot_entries': n_segs,
+                'enter_lines': sum(s['edge'] == 'enter' for s in snaps),
+                'exit_lines': sum(s['edge'] == 'exit' for s in snaps), 'place_events': len(places),
+                'errors': errs[:10], 'n_errors': len(errs)}
     # (b), (d)
     picks = [s for s in snaps if s['state'] == 'PICK']
     resolved = sum(1 for s in picks if s['scene_id'])
