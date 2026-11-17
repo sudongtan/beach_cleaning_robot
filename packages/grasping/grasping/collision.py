@@ -309,6 +309,19 @@ class Collision:
                 for s in self.samples(qa, qb, fa, fb, step)
                 for k, d in self._contacts(self.full(qa + s * (qb - qa), fa + s * (fb - fa)), geom, gdata).items()]
 
+    def scan_path(self, points, state, step=None):
+        """scan_move along a path of joint points (B6), fingers at state.fingers: [(s, distance, pair,
+        separating)] with s along the whole path by segment count; separating against the contacts at the
+        path's first point (as check_path)."""
+        geom, gdata = self._geometry(state)
+        pts = [np.asarray(p, dtype=float) for p in points]
+        f = self.arm.finger_closed if state.fingers is None else state.fingers
+        start = self._contacts(self.full(pts[0], f), geom, gdata)
+        return [(i + s, d, self._pair_names(geom, k), k in start and d >= start[k] - SEPARATING_TOL)
+                for i, (qa, qb) in enumerate(zip(pts[:-1], pts[1:]))
+                for s in self.samples(qa, qb, f, f, step)
+                for k, d in self._contacts(self.full(qa + s * (qb - qa), f), geom, gdata).items()]
+
     def attach(self, arm_q, state, object_id):
         """State after attaching object_id at arm pose arm_q: the item moves from the obstacles to the jaws
         (its pose relative to the jaw tips, as attach mode fixes it). Unknown items are not modelled."""

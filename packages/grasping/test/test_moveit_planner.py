@@ -174,3 +174,12 @@ def test_moveit_ptp_on_a_clear_move_is_the_straight_line(arm, col):
     finally:
         planner.shutdown()
 
+
+def test_scan_path_measures_a_path_as_scan_move(arm, col):
+    """The sweep's measure of a MoveIt path (S4): one segment is scan_move; contacts only from a later
+    waypoint on are never separating."""
+    rest = np.asarray(arm.poses['rest']['arm'], dtype=float)
+    up = np.asarray(arm.poses['up']['arm'], dtype=float)
+    assert col.scan_path([rest, up], State(), col.step / 3) == col.scan_move(rest, up, State(), None, col.step / 3)
+    hits = col.scan_path(through_body(rest, up), State(), col.step / 3)
+    assert hits and not any(sep for s, *_, sep in hits if s >= 1)

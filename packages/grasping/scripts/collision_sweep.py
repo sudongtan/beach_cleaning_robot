@@ -16,11 +16,17 @@
   single: every item x 12 yaws x both compartments stored into the empty compartment (check on), each
       accepted store's unload measured at the planned spot, the 8 offsets at landing_margin_m and the 8 at
       1.5 x landing_margin_m (the item landed that far off).
+  B6 S4 (--planner moveit): every check as the node's planner:=moveit runs it (plan_paths: MoveIt paths that
+  pass B5's check, else the straight line under B5's verdict; K5's unload-at-store check stays straight); the
+  executed moves are measured along the accepted paths (Collision.scan_path: separating against the contacts
+  at the path's first point); per step the planner and the path length ratio
+  to the straight line; 'cases' = every case's verdict, to compare the two planners case by case.
 
 Usage (sourced ~/wt/install, PYTHONPATH with packages/grasping):
   python3 packages/grasping/scripts/collision_sweep.py --out ~/wt/logs/b5_sweep.json [--jobs 7]
       [--set store.slots_x=4 --set store.slots_y=3]
   python3 packages/grasping/scripts/collision_sweep.py --row --parts single,bin --out ~/wt/logs/b5b_sweep.json
+  python3 packages/grasping/scripts/collision_sweep.py --row --planner moveit --parts single,bin,pick --out ...
 """
 
 import argparse
@@ -29,8 +35,10 @@ import itertools
 import json
 import math
 import multiprocessing as mp
+import os
 import sys
 import time
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +52,7 @@ from test_arm import CFG, LIMITS, ROW, OBJECTS, box_size, landed, picked, rz  # 
 from grasping.arm import (Arm, bin_release_target, compartment, first_plan_only, held_item, near,  # noqa: E402
                           plan_pick, plan_store, plan_unload, release_clearances)
 from grasping.collision import Collision, State, bin_boxes, reason  # noqa: E402
+from grasping.moveit_planner import path_key, path_length, plan_paths  # noqa: E402
 from grasping.sequence import bin_steps, pick_steps, store_steps  # noqa: E402
 
 ITEMS = list(OBJECTS['trash'])
@@ -58,6 +67,23 @@ def init(cfg):
     W['col'] = Collision.from_config(W['arm'], cfg['collision'])
     W['show'] = np.asarray(cfg['show_pose'], dtype=float)
     W['rest'] = np.asarray(W['arm'].poses['rest']['arm'], dtype=float)
+    W['planner'], W['paths'] = None, {}
+    if cfg.get('planner') == 'moveit':
+        from grasping.moveit_planner import MoveItPlanner
+        W['planner'] = MoveItPlanner(W['arm'], W['col'], cfg['moveit'], cfg['max_joint_speed_radps'],
+                                     REPO / 'packages' / 'beach_description' / 'moveit',
+                                     node_name=f'sweep_moveit_{os.getpid()}')
+
+
+def check_steps(steps, start, state):
+    """The node's check of a step list: col.check_steps, or with planner:=moveit plan_paths; the paths of
+    an accepted check go into W['paths'] (the moves measure() walks)."""
+    if W['planner'] is None:
+        return W['col'].check_steps(steps, start, state)
+    failure, q, st, paths, _ = plan_paths(W['col'], W['planner'], steps, start, state)
+    if failure is None:
+        W['paths'].update(paths)
+    return failure, q, st
 
 
 # --- helpers ---------------------------------------------------------------------------------------
@@ -68,27 +94,43 @@ def obstacle(o, Rb, e, size):
 
 
 def checker(steps_of, start, state):
-    col = W['col']
-
     def check(plan):
-        failure, _, _ = col.check_steps(steps_of(plan), start, state)
+        failure, _, _ = check_steps(steps_of(plan), start, state)
         return None if failure is None else reason(failure)
     return check
 
 
 def measure(steps, start, state):
     """Executed moves of a step list, measured on their own (every pair, step_rad / 9, no early stop):
-    [(phase, distance, pair)], per move its closest sample below clearance_m, or (phase, inf, ()) if clear."""
+    [(phase, distance, pair)], per move its closest sample below clearance_m, or (phase, inf, ()) if clear.
+    A move with a planned path (W['paths']) is measured along it; W['pinfo'] gets [(phase, planner, path
+    length / straight length)] per arm move."""
     col, out = W['col'], []
+    W['pinfo'] = []
 
     def m(phase, qa, qb, st, fb):
-        hits = col.scan_move(qa, qb, st, fb, col.step / 9)
+        rec = W['paths'].get(path_key(qa, qb)) if fb is None else None
+        if fb is None:
+            straight = float(np.abs(np.asarray(qb) - qa).sum())
+            ratio = (path_length(rec['points']) / straight if straight > 1e-9 else 1.0) \
+                if rec is not None and rec['points'] is not None else 1.0
+            W['pinfo'].append((phase, 'scripted' if rec is None else rec['planner'], round(ratio, 4)))
+        if rec is not None and rec['points'] is not None:
+            hits = col.scan_path(rec['points'], st, col.step / 9)
+        else:
+            hits = col.scan_move(qa, qb, st, fb, col.step / 9)
         out.append(min(((phase, d, pair) for _, d, pair, sep in hits if not sep), key=lambda x: x[1],
                        default=(phase, math.inf, ())))
         if any(sep for *_, sep in hits):
             out[-1] = out[-1] + ('separating',)
     col.check_steps(steps, start, state, measure=m)
     return out
+
+
+def reseed(*key):
+    """The IK's random restarts from the case itself (B6 S4: both planners see the same draws per case,
+    whatever worker runs it), not from the worker's history."""
+    W['arm'].rng = np.random.default_rng(zlib.crc32(repr(key).encode()))
 
 
 def worst(moves):
@@ -109,10 +151,12 @@ def store(comp, held, hid, layout, check_on=True):
     steps_of = lambda plan: store_steps(arm.poses, comp, arm.finger_open, hid, plan)  # noqa: E731
     check = checker(steps_of, W['show'], state) if check_on else None
     uc = unload_checker(comp, hid, items) if check_on and cfg['store'].get('check_unload') else None
+    W['paths'] = {}
     (ok, why, plan, info), dt = timed(plan_store, arm, comp, held, [o for _, o, *_ in layout], cfg, check, uc)
     rec = {'ok': ok, 'why': why, 'dt': dt, 'rejected': len(info.get('rejected', []))}
     if ok:
         rec['moves'] = measure(steps_of(plan), W['show'], state)
+        rec['paths'] = W['pinfo']
         o, Rb, e = landed(arm, plan['release'], held, info['drop'])
         rec['landed'] = (hid, o, Rb, e, held['size'])
     return rec
@@ -144,11 +188,12 @@ def unload(comp, target, layout, bins=(), release=None):
     state = State(items, excluded={tid}, bins=bins)
     centre, height = np.asarray(o['centre'], dtype=float), float(e[2])
     after = {}
+    W['paths'] = {}
 
     def check(plan):
         steps = bin_steps(arm.poses, comp, plan, plan['above'], arm.finger_open, arm.finger_closed, tid)
         k = next(i for i, st in enumerate(steps) if st.phase == 'over_bin')
-        failure, q, st = W['col'].check_steps(steps[:k], W['rest'], state)
+        failure, q, st = check_steps(steps[:k], W['rest'], state)
         after.update(q=q, state=st)
         return None if failure is None else reason(failure)
     (ok, why, plan), dt = timed(plan_unload, arm, comp, centre, height, cfg, check)
@@ -162,7 +207,7 @@ def unload(comp, target, layout, bins=(), release=None):
         def release_check(q):
             steps = bin_steps(arm.poses, comp, plan, q, arm.finger_open, arm.finger_closed, tid)
             k = next(i for i, st in enumerate(steps) if st.phase == 'over_bin')
-            failure, _, _ = W['col'].check_steps(steps[k:], after['q'], after['state'])
+            failure, _, _ = check_steps(steps[k:], after['q'], after['state'])
             return None if failure is None else reason(failure)
         (q, rdt) = release(height, release_check)
         rec['release_dt'] = rdt
@@ -171,6 +216,7 @@ def unload(comp, target, layout, bins=(), release=None):
             return rec
         steps = bin_steps(arm.poses, comp, plan, q, arm.finger_open, arm.finger_closed, tid)
     rec['moves'] = measure(steps, W['rest'], state)
+    rec['paths'] = W['pinfo']
     return rec
 
 
@@ -292,6 +338,7 @@ def task_single(args):
     mx, my = (m, m) if np.isscalar(m) else m
     out = []
     for yaw in np.linspace(-np.pi, np.pi, 13)[:-1]:
+        reseed('single', name, comp, round(float(yaw), 6))
         r = store(comp, picked(arm, OBJECTS['trash'][name], yaw), 'item', [])
         rec = dict(slim(r), item=name, comp=comp, yaw=float(yaw), unload={})
         if r['ok']:
@@ -349,6 +396,7 @@ def task_b_bin(args):
     out = []
     for comp in COMPS:
         for name in ITEMS:
+            reseed('bin', comp, name, *[round(float(v), 6) for v in args])
             r1 = store(comp, picked(arm, OBJECTS['trash'][name], yaw_item), 'item', [])
             if not r1['ok']:
                 continue
@@ -367,14 +415,17 @@ def task_b_pick(args):
         for x in np.linspace(*cfg['reach_x_m'], 4):
             for y in np.linspace(-cfg['reach_y_max_m'], cfg['reach_y_max_m'], 3):
                 centre = np.array([x, y, -body_height + size[2] / 2])
+                reseed('pick', name, round(float(yaw), 6), round(float(x), 6), round(float(y), 6), body_height)
                 state = State({'target': {'centre': centre, 'R': rz(yaw), 'size': tuple(size)}}, excluded={'target'})
                 steps_of = lambda plan: pick_steps(plan, arm.poses, cfg['show_pose'], arm.finger_open,  # noqa: E731
                                                    arm.finger_closed, 'target')
                 check = checker(steps_of, W['rest'], state)
+                W['paths'] = {}
                 (ok, why, plan), dt = timed(plan_pick, arm, centre, size[2], cfg, check)
                 rec = {'ok': ok, 'why': why, 'dt': dt}
                 if ok:
                     rec['moves'] = measure(steps_of(plan), W['rest'], state)
+                    rec['paths'] = W['pinfo']
                 out.append(dict(slim(rec), item=name, yaw=yaw, at=(x, y, body_height)))
     return out
 
@@ -402,15 +453,19 @@ def main():
     ap.add_argument('--parts', default='a1,a2,second,third,bin,pick')
     ap.add_argument('--triples', type=int, default=200)
     ap.add_argument('--row', action='store_true', help='the config file as is (B5b), not the c076fa5 test config')
+    ap.add_argument('--planner', choices=('scripted', 'moveit'), help='B6: arm paths (default: the config\'s)')
     args = ap.parse_args()
     cfg = copy.deepcopy(ROW if args.row else CFG)
+    if args.planner:
+        cfg['planner'] = args.planner
     for kv in args.set:
         setting(cfg, kv)
     assert cfg.get('collision'), 'config collision is off'
     parts = args.parts.split(',')
     clr = cfg['collision']['clearance_m']
-    res = {'config': {'collision': cfg['collision'], 'store': cfg['store'], 'set': args.set},
-           'start_utc': time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime())}
+    res = {'config': {'collision': cfg['collision'], 'store': cfg['store'], 'set': args.set,
+                      'planner': cfg.get('planner', 'scripted'), 'moveit': cfg.get('moveit')},
+           'start_utc': time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()), 'cases': {}, 'paths': {}}
     times = {}
     with mp.get_context('fork').Pool(args.jobs, initializer=init, initargs=(cfg,)) as pool:
         def run(name, fn, tasks):
@@ -470,6 +525,11 @@ def main():
                                                              if key.startswith(k)) for r in sg if r['ok'])
             times['store'] = [r['dt'] for r in sg]
             times['unload'] = [v['dt'] for r in sg for v in r['unload'].values()]
+            res['cases']['single'] = [case(f"{r['item']} {r['comp']} {r['yaw']:.4f}", r) for r in sg]
+            res['cases']['single_unload'] = [case(f"{r['item']} {r['comp']} {r['yaw']:.4f} {k}", v)
+                                             for r in sg for k, v in r['unload'].items()]
+            res['paths']['store'] = path_stats(stores)
+            res['paths']['unload_margin'] = path_stats([v for r in sg for v in r['unload'].values()])
             print('single', res['single'], '\nmargin', res['unload_margin_1.0'], '\n1.5', res['unload_margin_1.5'],
                   '\nclip margin', res['unload_margin_clip 1.0'], '\nclip 1.5', res['unload_margin_clip 1.5'], flush=True)
         if 'third' in parts:
@@ -492,12 +552,16 @@ def main():
             res['bin'] = summary(bins, clr)
             times['unload'] = times.get('unload', []) + [r['dt'] for r in bins]
             times['release'] = [r['release_dt'] for r in bins if 'release_dt' in r]
+            res['cases']['bin'] = [case(f"{r['comp']} {r['item']} {list(r['pose'])}", r) for r in bins]
+            res['paths']['bin'] = path_stats(bins)
             print('bin', res['bin'], flush=True)
         if 'pick' in parts:
             picks = flat(run('pick', task_b_pick, [(n, float(y)) for n in ITEMS
                                                    for y in np.linspace(-np.pi, np.pi, 13)[:-1]]))
             res['pick'] = summary(picks, clr)
             times['pick'] = [r['dt'] for r in picks]
+            res['cases']['pick'] = [case(f"{r['item']} {r['yaw']:.4f} {list(r['at'])}", r) for r in picks]
+            res['paths']['pick'] = path_stats(picks)
             print('pick', res['pick'], flush=True)
     every = [t for ts in times.values() for t in ts]
     res['time'] = {k: {'n': len(v), 'p50': float(np.percentile(v, 50)), 'p95': float(np.percentile(v, 95)),
@@ -505,6 +569,25 @@ def main():
     res['end_utc'] = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime())
     print('time', res['time'], flush=True)
     json.dump(res, open(args.out, 'w'), indent=1, default=str)
+
+
+def case(key, rec):
+    return [key, rec['ok'], rec['why']]
+
+
+def path_stats(recs):
+    """(B6 e) per step phase of the executed plans: moves, the planner that gave each, and the path length
+    ratio to the straight line (mean, max)."""
+    by = {}
+    for r in recs:
+        if r['ok']:
+            for phase, planner, ratio in r.get('paths', []):
+                b = by.setdefault(phase, {'n': 0, 'planner': {}, 'ratios': []})
+                b['n'] += 1
+                b['planner'][planner] = b['planner'].get(planner, 0) + 1
+                b['ratios'].append(ratio)
+    return {ph: {'n': b['n'], 'planner': b['planner'], 'ratio_mean': round(float(np.mean(b['ratios'])), 4),
+                 'ratio_max': round(float(np.max(b['ratios'])), 4)} for ph, b in by.items()}
 
 
 def summary(recs, clr):
