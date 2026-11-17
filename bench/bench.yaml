@@ -57,6 +57,14 @@ recorder:
   # pose track (C1 bin-side stall): [t, true x, y, yaw, EKF x, y, task state, max |arm q - reference|] every
   # this many sim s in <log dir>/recorder_poses.jsonl; 0 = off
   pose_track_every_s: 1.0
+  # replay records (R1, notes/briefs/replay.md): one line on entry to and exit from each of these task states
+  # in <log dir>/recorder_snapshots.jsonl (robot, arm, target item with orientation, neighbours, person,
+  # basket, safety), and the pose track every pose_track_fast_s inside them; [] = off
+  snapshot_states: [PICK, STORE, PLACE, PUT_BACK]
+  pose_track_fast_s: 0.1
+  snapshot_objects_max_age_s: 0.5   # a ground-truth objects message older than this (sim) is marked stale
+  snapshot_neighbour_m: 1.0         # other objects within this horizontal distance of the target
+  snapshot_joint_prefix: arm_       # joints kept in a snapshot (arm + gripper fingers)
 
 metrics:
   # bin inner box (sim/common/objects.yaml: outer 0.60 x 0.45 x 0.50 m, 2 cm walls)

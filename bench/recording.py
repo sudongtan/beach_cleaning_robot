@@ -82,6 +82,7 @@ class Recording:
         self.geofence_source = 'scenes.yaml' if geofence else None
         self.sim_t0 = self.sim_t = None
         self.pose = None                              # (x, y, z, yaw)
+        self.quat = None                              # (x, y, z, w) of the last pose
         self.distance = 0.0
         self.dist_anchor = None
         self.max_tilt, self.fall_t, self.fall_pose = 0.0, None, None
@@ -89,6 +90,7 @@ class Recording:
         self.speed = 0.0
         self.cmd = (0.0, 0.0, 0.0)
         self.people, self.people_t = [], None         # [(x, y)], stamp
+        self.people_full = []                         # [{'id', 'x', 'y', 'yaw'}] of the same message
         self.min_person = None                        # {'d', 't', 'speed', 'cmd', 'robot'}
         self.person_viol = Episodes(cfg['episode_gap_s'])
         self.safety = None
@@ -116,10 +118,17 @@ class Recording:
         # every pose_track_every_s (0 = off), taken by the recorder node like the arm traces
         self.pose_track, self.pose_track_next = [], None
         self.odom_global = None                       # (t, x, y)
+        self.odom_global_yaw = None
         self.task_state, self.task_changes = '', 0
         self.wm = None                                # last world model summary
+        self.wm_t = None                              # sim t it arrived
         self.wm_ids = {}                              # world-model id -> scene id, every one ever seen
         self.objects, self.objects_t, self.objects_robot = None, None, None
+        # R1 replay records: full object poses (with orientation) and arm + gripper joints by name, kept
+        # for the snapshots only (not in recorder.json); snapshot lines taken by the recorder node
+        self.objects_full = None                      # {id: {'pose': [x, y, z, qx, qy, qz, qw], 'size', 'class'}}
+        self.joints_named = None
+        self.snapshots = []
         self.last_pose_wall = None
         self.progress_wall = None                     # last task state change or 0.5 m move (wall)
         self.progress_anchor = None
@@ -133,6 +142,7 @@ class Recording:
         self.sim_t, self.last_pose_wall = t, wall
         prev_t = self.track[-1][0] if self.track else None
         self.pose = (x, y, z, yaw_of(quat))
+        self.quat = tuple(quat)
         # distance walked: steps > distance_step_m
         if self.dist_anchor is None:
             self.dist_anchor = (x, y)
@@ -170,8 +180,10 @@ class Recording:
     def on_cmd(self, vx, vy, wz):
         self.cmd = (vx, vy, wz)
 
-    def on_people(self, t, people):
+    def on_people(self, t, people, full=None):
+        """people: [(x, y)]; full: [{'id', 'x', 'y', 'yaw'}] of the same message (snapshots only)."""
         self.people, self.people_t = people, t
+        self.people_full = full or []
 
     def on_safety(self, state):
         if state != self.safety:
@@ -217,6 +229,9 @@ class Recording:
         more than arm_change_rad within arm_window_s while the state isn't ok. The change since the
         state left ok (slow creep included) is reported as a number."""
         names = self.cfg['arm_joints']
+        prefix = self.cfg.get('snapshot_joint_prefix')
+        if prefix:
+            self.joints_named = {n: v for n, v in positions.items() if n.startswith(prefix)}
         if not all(n in positions for n in names):
             return
         self.arm = [positions[n] for n in names]
@@ -245,14 +260,22 @@ class Recording:
             if e['samples'] <= self.cfg['episode_samples']:
                 e.setdefault('trace', []).append([round(t, 3), round(move, 4), round(dev, 4)])
 
-    def on_odom_global(self, t, x, y):
+    def on_odom_global(self, t, x, y, yaw=None):
         self.odom_global = (t, x, y)
+        self.odom_global_yaw = yaw
 
     def on_task(self, state, wall):
         if state != self.task_state:
+            states = self.cfg.get('snapshot_states') or []
+            old, new = self.task_state.split(' ', 1)[0], state.split(' ', 1)[0]
+            if old in states:
+                self.take_snapshot('exit', self.task_state, wall)
             self.task_state = state
             self.task_changes += 1
             self.progress_wall = wall
+            if new in states:
+                self.pose_track_next = None            # fast pose track from the next pose on
+                self.take_snapshot('enter', state, wall)
 
     def on_geofence(self, poly):
         if len(poly) >= 3:
@@ -264,12 +287,15 @@ class Recording:
             if i['scene_id']:
                 self.wm_ids[i['id']] = i['scene_id']
         dup = duplicates(items)
+        self.wm_t = self.sim_t
         self.wm = {'items': items, 'coverage': coverage_share(coverage_data),
                    'duplicates': sum(dup.values()), 'duplicate_ids': dup}
 
-    def on_objects(self, t, objects):
-        """objects: {id: [x, y, z]} (bbox centre, map frame), every trash item and distractor."""
+    def on_objects(self, t, objects, full=None):
+        """objects: {id: [x, y, z]} (bbox centre, map frame), every trash item and distractor;
+        full: {id: {'pose': [x, y, z, qx, qy, qz, qw], 'size': [sx, sy, sz], 'class'}} (snapshots only)."""
         self.objects, self.objects_t = objects, t
+        self.objects_full = full
         self.objects_robot = list(self.pose) if self.pose else None
 
     # --- derived ------------------------------------------------------------------------
@@ -324,6 +350,8 @@ class Recording:
 
     def sample_pose(self, t):
         every = self.cfg.get('pose_track_every_s', 0)
+        if every and self.task_state.split(' ', 1)[0] in (self.cfg.get('snapshot_states') or []):
+            every = self.cfg.get('pose_track_fast_s') or every
         if not every or (self.pose_track_next is not None and t < self.pose_track_next):
             return
         self.pose_track_next = t + every
@@ -332,6 +360,50 @@ class Recording:
         arm = (None if self.arm is None or self.arm_ctrl_ref is None
                else round(max(abs(a - b) for a, b in zip(self.arm, self.arm_ctrl_ref)), 3))
         self.pose_track.append([round(t, 2), round(x, 3), round(y, 3), round(yaw, 3), *ekf, self.task_state, arm])
+
+    def take_snapshot(self, edge, state, wall):
+        """R1: one replay record of the moment `state` ("PICK wm_004") is entered or left."""
+        t = self.sim_t
+        name, _, item = state.partition(' ')
+        item = item or None
+        r = lambda v, n=4: None if v is None else round(v, n)   # noqa: E731
+        robot = None
+        if self.pose is not None:
+            x, y, z, yaw = self.pose
+            robot = {'x': r(x), 'y': r(y), 'z': r(z), 'yaw': r(yaw), 'quat': [r(v, 5) for v in self.quat]}
+            if (self.odom_global is not None and t is not None
+                    and abs(self.odom_global[0] - t) <= self.cfg['snapshot_objects_max_age_s']):
+                robot['ekf'] = {'x': r(self.odom_global[1]), 'y': r(self.odom_global[2]),
+                                'yaw': r(self.odom_global_yaw)}
+        objs = self.objects_full
+        age = None if self.objects_t is None or t is None else t - self.objects_t
+        stale = objs is None or age is None or age > self.cfg['snapshot_objects_max_age_s']
+        scene_id = self.wm_ids.get(item) if item else None
+        target = objs.get(scene_id) if objs and scene_id else None
+        neighbours = None
+        if target is not None:
+            tx, ty = target['pose'][0], target['pose'][1]
+            neighbours = [dict(id=k, **o) for k, o in sorted(objs.items()) if k != scene_id and
+                          math.hypot(o['pose'][0] - tx, o['pose'][1] - ty) <= self.cfg['snapshot_neighbour_m']]
+        person = None
+        if self.people_full:
+            person = dict(self.people_full[0], t=self.people_t)
+        basket = None
+        if self.wm is not None:
+            basket = {}
+            for i in self.wm['items']:
+                if i['status'] == 1:                   # COLLECTED: in a basket compartment
+                    basket.setdefault(i['bin_id'], []).append({'id': i['id'], 'scene_id': i['scene_id'],
+                                                               'material': i['material']})
+        self.snapshots.append({
+            't': r(t, 3), 'wall': round(wall, 3), 'edge': edge, 'state': name, 'item': item, 'scene_id': scene_id,
+            'robot': robot, 'arm': None if self.joints_named is None else {k: r(v) for k, v in
+                                                                           self.joints_named.items()},
+            'item_pose': target, 'neighbours': neighbours,
+            'objects_age_s': r(age, 3), 'stale': stale,
+            'person': person, 'basket': basket, 'basket_age_s': r(None if self.wm_t is None or t is None
+                                                                  else t - self.wm_t, 3),
+            'safety': self.safety})
 
     def snapshot(self, wall, final=False):
         d = self.drift

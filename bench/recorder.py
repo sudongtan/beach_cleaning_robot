@@ -32,9 +32,11 @@ from beach_interfaces.msg import WorldModel
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from recording import Recording  # noqa: E402
+from recording import Recording, yaw_of  # noqa: E402
 
 LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+# /task/state: keep every change (CLASSIFY -> STORE comes ~0.2 s sim apart; each one is a snapshot edge)
+LATCHED_QUEUE = QoSProfile(depth=10, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 
 
 def stamp(h):
@@ -57,7 +59,7 @@ class Recorder(Node):
         sub(Twist, '/cmd_vel', lambda m: self.rec.on_cmd(m.linear.x, m.linear.y, m.angular.z), 10)
         sub(Detection3DArray, '/sim/ground_truth/people', self.on_people, 10)   # map frame (B4)
         sub(String, '/safety/state', lambda m: self.rec.on_safety(m.data), LATCHED)
-        sub(String, '/task/state', lambda m: self.rec.on_task(m.data, time.time()), LATCHED)
+        sub(String, '/task/state', lambda m: self.rec.on_task(m.data, time.time()), LATCHED_QUEUE)
         # /joint_states comes at the controller rate (~470 Hz wall): take it raw and decode every
         # joints_every-th message (the arm rule compares with the pose when the state left ok)
         self.joints_every, self.joints_n = bench['recorder']['joints_every'], 0
@@ -68,6 +70,8 @@ class Recorder(Node):
         self.traces_written = 0
         self.poses_out = self.out.with_name(self.out.stem + '_poses.jsonl')
         self.poses_written = 0
+        self.snaps_out = self.out.with_name(self.out.stem + '_snapshots.jsonl')
+        self.snaps_written = 0
         sub(PolygonStamped, '/geofence', lambda m: self.rec.on_geofence([[p.x, p.y] for p in m.polygon.points]),
             LATCHED)
         sub(WorldModel, '/world_model', self.on_world_model, 5)
@@ -80,12 +84,15 @@ class Recorder(Node):
         self.rec.on_pose(stamp(m.header), (p.x, p.y, p.z), (q.x, q.y, q.z, q.w), time.time())
 
     def on_odom_global(self, m):
-        p = m.pose.pose.position
-        self.rec.on_odom_global(stamp(m.header), p.x, p.y)
+        p, q = m.pose.pose.position, m.pose.pose.orientation
+        self.rec.on_odom_global(stamp(m.header), p.x, p.y, yaw_of((q.x, q.y, q.z, q.w)))
 
     def on_people(self, m):
-        self.rec.on_people(stamp(m.header), [(d.bbox.center.position.x, d.bbox.center.position.y)
-                                             for d in m.detections])
+        c = [d.bbox.center for d in m.detections]
+        self.rec.on_people(stamp(m.header), [(b.position.x, b.position.y) for b in c],
+                           [{'id': d.id, 'x': round(b.position.x, 4), 'y': round(b.position.y, 4),
+                             'yaw': round(yaw_of((b.orientation.x, b.orientation.y, b.orientation.z,
+                                                  b.orientation.w)), 4)} for d, b in zip(m.detections, c)])
 
     def on_joints(self, raw):
         self.joints_n += 1
@@ -111,9 +118,13 @@ class Recorder(Node):
         self.rec.on_world_model(items, list(m.coverage.data))
 
     def on_objects(self, m):
-        self.rec.on_objects(stamp(m.header), {d.id: [round(d.bbox.center.position.x, 4),
-                                                     round(d.bbox.center.position.y, 4),
-                                                     round(d.bbox.center.position.z, 4)] for d in m.detections})
+        full = {}
+        for d in m.detections:
+            p, q, sz = d.bbox.center.position, d.bbox.center.orientation, d.bbox.size
+            full[d.id] = {'pose': [round(v, 4) for v in (p.x, p.y, p.z)] + [round(v, 5) for v in (q.x, q.y, q.z, q.w)],
+                          'size': [round(v, 4) for v in (sz.x, sz.y, sz.z)],
+                          'class': d.results[0].hypothesis.class_id if d.results else None}
+        self.rec.on_objects(stamp(m.header), {k: o['pose'][:3] for k, o in full.items()}, full)
 
     def flush(self, final=False):
         with self.lock:
@@ -130,6 +141,11 @@ class Recorder(Node):
             if poses:
                 with open(self.poses_out, 'a') as f:
                     f.writelines(json.dumps(p) + '\n' for p in poses)
+            snaps = self.rec.snapshots[self.snaps_written:]
+            self.snaps_written = len(self.rec.snapshots)
+            if snaps:
+                with open(self.snaps_out, 'a') as f:
+                    f.writelines(json.dumps(s) + '\n' for s in snaps)
             tmp = self.out.with_suffix('.tmp')
             tmp.write_text(json.dumps(snap))
             os.replace(tmp, self.out)
