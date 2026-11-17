@@ -28,6 +28,11 @@ bench:
     classifier: ground_truth
     navigation: nav2
     grasp_mode: attach
+  # R1.7 sensor bag per run (C0 sensor replay of C1: the input of ~/wt/tools/legodom_replay.sh and both EKFs),
+  # <log dir>/sensors (MCAP, zstd chunk compression), started and stopped with the recorder; [] = off
+  sensor_bag_topics: [/joint_states, /imu, /gnss/fix, /sim/ground_truth/pose, /robot_description, /tf_static,
+                      /sim/clock_throttled, /leg_odom]   # /leg_odom: the live output a replay is compared with
+  sensor_bag_args: [-s, mcap, --storage-preset-profile, zstd_fast]
   # launch-log lines (after stand-up) that end a run
   startup_ok: stand-up done
   startup_fail: ['Error 1', 'Traceback', 'still attached']
