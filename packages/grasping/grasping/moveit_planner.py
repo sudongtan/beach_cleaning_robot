@@ -246,11 +246,14 @@ class MoveItPlanner:
         if cfg['pipeline'] != 'pilz_then_ompl':
             raise ValueError(f"moveit.pipeline {cfg['pipeline']!r} unknown (pilz_then_ompl)")
         self.lin_steps = set(cfg.get('lin_steps') or ())
+        # S4 (d): OMPL only for these steps (null: every step); elsewhere a refused PTP path goes to the straight line
+        self.ompl_steps = None if cfg.get('ompl_steps') is None else set(cfg['ompl_steps'])
         self.body = self._body_objects(pin)
         self._synced = None
 
     def order(self, phase):
-        return (['pilz_lin'] if phase in self.lin_steps else []) + ['pilz_ptp', 'ompl_plan']
+        ompl = ['ompl_plan'] if self.ompl_steps is None or phase in self.ompl_steps else []
+        return (['pilz_lin'] if phase in self.lin_steps else []) + ['pilz_ptp'] + ompl
 
     def _primitive(self, geometry):
         from shape_msgs.msg import SolidPrimitive

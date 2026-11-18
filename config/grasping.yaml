@@ -142,7 +142,9 @@ grasping:
   # no attached body, so the held box is grown by it, S2). ompl_segment_fraction: OMPL's motion-check step
   # (~0.01 rad of the arm's ~30.4 rad extent). resume_max_off_rad: a move resumed after a safety stop goes
   # on from the nearest point of its path; a controller reference farther from the path is refused.
-  moveit: {pipeline: pilz_then_ompl, lin_steps: [], ompl_planner: RRTConnect, planning_time_s: 1.0, attempts: 1,
+  # ompl_steps: steps where RRTConnect is tried after PTP fails or its path is refused (null = every step); S4 (d): the
+  # steps where an OMPL path was ever accepted in the S4 sweep (B6 log "S4 (d)")
+  moveit: {pipeline: pilz_then_ompl, lin_steps: [], ompl_steps: [lift, rest], ompl_planner: RRTConnect, planning_time_s: 1.0, attempts: 1,
            max_acceleration_radps2: 1.0, match_scripted_timing: true, padding_m: 0.005, ompl_segment_fraction: 0.0003,
            resume_max_off_rad: 0.02}
   move_time_s: 2.5              # duration of each arm move (at least; see max_joint_speed_radps)

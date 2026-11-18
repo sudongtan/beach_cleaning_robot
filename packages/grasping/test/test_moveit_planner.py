@@ -183,3 +183,15 @@ def test_scan_path_measures_a_path_as_scan_move(arm, col):
     assert col.scan_path([rest, up], State(), col.step / 3) == col.scan_move(rest, up, State(), None, col.step / 3)
     hits = col.scan_path(through_body(rest, up), State(), col.step / 3)
     assert hits and not any(sep for s, *_, sep in hits if s >= 1)
+
+
+def test_ompl_only_for_its_steps():
+    """moveit.ompl_steps (S4 (d)): RRTConnect is tried only for the listed steps; null = every step."""
+    from types import SimpleNamespace
+    from grasping.moveit_planner import MoveItPlanner
+    p = SimpleNamespace(lin_steps={'descend'}, ompl_steps={'lift', 'rest'})
+    assert MoveItPlanner.order(p, 'lift') == ['pilz_ptp', 'ompl_plan']
+    assert MoveItPlanner.order(p, 'above_spot') == ['pilz_ptp']
+    assert MoveItPlanner.order(p, 'descend') == ['pilz_lin', 'pilz_ptp']
+    p.ompl_steps = None
+    assert MoveItPlanner.order(p, 'above_spot') == ['pilz_ptp', 'ompl_plan']
