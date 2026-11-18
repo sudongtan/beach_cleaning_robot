@@ -385,7 +385,7 @@ class GraspingNode(Node):
                 self.get_logger().info(f'path {st.phase}: unplanned (straight)')
                 out.append(st)
             elif rec['points'] is None:
-                d, pair = self.collision.min_move_distance(q, qb, rec['state'])
+                d, pair, _ = self.collision.min_move_distance(q, qb, rec['state'])
                 self.get_logger().info(f"path {st.phase}: scripted, min {d * 1000:.1f} mm ({pair[0]}/{pair[1]}) "
                                        f"(no MoveIt path passed: {'; '.join(rec['tried'])})")
                 out.append(st)

@@ -195,3 +195,23 @@ def test_ompl_only_for_its_steps():
     assert MoveItPlanner.order(p, 'descend') == ['pilz_lin', 'pilz_ptp']
     p.ompl_steps = None
     assert MoveItPlanner.order(p, 'above_spot') == ['pilz_ptp', 'ompl_plan']
+
+
+def test_node_logs_every_step_with_its_b5_minimum(arm, col):
+    """with_paths (planner:=moveit): a planned step and a scripted fallback both log the planner and B5's
+    minimum distance (S5 run 2: the fallback's log line crashed the unload)."""
+    from types import SimpleNamespace
+    from grasping.node import GraspingNode
+    rest = np.asarray(arm.poses['rest']['arm'], dtype=float)
+    up = np.asarray(arm.poses['up']['arm'], dtype=float)
+    planned, _, _ = plan_move(col, FakePlanner(straight), rest, up, State(), 'up')
+    fallback, _, _ = plan_move(col, FakePlanner(None), up, rest, State(), 'rest')
+    lines = []
+    fake = SimpleNamespace(planner=object(), collision=col,
+                           paths=[(rest, up, planned), (up, rest, fallback)],
+                           get_logger=lambda: SimpleNamespace(info=lines.append))
+    steps = [Step('arm', up, 'up'), Step('arm', rest, 'rest')]
+    out, q = GraspingNode.with_paths(fake, steps, rest)
+    assert np.allclose(q, rest) and out[0].path is planned and out[1].path is None
+    assert lines[0].startswith('path up: fake0') and ' min ' in lines[0]
+    assert lines[1].startswith('path rest: scripted, min ') and 'mm' in lines[1]
