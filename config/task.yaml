@@ -153,6 +153,12 @@ task:
     # falls back to map for the whole run (b5_single: seeds 1, 2, 3, 4, 6; b6_moveit: 0, 2, 3). tf2's own
     # static listener uses 100.
     tf_static_depth: 100
+    # C1 (H13): a bin goal in `map` (the close-range fallback: no fresh bin detection) carries the scene's rim z
+    # over the true ground, but a planar localization (robot_localization two_d_mode) puts base_link at map z 0,
+    # so the grasping node saw the rim ~0.3 m too high in base_link (B5's bin boxes, in_bin, the release height).
+    # true: on a planar map pose subtract the base's height (terrain under the robot + world_model.yaml
+    # planar_base_height_m, as the world model's coverage does). false = off (B4-B6).
+    map_goal_planar_z: true
     close_range_max_age_s:       # older detections aren't used (odom drifts with the distance walked)
       item: 60.0                 # the item leaves the camera's view in the last ~0.3 m of the final approach
       bin: 600.0                 # the robot stands at the bins while placing (a few minutes)

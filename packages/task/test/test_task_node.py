@@ -182,3 +182,53 @@ def test_tf_static_from_two_latched_publishers(monkeypatch, depth):
     finally:
         rclpy.shutdown()
         (REPO / 'results' / 'runs' / f'test_tf_static_{depth}.jsonl').unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize('on', [False, True])
+@pytest.mark.parametrize('localization', ['planar', 'ground_truth'])
+def test_map_bin_goal_z_under_a_planar_map_pose(monkeypatch, on, localization):
+    """C1 (H13): a bin goal in `map` carries the scene's rim over the true ground. Under a planar
+    localization (z, roll, pitch exactly 0) base_link sits at map z 0, so the rim must come down by
+    the base's true height (terrain + planar_base_height_m) to be right in base_link; with the
+    switch off (or ground-truth localization) the goal keeps the scene's rim."""
+    import sys
+
+    import yaml
+
+    import task.node as task_node
+    load = yaml.safe_load
+
+    def with_switch(f):
+        d = load(f)
+        if isinstance(d, dict) and 'task' in d:
+            d['task']['fsm']['map_goal_planar_z'] = on
+        return d
+    monkeypatch.setattr(task_node.yaml, 'safe_load', with_switch)
+    sent = []
+    monkeypatch.setattr(task_node, 'ActionHandle', lambda client, goal, convert, feedback=None: sent.append(goal))
+    rclpy.init()
+    try:
+        task = TaskNode(parameter_overrides=[Parameter('repo', value=str(REPO)), Parameter('seed', value=3),
+                                             Parameter('run_id', value='test_map_goal_z')])
+        bin_id, (bx, by, rim, byaw) = next(iter(task.task.bins.items()))
+        x, y = bx - 0.9, by
+        base_z = 0.0 if localization == 'planar' else 0.33   # ground truth: the trunk's real height
+        msg = Odometry()
+        msg.pose.pose.position.x, msg.pose.pose.position.y, msg.pose.pose.position.z = x, y, base_z
+        msg.pose.pose.orientation.w = 1.0
+        task.on_odom(msg)
+        task.place('bin', 'it', bin_id, (bx, by, rim, byaw), frame='map')
+        task.place('bin', 'it', bin_id, (bx, by, rim, byaw), frame='odom')
+        z_map, z_odom = (g.pose.pose.position.z for g in sent)
+        sys.path.insert(0, str(REPO / 'sim' / 'common'))
+        from terrain import height_at
+        true_base = float(height_at(task.terrain, x, y)) + task.planar_base_height
+        assert z_odom == pytest.approx(rim)                 # odom goals are consistent already
+        if on and localization == 'planar':
+            assert z_map == pytest.approx(rim - true_base)  # = the rim's height over the base
+            assert 0.1 < z_map < 0.5
+        else:
+            assert z_map == pytest.approx(rim)
+    finally:
+        rclpy.shutdown()
+        (REPO / 'results' / 'runs' / 'test_map_goal_z.jsonl').unlink(missing_ok=True)

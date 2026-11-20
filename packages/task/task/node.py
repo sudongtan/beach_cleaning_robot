@@ -99,6 +99,11 @@ def match_item(items, scene_of, object_class, x, y, scene_id, radius):
     return best
 
 
+def planar(position, q):
+    """Is this map pose from a planar (2D) localization: z, roll and pitch exactly zero (the world model's rule)?"""
+    return position.z == 0.0 and q.x == 0.0 and q.y == 0.0
+
+
 def bin_rims(repo, scene, objects, fsm):
     """{bin id: (x, y, rim_z, yaw)} in the map frame. b['pose'] is [x, y, yaw]; the rim is the top
     of the model's collision boxes, raised by the ground under the bin unless bin_rim is `fixed`."""
@@ -213,6 +218,8 @@ class TaskNode(Node):
                          allowed=lambda x, y: self.free_cell(occ, res, x, y), footprint=nav_footprint(repo))
 
         self.robot = None
+        self.robot_planar = False                   # latest /odom/global from a planar localization (H13)
+        self.terrain, self.planar_base_height = scene['terrain'], wmc['planar_base_height_m']
         self.tilt = 0.0
         self.fsm_cfg, self.dedup_radius = cfg['fsm'], wmc['dedup_radius_m']
         self.scene_of = {}                          # world-model item id -> scene id (ground truth only)
@@ -270,6 +277,7 @@ class TaskNode(Node):
         q = p.orientation
         self.map_hist.add(stamp_s(msg.header.stamp), pose_matrix(p.position, q))
         self.robot = (p.position.x, p.position.y, yaw_of(q))
+        self.robot_planar = planar(p.position, q)
         if self.fsm_cfg['tilt_source'] == 'odom':
             self.tilt = tilt_deg(q)
 
@@ -377,6 +385,11 @@ class TaskNode(Node):
         goal = PlaceObject.Goal(target=TARGETS[target], item_id=item_id, bin_id=bin_id)
         if pose is not None:
             x, y, z, yaw = pose
+            if (target == 'bin' and frame == 'map' and self.fsm_cfg.get('map_goal_planar_z')
+                    and self.robot_planar and self.robot is not None):
+                # the scene's rim is over the true ground; a planar base_link sits at map z 0 (H13)
+                from terrain import height_at
+                z -= float(height_at(self.terrain, *self.robot[:2])) + self.planar_base_height
             goal.pose = pose_stamped(frame, x, y, z, yaw)
         return ActionHandle(self.place_client, goal,
                             lambda r: (False, 'no_server') if r is None else (r.result.success, r.result.message))
