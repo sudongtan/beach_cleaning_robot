@@ -90,7 +90,7 @@ def main():
     rclpy.init()
     n = Node('replay_pick', parameter_overrides=[Parameter('use_sim_time', value=True)])
     st = {'q': None, 'wm': [], 'base': None, 'base_t': None, 'v': None, 'still_since': None, 'clock': None,
-          'poses': {}, 'safety': set()}
+          'poses': {}, 'safety': set(), 'vz': []}
 
     def on_base(m):
         p = m.pose.pose.position
@@ -98,6 +98,7 @@ def main():
         if st['base'] is not None and t > st['base_t']:
             b = st['base'].pose.pose.position
             st['v'] = math.hypot(p.x - b.x, p.y - b.y) / (t - st['base_t'])
+            st['vz'] = [x for x in st['vz'] if t - x[0] <= 5.0] + [(t, st['v'], p.z)]
             if st['v'] < a.still_speed:
                 st['still_since'] = st['still_since'] if st['still_since'] is not None else t
             else:
@@ -248,7 +249,12 @@ def main():
                 break
             rec['stand_retries'] = rec.get('stand_retries', 0) + 1
         else:
-            rec.update(status='skipped', reason='not_standing', wall_s=round(time.monotonic() - w0, 1))
+            # diagnostics (R2 seed 3 case 6, 2026-11-20: two teleports, never still): base speed and
+            # height over the last 5 s sim
+            v, z = [x[1] for x in st['vz']], [x[2] for x in st['vz']]
+            rec.update(status='skipped', reason='not_standing', wall_s=round(time.monotonic() - w0, 1),
+                       last5s=({'v_median': round(float(np.median(v)), 4), 'v_max': round(max(v), 4),
+                                'z_min': round(min(z), 4), 'z_max': round(max(z), 4), 'n': len(v)} if v else None))
             return rec
         rec['scene_set_failed'] += set_scene(case, {'basket', 'target', 'neighbour'})
         spin(1.0)
