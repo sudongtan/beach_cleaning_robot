@@ -132,7 +132,9 @@ def main():
         req = Pose(name=name)
         req.position.x, req.position.y, req.position.z = xyz
         req.orientation.x, req.orientation.y, req.orientation.z, req.orientation.w = quat
-        ok, rep = gz.request(f'/world/{a.world}/set_pose', req, Pose, Boolean, TIMEOUT_MS)
+        # the blocking service: from Python the async set_pose answered only a node's first request
+        # (r2_setpose_probe.py, 2026-11-20), the blocking one every request in 2-5 ms
+        ok, rep = gz.request(f'/world/{a.world}/set_pose/blocking', req, Pose, Boolean, TIMEOUT_MS)
         return ok and rep.data
 
     def run(client, goal):
