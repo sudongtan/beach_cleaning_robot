@@ -242,7 +242,15 @@ def main():
         spin(1.0)
         it = wm_item(case)
         if it is None:
-            rec.update(status='skipped', reason='not_in_world_model', wall_s=round(time.monotonic() - w0, 1))
+            # diagnostics: the nearest world-model item and where the item settled (gz centre)
+            t = case['scene'][case['scene_id']]
+            target = np.array(t.get('centre', t['pose'])[:3])
+            d = [float(np.linalg.norm(np.array([i.pose.pose.position.x, i.pose.pose.position.y,
+                                                i.pose.pose.position.z]) - target)) for i in st['wm']]
+            gz = st['poses'].get(case['scene_id'])
+            rec.update(status='skipped', reason='not_in_world_model', wall_s=round(time.monotonic() - w0, 1),
+                       wm_nearest_m=round(min(d), 4) if d else None, wm_items=len(d),
+                       settled_centre=[round(v, 4) for v in centre(gz, case['size'][2])] if gz else None)
             return rec
         if case['person_period']:
             t0 = sim_now()
