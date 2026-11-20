@@ -192,7 +192,7 @@ def main():
                 return min(near, key=lambda x: x[0])[1]
         return None
 
-    def offset(sid, height):
+    def offset(sid, size):
         """The held item's offset in the jaw-tips frame now (ground-truth base, measured joints, gz item pose),
         at the bbox centre as the row's (replay_cases.TipsFK on the recorder's pose)."""
         spin(1.0)
@@ -202,8 +202,8 @@ def main():
         snap = {'arm': {j: st['q'][j] for j in ARM if j in st['q']},
                 'robot': {'x': b.position.x, 'y': b.position.y, 'z': b.position.z,
                           'quat': [b.orientation.x, b.orientation.y, b.orientation.z, b.orientation.w]},
-                'item_pose': {'pose': centre(st['poses'][sid], height)}}
-        return fk.offset(snap)
+                'item_pose': {'pose': centre(st['poses'][sid], size[2]) + list(st['poses'][sid][3:7]), 'size': size}}
+        return fk.offset(snap), fk.long_axis(snap)
 
     def release(sid, iid):
         r = run(place, PlaceObject.Goal(target=PlaceObject.Goal.GROUND, item_id=iid, bin_id=''))
@@ -222,14 +222,20 @@ def main():
         w0 = time.monotonic()
         r = case['robot']
         rec['scene_set_failed'] = set_scene(case, {'target', 'neighbour', 'placed', 'last', 'sdf'})
-        if a.reset == 'teleport':
-            rec['scene_set_failed'] += set_poses([(ROBOT, [r['x'], r['y'], r['z'] + 0.02], r['quat'])])
+        # A second teleport if the robot isn't still within 30 s (R2 2026-11-20: seed 5 case 1 stood in
+        # one run and not in the next)
+        for _ in range(2):
+            if a.reset == 'teleport':
+                rec['scene_set_failed'] += set_poses([(ROBOT, [r['x'], r['y'], r['z'] + 0.02], r['quat'])])
+            else:
+                subprocess.run([sys.executable, str(TOOLS / 'goto.py'), f"{r['x']},{r['y']}", '--yaw', str(r['yaw']),
+                                '--tol', '0.03', '--seed', str(a.seed), '--accel', '0.3', '--ang-accel', '0.5'],
+                               check=False)
+            st['still_since'] = None
+            if wait_still(30.0):
+                break
+            rec['stand_retries'] = rec.get('stand_retries', 0) + 1
         else:
-            subprocess.run([sys.executable, str(TOOLS / 'goto.py'), f"{r['x']},{r['y']}", '--yaw', str(r['yaw']),
-                            '--tol', '0.03', '--seed', str(a.seed), '--accel', '0.3', '--ang-accel', '0.5'],
-                           check=False)
-        st['still_since'] = None
-        if not wait_still(30.0):
             rec.update(status='skipped', reason='not_standing', wall_s=round(time.monotonic() - w0, 1))
             return rec
         rec['scene_set_failed'] += set_scene(case, {'basket', 'target', 'neighbour'})
@@ -258,7 +264,7 @@ def main():
         rec['pick']['class'] = message_class(rec['pick']['message'])
         held = rec['pick']['success']
         if held:
-            rec['offset'] = offset(case['scene_id'], case['size'][2])
+            rec['offset'], rec['long_axis'] = offset(case['scene_id'], case['size']) or (None, None)
         nxt = case['row']['next']
         if held and nxt['action'] == 'store':
             res = run(place, PlaceObject.Goal(target=PlaceObject.Goal.COMPARTMENT, item_id=it.id, bin_id=nxt['bin']))

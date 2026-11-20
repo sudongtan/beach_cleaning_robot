@@ -112,6 +112,23 @@ class TipsFK:
         tips = np.array([r['x'], r['y'], r['z']]) + bR @ T.translation
         return [round(float(v), 5) for v in (bR @ T.rotation).T @ (np.array(snap['item_pose']['pose'][:3]) - tips)]
 
+    def long_axis(self, snap):
+        """The held item's longest bbox axis in the jaw-tips frame (a line: sign fixed so its largest
+        component is positive). The store's collision check uses the held box's rotation too, not only
+        its offset (R2 2026-11-20: seed 5 case 2, offset within 7 mm, store refused at above_spot)."""
+        pin, model = self.pin, self.model
+        q = pin.neutral(model)
+        for j, v in snap['arm'].items():
+            if model.existJointName(j):
+                q[model.joints[model.getJointId(j)].idx_q] = v
+        pin.framesForwardKinematics(model, self.data, q)
+        tR = quat_to_R(*snap['robot']['quat']) @ self.data.oMf[self.fid].rotation
+        pose, size = snap['item_pose']['pose'], snap['item_pose']['size']
+        iq = pose[3:7] if len(pose) >= 7 else [0.0, 0.0, 0.0, 1.0]
+        a = tR.T @ quat_to_R(*iq)[:, int(np.argmax(size))]
+        a = a if a[int(np.argmax(np.abs(a)))] > 0 else -a
+        return [round(float(v), 4) for v in a]
+
 
 def build_cases(events, snaps, run, manifest, sdf, fk=None):
     """The cases of one run, in the row's order. `fk` (a TipsFK) adds the row's held-item offsets."""
@@ -199,6 +216,7 @@ def build_cases(events, snaps, run, manifest, sdf, fk=None):
         }
         if fk and pk['success'] and exit_ and exit_.get('item_pose'):
             case['row']['offset'] = fk.offset(exit_)
+            case['row']['long_axis'] = fk.long_axis(exit_)
         cases.append(case)
     return cases
 

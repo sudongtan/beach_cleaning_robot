@@ -12,6 +12,7 @@ against the row's outcomes in replay_cases.py's cases.
 """
 
 import argparse
+import math
 import json
 from pathlib import Path
 
@@ -38,7 +39,7 @@ def agree(case, rec):
 
 def evaluate(cases, recs):
     by_key = {(c['seed'], c['case']): c for c in cases}
-    ran, skipped, agreed, diffs, misses = [], [], 0, [], []
+    ran, skipped, agreed, diffs, misses, angles = [], [], 0, [], [], []
     for r in recs:
         c = by_key[(r['seed'], r['case'])]
         if r['status'] != 'ran':
@@ -51,6 +52,8 @@ def evaluate(cases, recs):
             misses.append((r['seed'], r['case'], c['scene_id'], why))
         if c['row']['pick']['success'] and r['pick']['success'] and c['row'].get('offset') and r.get('offset'):
             diffs.append(float(np.linalg.norm(np.array(r['offset']) - c['row']['offset'])))
+        if c['row'].get('long_axis') and r.get('long_axis'):
+            angles.append(math.degrees(math.acos(min(1.0, abs(float(np.dot(r['long_axis'], c['row']['long_axis'])))))))
     total = len(recs)
     out = {
         'cases': total, 'ran': len(ran), 'skipped': skipped,
@@ -58,6 +61,8 @@ def evaluate(cases, recs):
         'agreement': agreed / len(ran) if ran else 0.0, 'misses': misses,
         'offset_median_m': float(np.median(diffs)) if diffs else None, 'offset_n': len(diffs),
         'offset_max_m': max(diffs) if diffs else None,
+        'axis_median_deg': float(np.median(angles)) if angles else None,
+        'axis_max_deg': max(angles) if angles else None,
         'drift_xy_p95_m': (float(np.percentile([r['drift']['xy_m'] for r in ran], 95)) if ran else None),
         'drift_yaw_p95_rad': (float(np.percentile([abs(r['drift']['yaw_rad']) for r in ran], 95)) if ran else None),
         'phase_wait_mean_s': (float(np.mean([r['phase_wait_s'] for r in ran if 'phase_wait_s' in r]))
@@ -91,6 +96,7 @@ def main():
     print(f"skips {len(r['skipped'])}/{r['cases']} (<= {SKIP_MAX:.0%}): {'pass' if r['skips_ok'] else 'FAIL'}")
     print(f"F3 drift xy p95 {r['drift_xy_p95_m']} m, yaw p95 {r['drift_yaw_p95_rad']} rad, phase wait mean "
           f"{r['phase_wait_mean_s']} s, wall per case {r['wall_per_case_s']} s")
+    print(f"F3 held long axis vs row: median {r['axis_median_deg']} deg, max {r['axis_max_deg']} deg")
     print(f"RESULT {'PASS' if r['pass'] else 'FAIL'}")
 
 
