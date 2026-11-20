@@ -179,17 +179,29 @@ def main():
         return False
 
     def wm_item(case):
-        """The world-model item at the case's target pose (within 1 cm), waiting up to 30 s."""
+        """The world-model item at the case's target pose (within 1 cm), waiting up to 30 s; then the
+        nearest item on the ground with the case's scene id, seen in the last 2 s. The world model
+        averages an item's position over every detection within dedup_radius_m (0.55 m), so an item
+        the row had moved keeps part of its old position (R2 seed 3, 2026-11-20: 2 skips). Returns
+        (item, distance to the target)."""
         t = case['scene'][case['scene_id']]
         target = np.array(t.get('centre', t['pose'])[:3])        # the world model holds bbox centres
+        dist = lambda it: float(np.linalg.norm(np.array([it.pose.pose.position.x, it.pose.pose.position.y,
+                                                         it.pose.pose.position.z]) - target))
         t0 = time.monotonic()
         while time.monotonic() - t0 < 30.0:
             rclpy.spin_once(n, timeout_sec=0.1)
-            near = [(np.linalg.norm(np.array([it.pose.pose.position.x, it.pose.pose.position.y,
-                                              it.pose.pose.position.z]) - target), it) for it in st['wm']]
-            near = [x for x in near if x[0] <= 0.01]
+            near = [(dist(it), it) for it in st['wm'] if dist(it) <= 0.01]
             if near:
-                return min(near, key=lambda x: x[0])[1]
+                return min(near, key=lambda x: x[0])[::-1]
+        t1 = time.monotonic()
+        while time.monotonic() - t1 < 5.0:
+            rclpy.spin_once(n, timeout_sec=0.1)
+            now = sim_now()
+            same = [(dist(it), it) for it in st['wm'] if it.scene_id == case['scene_id']
+                    and it.status in (0, 3) and now - (it.last_seen.sec + 1e-9 * it.last_seen.nanosec) <= 2.0]
+            if same:
+                return min(same, key=lambda x: x[0])[::-1]
         return None
 
     def offset(sid, size):
@@ -240,7 +252,10 @@ def main():
             return rec
         rec['scene_set_failed'] += set_scene(case, {'basket', 'target', 'neighbour'})
         spin(1.0)
-        it = wm_item(case)
+        found = wm_item(case)
+        it = found[0] if found else None
+        if it is not None:
+            rec['wm_err_m'] = round(found[1], 4)
         if it is None:
             # diagnostics: the nearest world-model item and where the item settled (gz centre)
             t = case['scene'][case['scene_id']]
