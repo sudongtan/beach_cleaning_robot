@@ -76,6 +76,7 @@ def main():
     ap.add_argument('--cases', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--only', default='', help='case numbers, comma separated')
+    ap.add_argument('--view-m', type=float, default=0.8, help='look at the item from this far first (teleport)')
     ap.add_argument('--reset', choices=['teleport', 'walk'], default='teleport')
     ap.add_argument('--phase-tol', type=float, default=0.25)
     ap.add_argument('--still-speed', type=float, default=0.02, help='m/s, base speed for "standing still"')
@@ -234,6 +235,22 @@ def main():
         w0 = time.monotonic()
         r = case['robot']
         rec['scene_set_failed'] = set_scene(case, {'target', 'neighbour', 'placed', 'last', 'sdf'})
+        if a.reset == 'teleport':
+            # First look at the item from the row's approach distance: from the pick pose it lies under the
+            # camera's view (camera 20 deg down, ~47 deg lower edge; the item ~60 deg down), so a fresh world
+            # model never detects it (R2 seed 1, 2026-11-20: nearest item 0.67 m). The task approaches from
+            # standoff_m 0.7 (config/task.yaml); stand 0.8 m from the item, facing it, then wait for it.
+            c = np.array(case['scene'][case['scene_id']].get('centre', case['scene'][case['scene_id']]['pose'])[:3])
+            yaw = math.atan2(c[1] - r['y'], c[0] - r['x'])
+            v = [c[0] - a.view_m * math.cos(yaw), c[1] - a.view_m * math.sin(yaw), r['z'] + 0.02]
+            rec['scene_set_failed'] += set_poses([(ROBOT, v, [0.0, 0.0, math.sin(yaw / 2), math.cos(yaw / 2)])])
+            st['still_since'] = None
+            rec['view_still'] = wait_still(30.0)
+            t1 = time.monotonic()
+            while time.monotonic() - t1 < 10.0 and not any(
+                    it.scene_id == case['scene_id'] and it.status in (0, 3) for it in st['wm']):
+                rclpy.spin_once(n, timeout_sec=0.1)
+            rec['view_seen'] = any(it.scene_id == case['scene_id'] and it.status in (0, 3) for it in st['wm'])
         # A second teleport if the robot isn't still within 30 s (R2 2026-11-20: seed 5 case 1 stood in
         # one run and not in the next)
         for _ in range(2):
