@@ -67,16 +67,16 @@ def test_person_approach_and_estop():
                 people_pub.publish(arr)
                 ex.spin_once(timeout_sec=0.02)
 
-        run(2.0, 6.0)          # startup stop -> ok
+        run(2.0, 8.0)          # startup stop -> ok
         assert states[-1] == 'ok' and cmds[-1][1] == pytest.approx(0.3)
-        run(0.5, 2.5)          # slow zone
+        run(0.5, 4.0)          # slow zone (stop below 3.12 m at the slow speed, settle time)
         assert states[-1] == 'slow' and cmds[-1][1] == pytest.approx(0.3 * PARAMS['slow_factor'])
         run(0.5, 1.0)          # stop zone
         assert states[-1] == 'stop' and cmds[-1][1] == 0.0
         t_stop = time.monotonic()
-        run(0.5, 5.0)          # walked away, but the hold time hasn't passed
+        run(0.5, 8.0)          # walked away, but the hold time hasn't passed
         assert states[-1] == 'stop' and all(v == 0.0 for t, v in cmds if t > t_stop)
-        run(2.0, 5.0)          # released
+        run(2.0, 8.0)          # released
         assert states[-1] == 'ok'
         estop_pub.publish(Bool(data=True))
         run(0.5, 20.0)

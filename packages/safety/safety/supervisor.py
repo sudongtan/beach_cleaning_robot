@@ -8,8 +8,10 @@ State, in priority order:
 The stop threshold is speed-dependent (speed and separation monitoring, ISO/TS 15066 with
 the approach speed K of ISO 13855): stop when the person is within
   stop_distance + extra + K * (reaction + T_stop(v)) + v * reaction + v^2 / (2 decel),
-T_stop(v) = max(0, v - still) / decel, so the robot is at rest (below `still`) before a person
-walking at K reaches stop_distance (decision 2026-11-04). v is the speed the robot would have
+T_stop(v) = max(0, v - still) / decel (+ settle when the robot moves or moved within the last
+settle s), so the robot is at rest (below `still`) before a person walking at K reaches
+stop_distance (decision 2026-11-04). settle: after reaching rest the walking controller sways
+for up to ~0.4 s more, above `still` (b6_moveit s3, decision 2026-11-20). v is the speed the robot would have
 at the level: the larger of the speed measured from the smooth odom pose over speed_window_s
 (times speed_scale: leg odometry under-reads) and the /cmd_vel_nav speed (scaled by slow_factor for slow). So slow is allowed beyond the threshold
 at the slow speed, ok beyond slow_distance and the threshold at full speed; the levels don't
@@ -48,6 +50,7 @@ class Params:
     separation_extra_m: float = 0.0
     speed_window_s: float = 0.5
     speed_scale: float = 1.0
+    settle_time_s: float = 0.0     # 0 = off
 
     @classmethod
     def from_dict(cls, d):
@@ -68,6 +71,7 @@ class Supervisor:
         self.fence = None          # [(x, y)] in map
         self.pose = None           # (x, y, yaw) of base_link in map, None = unknown
         self.track = []            # [(t, x, y)] in odom over speed_window_s, for the measured speed
+        self.moved_t = None        # last time the measured speed was above still (for the settle time)
 
     def on_geofence(self, polygon):
         self.fence = [tuple(p) for p in polygon] if len(polygon) >= 3 else None
@@ -82,6 +86,8 @@ class Supervisor:
         self.track.append((t, x, y))
         while len(self.track) > 2 and t - self.track[1][0] >= self.p.speed_window_s:
             self.track.pop(0)
+        if self.speed() > self.p.still_speed_mps:
+            self.moved_t = t
 
     def speed(self):
         """Measured robot planar speed over the window (0 without a pose track)."""
@@ -96,16 +102,20 @@ class Supervisor:
         fresh = self.cmd_t is not None and t - self.cmd_t <= self.p.cmd_timeout_s
         v_cmd = math.hypot(self.cmd[0], self.cmd[1]) if fresh else 0.0
         v = self.speed()
-        stop = self.stop_threshold(max(v, v_cmd * self.p.slow_factor))
-        return stop, max(self.p.slow_distance_m, self.stop_threshold(max(v, v_cmd)))
+        settling = self.moved_t is not None and t - self.moved_t <= self.p.settle_time_s
+        stop = self.stop_threshold(max(v, v_cmd * self.p.slow_factor), settling)
+        return stop, max(self.p.slow_distance_m, self.stop_threshold(max(v, v_cmd), settling))
 
-    def stop_threshold(self, v):
-        """Person distance below which a robot at speed v must stop (see the module doc)."""
+    def stop_threshold(self, v, settling=False):
+        """Person distance below which a robot at speed v must stop (see the module doc);
+        settling: it moved within the last settle_time_s (the settle time counts even at v = 0)."""
         p = self.p
         d = p.stop_distance_m + p.separation_extra_m
         if p.approach_speed_mps <= 0:
             return d
         t_stop = max(0.0, v - p.still_speed_mps) / p.robot_decel_mps2 if p.robot_decel_mps2 > 0 else 0.0
+        if settling or v > p.still_speed_mps:
+            t_stop += p.settle_time_s
         braking = v * v / (2 * p.robot_decel_mps2) if p.robot_decel_mps2 > 0 else 0.0
         return d + p.approach_speed_mps * (p.reaction_time_s + t_stop) + v * p.reaction_time_s + braking
 
