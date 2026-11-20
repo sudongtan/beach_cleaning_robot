@@ -102,15 +102,15 @@ def main():
             st['v'] = math.hypot(p.x - b.x, p.y - b.y) / (t - st['base_t'])
             st['vz'] = [x for x in st['vz'] if t - x[0] <= 5.0] + [(t, st['v'], p.z)]
             # still: over the last --still-s every xy sample stays within --still-radius of their mean
-            # (a per-sample speed against --still-speed read a 1-2 cm sway in place as walking, s0 c4; 1 cm over 2 s
-            # rejected robot_lab's ~1.2 cm/s creep at a dune pose, s7 c0: the task's own settle is 1 s, 2 cm band)
+            # (a per-sample speed against --still-speed read a 1-2 cm sway in place as walking, s0 c4; the window
+            # follows the task's own settle: config/task.yaml settle_s 1.0, settle_band_m 0.02)
             st['xy'] = [x for x in st['xy'] if t - x[0] <= a.still_s] + [(t, p.x, p.y)]
             w = st['xy']
             mx, my = sum(x[1] for x in w) / len(w), sum(x[2] for x in w) / len(w)
             if t - w[0][0] >= 0.9 * a.still_s and max(math.hypot(x[1] - mx, x[2] - my) for x in w) <= a.still_radius:
                 st['still_since'] = st['still_since'] if st['still_since'] is not None else t - a.still_s
             else:
-                st['still_since'], st['xy'] = None, []
+                st['still_since'] = None
         st['base'], st['base_t'] = m, t
 
     n.create_subscription(Odometry, '/sim/ground_truth/pose', on_base, 10)
