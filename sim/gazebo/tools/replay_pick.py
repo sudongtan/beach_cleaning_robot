@@ -80,7 +80,8 @@ def main():
     ap.add_argument('--reset', choices=['teleport', 'walk'], default='teleport')
     ap.add_argument('--phase-tol', type=float, default=0.25)
     ap.add_argument('--still-speed', type=float, default=0.02, help='m/s, base speed for "standing still"')
-    ap.add_argument('--still-s', type=float, default=2.0, help='sim s below --still-speed')
+    ap.add_argument('--still-s', type=float, default=2.0, help='sim s window for "standing still"')
+    ap.add_argument('--still-radius', type=float, default=0.01, help='m, max xy distance from the window mean')
     ap.add_argument('--setup-est', type=float, default=15.0, help='sim s a setup takes (for the case order)')
     ap.add_argument('--world', default='beach')
     a, _ = ap.parse_known_args()
@@ -91,7 +92,7 @@ def main():
     rclpy.init()
     n = Node('replay_pick', parameter_overrides=[Parameter('use_sim_time', value=True)])
     st = {'q': None, 'wm': [], 'base': None, 'base_t': None, 'v': None, 'still_since': None, 'clock': None,
-          'poses': {}, 'safety': set(), 'vz': []}
+          'poses': {}, 'safety': set(), 'vz': [], 'xy': []}
 
     def on_base(m):
         p = m.pose.pose.position
@@ -100,10 +101,15 @@ def main():
             b = st['base'].pose.pose.position
             st['v'] = math.hypot(p.x - b.x, p.y - b.y) / (t - st['base_t'])
             st['vz'] = [x for x in st['vz'] if t - x[0] <= 5.0] + [(t, st['v'], p.z)]
-            if st['v'] < a.still_speed:
-                st['still_since'] = st['still_since'] if st['still_since'] is not None else t
+            # still: over the last --still-s every xy sample stays within --still-radius of their mean
+            # (a per-sample speed against --still-speed read a 1-2 cm sway in place as walking, s0 c4)
+            st['xy'] = [x for x in st['xy'] if t - x[0] <= a.still_s] + [(t, p.x, p.y)]
+            w = st['xy']
+            mx, my = sum(x[1] for x in w) / len(w), sum(x[2] for x in w) / len(w)
+            if t - w[0][0] >= 0.9 * a.still_s and max(math.hypot(x[1] - mx, x[2] - my) for x in w) <= a.still_radius:
+                st['still_since'] = st['still_since'] if st['still_since'] is not None else t - a.still_s
             else:
-                st['still_since'] = None
+                st['still_since'], st['xy'] = None, []
         st['base'], st['base_t'] = m, t
 
     n.create_subscription(Odometry, '/sim/ground_truth/pose', on_base, 10)
@@ -244,7 +250,7 @@ def main():
             yaw = math.atan2(c[1] - r['y'], c[0] - r['x'])
             v = [c[0] - a.view_m * math.cos(yaw), c[1] - a.view_m * math.sin(yaw), r['z'] + 0.02]
             rec['scene_set_failed'] += set_poses([(ROBOT, v, [0.0, 0.0, math.sin(yaw / 2), math.cos(yaw / 2)])])
-            st['still_since'] = None
+            st['still_since'], st['xy'] = None, []
             rec['view_still'] = wait_still(30.0)
             t1 = time.monotonic()
             while time.monotonic() - t1 < 10.0 and not any(
@@ -260,7 +266,7 @@ def main():
                 subprocess.run([sys.executable, str(TOOLS / 'goto.py'), f"{r['x']},{r['y']}", '--yaw', str(r['yaw']),
                                 '--tol', '0.03', '--seed', str(a.seed), '--accel', '0.3', '--ang-accel', '0.5'],
                                check=False)
-            st['still_since'] = None
+            st['still_since'], st['xy'] = None, []
             if wait_still(30.0):
                 break
             rec['stand_retries'] = rec.get('stand_retries', 0) + 1
