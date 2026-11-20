@@ -28,8 +28,6 @@ import rclpy
 from beach_interfaces.action import PickObject, PlaceObject
 from beach_interfaces.msg import WorldModel
 from beach_interfaces.srv import SimAttach
-from gz.msgs10.boolean_pb2 import Boolean
-from gz.msgs10.pose_pb2 import Pose
 from gz.msgs10.pose_v_pb2 import Pose_V
 from gz.transport13 import Node as GzNode
 from nav_msgs.msg import Odometry
@@ -128,14 +126,19 @@ def main():
             rclpy.spin_once(n, timeout_sec=0.1)
         return st['clock']
 
-    def set_pose(name, xyz, quat):
-        req = Pose(name=name)
-        req.position.x, req.position.y, req.position.z = xyz
-        req.orientation.x, req.orientation.y, req.orientation.z, req.orientation.w = quat
-        # the blocking service: from Python the async set_pose answered only a node's first request
-        # (r2_setpose_probe.py, 2026-11-20), the blocking one every request in 2-5 ms
-        ok, rep = gz.request(f'/world/{a.world}/set_pose/blocking', req, Pose, Boolean, TIMEOUT_MS)
-        return ok and rep.data
+    def set_poses(poses):
+        """[(name, xyz, quat)] -> the names that failed. In a fresh process (gz_set_poses.py): in this one a
+        gz node answered only its first set_pose request (r2_setpose_probe.py, 2026-11-20)."""
+        if not poses:
+            return []
+        r = subprocess.run([sys.executable, str(TOOLS / 'gz_set_poses.py'), '--world', a.world,
+                            '--timeout-ms', str(TIMEOUT_MS)],
+                           input=json.dumps([[n_, list(map(float, x)), list(map(float, q))] for n_, x, q in poses]),
+                           capture_output=True, text=True, check=False)
+        try:
+            return json.loads(r.stdout.strip().splitlines()[-1])
+        except (IndexError, ValueError):
+            return [p[0] for p in poses]
 
     def run(client, goal):
         f = client.send_goal_async(goal)
@@ -145,7 +148,7 @@ def main():
         return r.result().result if r.done() else None
 
     def set_scene(case, srcs):
-        failed = []
+        poses = []
         for sid, s in case['scene'].items():
             if s['src'] not in srcs:
                 continue
@@ -158,9 +161,8 @@ def main():
                 quat = quat_mul(bq, s['rel'][3:7])
             else:
                 xyz, quat = s['pose'][:3], (s['pose'][3:7] if len(s['pose']) >= 7 else [0, 0, 0, 1])
-            if not set_pose(sid, xyz, quat):
-                failed.append(sid)
-        return failed
+            poses.append((sid, xyz, quat))
+        return set_poses(poses)
 
     def wait_still(timeout):
         t0 = time.monotonic()
@@ -213,7 +215,7 @@ def main():
         r = case['robot']
         rec['scene_set_failed'] = set_scene(case, {'target', 'neighbour', 'placed', 'last', 'sdf'})
         if a.reset == 'teleport':
-            set_pose(ROBOT, [r['x'], r['y'], r['z'] + 0.02], r['quat'])
+            rec['scene_set_failed'] += set_poses([(ROBOT, [r['x'], r['y'], r['z'] + 0.02], r['quat'])])
         else:
             subprocess.run([sys.executable, str(TOOLS / 'goto.py'), f"{r['x']},{r['y']}", '--yaw', str(r['yaw']),
                             '--tol', '0.03', '--seed', str(a.seed), '--accel', '0.3', '--ang-accel', '0.5'],
