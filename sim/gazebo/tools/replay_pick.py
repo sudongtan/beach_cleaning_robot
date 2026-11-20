@@ -80,8 +80,8 @@ def main():
     ap.add_argument('--reset', choices=['teleport', 'walk'], default='teleport')
     ap.add_argument('--phase-tol', type=float, default=0.25)
     ap.add_argument('--still-speed', type=float, default=0.02, help='m/s, base speed for "standing still"')
-    ap.add_argument('--still-s', type=float, default=2.0, help='sim s window for "standing still"')
-    ap.add_argument('--still-radius', type=float, default=0.01, help='m, max xy distance from the window mean')
+    ap.add_argument('--still-s', type=float, default=1.0, help='sim s window for "standing still" (task.yaml settle_s)')
+    ap.add_argument('--still-radius', type=float, default=0.02, help='m, max xy distance from the window mean (task.yaml settle_band_m)')
     ap.add_argument('--setup-est', type=float, default=15.0, help='sim s a setup takes (for the case order)')
     ap.add_argument('--world', default='beach')
     a, _ = ap.parse_known_args()
@@ -102,7 +102,8 @@ def main():
             st['v'] = math.hypot(p.x - b.x, p.y - b.y) / (t - st['base_t'])
             st['vz'] = [x for x in st['vz'] if t - x[0] <= 5.0] + [(t, st['v'], p.z)]
             # still: over the last --still-s every xy sample stays within --still-radius of their mean
-            # (a per-sample speed against --still-speed read a 1-2 cm sway in place as walking, s0 c4)
+            # (a per-sample speed against --still-speed read a 1-2 cm sway in place as walking, s0 c4; 1 cm over 2 s
+            # rejected robot_lab's ~1.2 cm/s creep at a dune pose, s7 c0: the task's own settle is 1 s, 2 cm band)
             st['xy'] = [x for x in st['xy'] if t - x[0] <= a.still_s] + [(t, p.x, p.y)]
             w = st['xy']
             mx, my = sum(x[1] for x in w) / len(w), sum(x[2] for x in w) / len(w)
