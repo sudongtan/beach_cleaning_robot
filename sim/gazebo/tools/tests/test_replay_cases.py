@@ -80,7 +80,7 @@ def test_placed_before_case_uses_final_pose():
         if e.get('event') == 'update':
             e['t'] = 48.0
     c2 = rc.build_cases(events, snaps, run, manifest, sdf)[2]
-    assert c2['scene']['trash_00'] == {'pose': [5.0, 5.0, 0.3], 'src': 'placed'}
+    assert c2['scene']['trash_00'] == {'pose': [5.0, 5.0, 0.3, 0.0, 0.0, 0.0, 1.0], 'src': 'placed'}
 
 
 def test_to_robot_round_trip():
@@ -95,3 +95,25 @@ def test_message_class():
     assert rc.message_class('no_ik (pre-grasp): 3 tries') == 'no_ik'
     assert rc.message_class('collision: arm_link vs bin') == 'collision'
     assert rc.message_class('ok') == 'ok'
+
+
+def test_centre_to_origin():
+    # centre = origin + R (0, 0, h/2): upright, the origin is h/2 below the centre; rolled +90 deg about x,
+    # the item's z points along world -y, so the origin is h/2 towards +y
+    assert rc.centre_to_origin([1.0, 2.0, 0.1, 0, 0, 0, 1], 0.06) == [1.0, 2.0, 0.07, 0.0, 0.0, 0.0, 1.0]
+    s = math.sin(math.pi / 4)
+    o = rc.centre_to_origin([1.0, 2.0, 0.1, s, 0, 0, s], 0.06)
+    assert np.allclose(o[:3], [1.0, 2.03, 0.1], atol=1e-5)
+
+
+def test_scene_poses_are_model_origins():
+    events, snaps, run, manifest, sdf = fixture()
+    for o in manifest['objects']:
+        o['size'] = [0.05, 0.05, 0.04]
+    c0, c1, c2 = rc.build_cases(events, snaps, run, manifest, sdf)
+    t = c0['scene']['trash_00']
+    assert t['centre'] == [1.5, 2.0, 0.07, 0, 0, 0, 1]           # the recorded bbox centre, for matching
+    assert np.allclose(t['pose'][:3], [1.5, 2.0, 0.05])          # set_pose: 0.02 below it
+    assert np.allclose(c0['scene']['trash_01']['pose'][:3], [1.6, 2.4, 0.05])
+    assert np.isclose(c1['scene']['trash_00']['rel'][2], 0.5 - 0.02 - ROBOT['z'], atol=1e-4)
+    assert c0['scene']['distractor_00'] == {'pose6': [9.0, 9.0, 0.04, 0, 0, 0], 'src': 'sdf'}   # already origin

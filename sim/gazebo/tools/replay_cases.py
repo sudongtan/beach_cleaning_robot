@@ -63,6 +63,15 @@ def sdf_poses(sdf_path):
             for m in re.finditer(r'<model name="([^"]+)">.*?<pose>([^<]*)</pose>', text, re.S)}
 
 
+def centre_to_origin(pose, height):
+    """A recorded object pose (the ground-truth bbox centre: model origin + R (0, 0, h/2), ground_truth.py
+    `detection`) -> the model origin that Gazebo's set_pose takes, [x y z qx qy qz qw]; a position-only pose
+    gets the identity rotation."""
+    q = [float(v) for v in pose[3:7]] if len(pose) >= 7 else [0.0, 0.0, 0.0, 1.0]
+    o = np.array(pose[:3], dtype=float) - quat_to_R(*q) @ np.array([0.0, 0.0, height / 2.0])
+    return [round(float(v), 5) for v in o] + q
+
+
 def person_period(manifest):
     p = manifest.get('person')
     if not p or not p.get('loop'):
@@ -115,6 +124,12 @@ def build_cases(events, snaps, run, manifest, sdf, fk=None):
         if e.get('event') == 'update' and e.get('status') == 2 and e['item'] in scene_of:
             placed_t.setdefault(scene_of[e['item']], e['t'])
     picks = [e for e in events if e.get('event') == 'pick']
+    # Recorded poses are bbox centres, set_pose wants model origins (R2 stand test 2026-11-20: set at the
+    # centre, every item dropped h/2, 3.3 cm for a PET bottle)
+    height = {o['id']: o['size'][2] for o in manifest['objects'] if o.get('size')}
+
+    def origin(sid, pose):
+        return centre_to_origin(pose, height.get(sid, 0.0))
     cases = []
     for n, pk in enumerate(picks):
         enter = [s for s in snaps if s['state'] == 'PICK' and s['edge'] == 'enter' and s['item'] == pk['item']
@@ -143,17 +158,18 @@ def build_cases(events, snaps, run, manifest, sdf, fk=None):
                     e.get('event') == 'pick':
                 break
         target = enter['scene_id']
-        scene = {target: {'pose': enter['item_pose']['pose'], 'src': 'target'}}
+        scene = {target: {'pose': origin(target, enter['item_pose']['pose']), 'centre': enter['item_pose']['pose'],
+                          'src': 'target'}}
         basket = {b['scene_id'] for items in (enter.get('basket') or {}).values() for b in items}
         for nb in enter.get('neighbours') or []:
             if nb['id'] in basket:
-                scene[nb['id']] = {'rel': to_robot(enter['robot'], nb['pose']), 'src': 'basket'}
+                scene[nb['id']] = {'rel': to_robot(enter['robot'], origin(nb['id'], nb['pose'])), 'src': 'basket'}
             else:
-                scene[nb['id']] = {'pose': nb['pose'], 'src': 'neighbour'}
+                scene[nb['id']] = {'pose': origin(nb['id'], nb['pose']), 'src': 'neighbour'}
         missing_basket = sorted(basket - set(scene))
         for sid, tp in placed_t.items():
             if tp < t0 and sid not in scene and sid in final:
-                scene[sid] = {'pose': list(final[sid]), 'src': 'placed'}
+                scene[sid] = {'pose': origin(sid, list(final[sid])), 'src': 'placed'}
         last = {}
         for s in snaps:
             if s['t'] >= t0:
@@ -167,7 +183,7 @@ def build_cases(events, snaps, run, manifest, sdf, fk=None):
             if sid in scene:
                 continue
             if sid in last:
-                scene[sid] = {'pose': last[sid], 'src': 'last'}
+                scene[sid] = {'pose': origin(sid, last[sid]), 'src': 'last'}
             elif sid in sdf:
                 scene[sid] = {'pose6': sdf[sid], 'src': 'sdf'}
         p = enter.get('person')

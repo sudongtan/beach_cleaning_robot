@@ -48,6 +48,11 @@ ARM = ['arm_waist', 'arm_shoulder', 'arm_elbow', 'arm_forearm_roll', 'arm_wrist_
 TIMEOUT_MS = 2000
 
 
+def centre(pose, height):
+    """Gazebo model origin [x y z qx qy qz qw] -> the bbox centre the recorder stores (+ R (0, 0, h/2))."""
+    return (np.array(pose[:3]) + quat_to_R(*pose[3:7]) @ np.array([0.0, 0.0, height / 2.0])).tolist()
+
+
 def rpy_quat(r, p, y):
     cr, sr, cp, sp, cy, sy = (math.cos(r / 2), math.sin(r / 2), math.cos(p / 2), math.sin(p / 2),
                               math.cos(y / 2), math.sin(y / 2))
@@ -108,7 +113,8 @@ def main():
     n.create_subscription(Clock, '/clock', lambda m: st.update(clock=m.clock.sec + 1e-9 * m.clock.nanosec), 10)
     gz = GzNode()
     gz.subscribe(Pose_V, f'/world/{a.world}/pose/info', lambda m: st.update(poses={
-        p.name: [p.position.x, p.position.y, p.position.z] for p in reversed(m.pose)}))
+        p.name: [p.position.x, p.position.y, p.position.z,
+                 p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w] for p in reversed(m.pose)}))
     fk = TipsFK()
     pick = ActionClient(n, PickObject, '/grasp/pick')
     place = ActionClient(n, PlaceObject, '/grasp/place')
@@ -174,7 +180,8 @@ def main():
 
     def wm_item(case):
         """The world-model item at the case's target pose (within 1 cm), waiting up to 30 s."""
-        target = np.array(case['scene'][case['scene_id']]['pose'][:3])
+        t = case['scene'][case['scene_id']]
+        target = np.array(t.get('centre', t['pose'])[:3])        # the world model holds bbox centres
         t0 = time.monotonic()
         while time.monotonic() - t0 < 30.0:
             rclpy.spin_once(n, timeout_sec=0.1)
@@ -185,8 +192,9 @@ def main():
                 return min(near, key=lambda x: x[0])[1]
         return None
 
-    def offset(sid):
-        """The held item's offset in the jaw-tips frame now (ground-truth base, measured joints, gz item pose)."""
+    def offset(sid, height):
+        """The held item's offset in the jaw-tips frame now (ground-truth base, measured joints, gz item pose),
+        at the bbox centre as the row's (replay_cases.TipsFK on the recorder's pose)."""
         spin(1.0)
         if sid not in st['poses'] or st['base'] is None or st['q'] is None:
             return None
@@ -194,7 +202,7 @@ def main():
         snap = {'arm': {j: st['q'][j] for j in ARM if j in st['q']},
                 'robot': {'x': b.position.x, 'y': b.position.y, 'z': b.position.z,
                           'quat': [b.orientation.x, b.orientation.y, b.orientation.z, b.orientation.w]},
-                'item_pose': {'pose': st['poses'][sid]}}
+                'item_pose': {'pose': centre(st['poses'][sid], height)}}
         return fk.offset(snap)
 
     def release(sid, iid):
@@ -250,7 +258,7 @@ def main():
         rec['pick']['class'] = message_class(rec['pick']['message'])
         held = rec['pick']['success']
         if held:
-            rec['offset'] = offset(case['scene_id'])
+            rec['offset'] = offset(case['scene_id'], case['size'][2])
         nxt = case['row']['next']
         if held and nxt['action'] == 'store':
             res = run(place, PlaceObject.Goal(target=PlaceObject.Goal.COMPARTMENT, item_id=it.id, bin_id=nxt['bin']))
