@@ -244,7 +244,9 @@ class TaskNode(Node):
         self.create_subscription(Image, '/camera/rgb', self.on_image, 1, callback_group=io)
         self.create_subscription(Detection3DArray, '/detections', self.on_detections, 10, callback_group=io)
         self.create_subscription(Odometry, '/odom', self.on_local_odom, 20, callback_group=io)
-        self.create_subscription(TFMessage, '/tf_static', self.on_tf_static, LATCHED, callback_group=io)
+        static_qos = QoSProfile(depth=cfg['fsm'].get('tf_static_depth', 1),
+                                durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.create_subscription(TFMessage, '/tf_static', self.on_tf_static, static_qos, callback_group=io)
         if cfg['fsm']['tilt_source'] == 'imu':
             self.create_subscription(Imu, '/imu', self.on_imu, 10, callback_group=io)
         elif cfg['fsm']['tilt_source'] != 'odom':

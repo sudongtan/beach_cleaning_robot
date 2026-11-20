@@ -140,6 +140,12 @@ task:
     # to a residual seen ~470 s before, aimed 0.16 m into the bin row and caught the arm on the recyclable bin);
     # `own` = the bin's own latest detection (B4 baseline)
     bin_reference: freshest
+    # C1 (H1): history depth of the task's latched /tf_static subscription. 1 (= off, B4-B6) keeps one sample of
+    # all static publishers: with ground-truth localization (its map -> odom broadcaster beside
+    # robot_state_publisher) one can overwrite the other, the camera mount is lost and every close-range target
+    # falls back to map for the whole run (b5_single: seeds 1, 2, 3, 4, 6; b6_moveit: 0, 2, 3). tf2's own
+    # static listener uses 100.
+    tf_static_depth: 100
     close_range_max_age_s:       # older detections aren't used (odom drifts with the distance walked)
       item: 60.0                 # the item leaves the camera's view in the last ~0.3 m of the final approach
       bin: 600.0                 # the robot stands at the bins while placing (a few minutes)
