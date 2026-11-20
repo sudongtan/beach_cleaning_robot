@@ -1,4 +1,4 @@
-"""B5's checked plans (row config, collision on) on fixed seeds, for B6's planner:=scripted identity test
+"""B5's checked plans (row config, collision on) on fixed seeds, for B6's planner:=b5 identity test
 (test_moveit_planner.py; reference test/data/plans_1be73b8.json, made with the 1be73b8 grasping package)."""
 import numpy as np
 

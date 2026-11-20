@@ -1,9 +1,9 @@
-"""B6: MoveIt 2 plans the path of each arm step (planner:=moveit); B5's check judges every path.
+"""B6: MoveIt 2 plans the path of each arm step (planner:=b6, grasping.moveit_node); B5's check judges every path.
 
 Only the path between two arm configurations changes: the targets (grasping.arm), the step lists
 (grasping.sequence) and B5's check (grasping.collision) stay. Per arm move of a step list the pipeline
 (config moveit.pipeline) is Pilz PTP (the straight joint line, timed), then OMPL (RRTConnect); a path
-counts only if Collision.check_path accepts it; if no MoveIt path is accepted, the straight segment runs
+counts only if path_check.check_path accepts it; if no MoveIt path is accepted, the straight segment runs
 if check_move accepts it (planner 'scripted', B6_questions 2), else the move fails with check_move's
 failure: the same refusal as the scripted planner. Plan only: execute() is never called.
 
@@ -28,6 +28,7 @@ import numpy as np
 
 from grasping.arm import ARM, STAND, TIPS
 from grasping.collision import link_of
+from grasping.path_check import check_path
 
 SPEED_TOL = 1e-3          # relative: a trajectory faster than the cap by more than this is refused
 TOUCH = ['arm_left_finger_link', 'arm_right_finger_link', 'arm_fingers_link', TIPS]
@@ -64,7 +65,7 @@ def plan_move(col, planner, qa, qb, state, phase):
             if float(np.max(np.abs(pts[-1] - qb))) > 1e-6:
                 pts.append(qb)
                 times.append(times[-1] + float(np.max(np.abs(qb - pts[-2]))) / max(planner.vmax, 1e-9))
-            hit = col.check_path(pts, state)
+            hit = check_path(col, pts, state)
             if hit is None:
                 return {'planner': a['planner'], 'points': pts, 'times': times, 'plan_s': plan_s,
                         'tried': tried, 'state': state}, None, tried

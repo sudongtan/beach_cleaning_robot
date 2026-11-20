@@ -20,6 +20,7 @@ setup(
     entry_points={
         'console_scripts': [
             'grasping = grasping.node:main',
+            'grasping_moveit = grasping.moveit_node:main',
         ],
     },
 )

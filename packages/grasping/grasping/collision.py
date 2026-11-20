@@ -240,10 +240,6 @@ class Collision:
         fa = self.arm.finger_closed if state.fingers is None else state.fingers
         fb = fa if fb is None else fb
         start = self._contacts(self.full(qa, fa), geom, gdata)
-        return self._segment(qa, qb, fa, fb, state, geom, gdata, start)
-
-    def _segment(self, qa, qb, fa, fb, state, geom, gdata, start):
-        """check_move's test of one straight segment against the contacts `start` of its move's start."""
         for s in self._samples_to_check(qa, qb, fa, fb, state):
             q = self.full(qa + s * (qb - qa), fa + s * (fb - fa))
             if not start:
@@ -255,31 +251,6 @@ class Collision:
                 if k not in start or d < start[k] - SEPARATING_TOL:
                     return {'s': s, 'pair': self._pair_names(geom, k), 'distance': d}
         return None
-
-    def check_path(self, points, state):
-        """check_move for a path of several joint points (B6: a MoveIt plan), fingers at state.fingers:
-        every segment as check_move tests a move, against the contacts at the path's first point (taken
-        once: a pair in contact may not close by SEPARATING_TOL per waypoint). None, or {'s' (along the
-        whole path, by segment count), 'segment', 'pair', 'distance'} at the first failing sample."""
-        geom, gdata = self._geometry(state)
-        pts = [np.asarray(p, dtype=float) for p in points]
-        f = self.arm.finger_closed if state.fingers is None else state.fingers
-        start = self._contacts(self.full(pts[0], f), geom, gdata)
-        n = max(1, len(pts) - 1)
-        for k, (qa, qb) in enumerate(zip(pts[:-1], pts[1:])):
-            hit = self._segment(qa, qb, f, f, state, geom, gdata, start)
-            if hit is not None:
-                return dict(hit, s=(k + hit['s']) / n, segment=k)
-        return None
-
-    def min_path_distance(self, points, state, step=None):
-        """(minimum distance, pair) along a path of joint points (a measuring tool, as min_move_distance)."""
-        best = (math.inf, None)
-        for qa, qb in zip(points[:-1], points[1:]):
-            d, pair, _ = self.min_move_distance(qa, qb, state, step=step)
-            if d < best[0]:
-                best = (d, pair)
-        return best
 
     def min_move_distance(self, qa, qb, state, fb=None, step=None):
         """(minimum distance, pair, s) along a move (a measuring tool: every pair, every sample)."""
@@ -308,19 +279,6 @@ class Collision:
         return [(s, d, self._pair_names(geom, k), k in start and d >= start[k] - SEPARATING_TOL)
                 for s in self.samples(qa, qb, fa, fb, step)
                 for k, d in self._contacts(self.full(qa + s * (qb - qa), fa + s * (fb - fa)), geom, gdata).items()]
-
-    def scan_path(self, points, state, step=None):
-        """scan_move along a path of joint points (B6), fingers at state.fingers: [(s, distance, pair,
-        separating)] with s along the whole path by segment count; separating against the contacts at the
-        path's first point (as check_path)."""
-        geom, gdata = self._geometry(state)
-        pts = [np.asarray(p, dtype=float) for p in points]
-        f = self.arm.finger_closed if state.fingers is None else state.fingers
-        start = self._contacts(self.full(pts[0], f), geom, gdata)
-        return [(i + s, d, self._pair_names(geom, k), k in start and d >= start[k] - SEPARATING_TOL)
-                for i, (qa, qb) in enumerate(zip(pts[:-1], pts[1:]))
-                for s in self.samples(qa, qb, f, f, step)
-                for k, d in self._contacts(self.full(qa + s * (qb - qa), f), geom, gdata).items()]
 
     def attach(self, arm_q, state, object_id):
         """State after attaching object_id at arm pose arm_q: the item moves from the obstacles to the jaws

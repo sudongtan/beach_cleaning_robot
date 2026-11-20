@@ -85,10 +85,9 @@ class Fakes:
         return cb
 
 
-@pytest.fixture
-def system():
+def make_system(cls):
     rclpy.init()
-    grasping = GraspingNode(parameter_overrides=[Parameter('repo', value=REPO), Parameter('base_frame',
+    grasping = cls(parameter_overrides=[Parameter('repo', value=REPO), Parameter('base_frame',
                                                                                           value='base_link')])
     fake_node = rclpy.create_node('fakes')
     fakes = Fakes(fake_node)
@@ -108,6 +107,11 @@ def system():
     grasping.destroy_node()
     fake_node.destroy_node()
     rclpy.try_shutdown()
+
+
+@pytest.fixture
+def system():
+    yield from make_system(GraspingNode)
 
 
 def set_safety(grasping, fakes, state):
@@ -548,7 +552,7 @@ def test_tall_hang_out_of_reach_is_released_lower_over_the_rim(system):
 
 
 class DetourPlanner:
-    """planner:=moveit without MoveIt: every move as a 3-point path, the waist 0.05 rad off the line at its middle."""
+    """planner:=b6 without MoveIt: every move as a 3-point path, the waist 0.05 rad off the line at its middle."""
 
     def __init__(self, vmax):
         self.vmax = vmax
@@ -563,12 +567,21 @@ class DetourPlanner:
         yield {'planner': 'detour', 'ok': True, 'plan_s': 0.0, 'points': pts, 'times': t}
 
 
-def test_planned_paths_are_followed_and_stop_for_safety(system):
-    """planner:=moveit (B6): the arm goals carry the checked paths (no joint over the cap, at least the scripted
+@pytest.fixture
+def moveit_system():
+    """The B6 node (planner:=b6) with DetourPlanner instead of MoveIt."""
+    from grasping.moveit_node import MoveItGraspingNode
+
+    class DetourNode(MoveItGraspingNode):
+        def make_planner(self):
+            return DetourPlanner(self.cfg['max_joint_speed_radps'])
+    yield from make_system(DetourNode)
+
+
+def test_planned_paths_are_followed_and_stop_for_safety(moveit_system):
+    """planner:=b6: the arm goals carry the checked paths (no joint over the cap, at least the scripted
     duration); a stop mid-path cancels (no fresh reference) and the move resumes on its path."""
-    grasping, node, fakes = system
-    vmax = grasping.cfg['max_joint_speed_radps']
-    grasping.planner = DetourPlanner(vmax)
+    grasping, node, fakes = moveit_system
     rest = np.asarray(grasping.arm.poses['rest']['arm'], dtype=float)
     up = np.asarray(grasping.arm.poses['up']['arm'], dtype=float)
     assert plan_move(grasping.collision, grasping.planner, rest, up, State(), 'up')[0]['planner'] == 'detour'

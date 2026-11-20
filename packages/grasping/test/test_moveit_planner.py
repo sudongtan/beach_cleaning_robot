@@ -1,4 +1,4 @@
-"""B6 (notes/briefs/B6.md S3): planner:=scripted gives B5's plans exactly; MoveIt paths count only if B5's
+"""B6 (notes/briefs/B6.md S3): planner:=b5 (B5's node and check, unchanged) gives B5's plans exactly; MoveIt paths count only if B5's
 check passes them; the timing of a planned move keeps the joint speed cap and resumes on its path."""
 import json
 import math
@@ -15,6 +15,7 @@ from test_arm import LIMITS, ROW  # noqa: E402
 from grasping.arm import Arm  # noqa: E402
 from grasping.collision import Collision, State  # noqa: E402
 from grasping.moveit_planner import path_key, plan_move, plan_paths, timed_points  # noqa: E402
+from grasping.path_check import check_path, scan_path  # noqa: E402
 from grasping.sequence import Step, store_steps  # noqa: E402
 
 DATA = Path(__file__).parent / 'data'
@@ -62,7 +63,7 @@ def through_body(qa, qb):
 
 
 def test_scripted_plans_are_b5s(arm, col):
-    """planner:=scripted (and the B6 changes to collision.py, sequence.py): the plans of 1be73b8, exactly."""
+    """planner:=b5: the plans of 1be73b8, exactly (B6 leaves collision.py, sequence.py and node.py as B5 ran them)."""
     ref = json.loads((DATA / 'plans_1be73b8.json').read_text())
     got = json.loads(json.dumps(plans()))
     assert got == ref
@@ -82,7 +83,7 @@ def test_without_a_moveit_path_the_verdict_is_b5s(arm, col):
 def test_a_colliding_path_is_refused_and_the_straight_line_taken(arm, col):
     rest = np.asarray(arm.poses['rest']['arm'], dtype=float)
     up = np.asarray(arm.poses['up']['arm'], dtype=float)
-    assert col.check_path(through_body(rest, up), State()) is not None
+    assert check_path(col, through_body(rest, up), State()) is not None
     rec, hit, tried = plan_move(col, FakePlanner(through_body), rest, up, State(), 'up')
     assert hit is None and rec['planner'] == 'scripted' and rec['points'] is None
     assert len(tried) == 1 and 'b5' in tried[0]
@@ -180,8 +181,8 @@ def test_scan_path_measures_a_path_as_scan_move(arm, col):
     waypoint on are never separating."""
     rest = np.asarray(arm.poses['rest']['arm'], dtype=float)
     up = np.asarray(arm.poses['up']['arm'], dtype=float)
-    assert col.scan_path([rest, up], State(), col.step / 3) == col.scan_move(rest, up, State(), None, col.step / 3)
-    hits = col.scan_path(through_body(rest, up), State(), col.step / 3)
+    assert scan_path(col, [rest, up], State(), col.step / 3) == col.scan_move(rest, up, State(), None, col.step / 3)
+    hits = scan_path(col, through_body(rest, up), State(), col.step / 3)
     assert hits and not any(sep for s, *_, sep in hits if s >= 1)
 
 
@@ -198,20 +199,20 @@ def test_ompl_only_for_its_steps():
 
 
 def test_node_logs_every_step_with_its_b5_minimum(arm, col):
-    """with_paths (planner:=moveit): a planned step and a scripted fallback both log the planner and B5's
+    """with_paths (planner:=b6): a planned step and a scripted fallback both log the planner and B5's
     minimum distance (S5 run 2: the fallback's log line crashed the unload)."""
     from types import SimpleNamespace
-    from grasping.node import GraspingNode
+    from grasping.moveit_node import MoveItGraspingNode
     rest = np.asarray(arm.poses['rest']['arm'], dtype=float)
     up = np.asarray(arm.poses['up']['arm'], dtype=float)
     planned, _, _ = plan_move(col, FakePlanner(straight), rest, up, State(), 'up')
     fallback, _, _ = plan_move(col, FakePlanner(None), up, rest, State(), 'rest')
     lines = []
-    fake = SimpleNamespace(planner=object(), collision=col,
+    fake = SimpleNamespace(collision=col,
                            paths=[(rest, up, planned), (up, rest, fallback)],
                            get_logger=lambda: SimpleNamespace(info=lines.append))
     steps = [Step('arm', up, 'up'), Step('arm', rest, 'rest')]
-    out, q = GraspingNode.with_paths(fake, steps, rest)
-    assert np.allclose(q, rest) and out[0].path is planned and out[1].path is None
+    out, q = MoveItGraspingNode.with_paths(fake, steps, rest)
+    assert np.allclose(q, rest) and out[0][1] is planned and out[1][1] is None
     assert lines[0].startswith('path up: fake0') and ' min ' in lines[0]
     assert lines[1].startswith('path rest: scripted, min ') and 'mm' in lines[1]

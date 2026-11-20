@@ -10,7 +10,7 @@
 #                                  LOCO=legubiao | legubiao_rl (HIMLoco policy) |
 #                                  legubiao_robot_lab (robot_lab policy, default) for
 #                                  scene and run; LOC= / PERC= / CLS= component implementations (run)
-#                                  PLANNER=scripted | moveit: arm paths (B6, run)
+#                                  PLANNER=b5 | b6: arm paths, B5 straight or MoveIt 2 (B6, run)
 #   make world SEED=3              Gazebo GUI with scene 3, no robot
 #   make world-headless SEED=3     same, server only, headless rendering
 #   make assets                    regenerate meshes and textures in sim/common
@@ -33,7 +33,7 @@ LOCO ?= legubiao_robot_lab
 LOC ?= ground_truth
 PERC ?= ground_truth
 CLS ?= ground_truth
-PLANNER ?= scripted
+PLANNER ?= b5
 ROW ?=
 # bench.yaml component overrides for `make bench`, e.g. COMPONENTS=localization=ekf (B4)
 COMPONENTS ?=

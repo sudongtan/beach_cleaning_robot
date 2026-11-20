@@ -89,7 +89,7 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='false', description='RViz with robot, TF, camera images'),
         *[DeclareLaunchArgument(c, default_value='ground_truth', description=f'{c} implementation (skeleton)')
           for c in SKELETON_COMPONENTS],
-        DeclareLaunchArgument('planner', default_value='scripted', description='arm paths: scripted | moveit (B6, skeleton)'),
+        DeclareLaunchArgument('planner', default_value='b5', description='arm paths: b5 | b6 (skeleton)'),
         DeclareLaunchArgument('skeleton', default_value='false',
                               description='true: also start the A2 skeleton (skeleton.launch.py) for the scene'),
         DeclareLaunchArgument('run_id', default_value='', description='task event log name (skeleton only)'),

@@ -16,9 +16,9 @@
   single: every item x 12 yaws x both compartments stored into the empty compartment (check on), each
       accepted store's unload measured at the planned spot, the 8 offsets at landing_margin_m and the 8 at
       1.5 x landing_margin_m (the item landed that far off).
-  B6 S4 (--planner moveit): every check as the node's planner:=moveit runs it (plan_paths: MoveIt paths that
+  B6 S4 (--planner moveit): every check as the node's planner:=b6 runs it (plan_paths: MoveIt paths that
   pass B5's check, else the straight line under B5's verdict; K5's unload-at-store check stays straight); the
-  executed moves are measured along the accepted paths (Collision.scan_path: separating against the contacts
+  executed moves are measured along the accepted paths (path_check.scan_path: separating against the contacts
   at the path's first point); per step the planner and the path length ratio
   to the straight line; 'cases' = every case's verdict, to compare the two planners case by case.
 
@@ -53,6 +53,7 @@ from grasping.arm import (Arm, bin_release_target, compartment, first_plan_only,
                           plan_pick, plan_store, plan_unload, release_clearances)
 from grasping.collision import Collision, State, bin_boxes, reason  # noqa: E402
 from grasping.moveit_planner import path_key, path_length, plan_paths  # noqa: E402
+from grasping.path_check import scan_path  # noqa: E402
 from grasping.sequence import bin_steps, pick_steps, store_steps  # noqa: E402
 
 ITEMS = list(OBJECTS['trash'])
@@ -76,7 +77,7 @@ def init(cfg):
 
 
 def check_steps(steps, start, state):
-    """The node's check of a step list: col.check_steps, or with planner:=moveit plan_paths; the paths of
+    """The node's check of a step list: col.check_steps, or with planner:=b6 plan_paths; the paths of
     an accepted check go into W['paths'] (the moves measure() walks)."""
     if W['planner'] is None:
         return W['col'].check_steps(steps, start, state)
@@ -116,7 +117,7 @@ def measure(steps, start, state):
                 if rec is not None and rec['points'] is not None else 1.0
             W['pinfo'].append((phase, 'scripted' if rec is None else rec['planner'], round(ratio, 4)))
         if rec is not None and rec['points'] is not None:
-            hits = col.scan_path(rec['points'], st, col.step / 9)
+            hits = scan_path(col, rec['points'], st, col.step / 9)
         else:
             hits = col.scan_move(qa, qb, st, fb, col.step / 9)
         out.append(min(((phase, d, pair) for _, d, pair, sep in hits if not sep), key=lambda x: x[1],
