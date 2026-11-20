@@ -83,6 +83,8 @@ def main():
     args = ap.parse_args()
     cases = [c for p in args.cases for c in json.loads(Path(p).read_text())]
     recs = [json.loads(line) for p in args.replay for line in Path(p).read_text().splitlines() if line.strip()]
+    # replay_pick appends: a rerun of a case replaces its earlier record (R2 2026-11-20: three trial runs mixed)
+    recs = list({(r['seed'], r['case']): r for r in recs}.values())
     r = evaluate(cases, recs)
     for m in r['misses']:
         print(f'  miss seed {m[0]} case {m[1]} {m[2]}: {m[3]}')
