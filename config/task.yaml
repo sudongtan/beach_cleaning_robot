@@ -89,6 +89,13 @@ task:
       # moves again): robot_lab's trunk sways 3-4 cm at zero command, so an instantaneous window seldom
       # holds for settle_s (approach_test.py, notes/logs/B4.md). 0.05 stays inside grasping.yaml reach_x_m / y.
       settle_band_m: 0.02
+      # C1 H15: robot_lab keeps turning left for 1-2 s after a stop (b6_moveit, 163 PICK entries, ground truth:
+      # the item 1.0 s before PICK at y -0.006 median, at PICK -0.042, beyond 0.05 in 80; yaw +0.048 rad median
+      # over the settle second, p90 +0.18), and the mean over settle_s accepts it. settle_final: after settle_s
+      # stand until the error changed less than still_change_m over still_window_s (at most max_wait_s more),
+      # then the last error must be in the window + settle_band_m too; a failed check moves again, at most
+      # `retries` times per target, then the mean alone decides (B4). null = off.
+      settle_final: {still_window_s: 0.5, still_change_m: 0.01, max_wait_s: 3.0, retries: 2}
       progress_timeout_s: 10.0   # give up (no_progress) if the distance to the item hasn't shrunk ...
       progress_min_m: 0.05       # ... by this much in progress_timeout_s; the same rule ends a bin step, a bin
                                  # final approach (Nav2 again; after nav_retries its items stay in the basket, B4)

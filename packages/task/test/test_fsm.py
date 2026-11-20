@@ -1,6 +1,7 @@
 """Task state machine against a fake world (no ROS): full runs, distractors, grasp retries,
 unreachable items, safety pauses, a full basket, low confidence, failed placing, timeouts."""
 
+import copy
 import dataclasses
 import math
 from pathlib import Path
@@ -8,7 +9,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from task.fsm import COLLECTED, PLACED, SEEN, SKIPPED, Capacity, Escape, ItemView, Snapshot, Task, min_planar
+from task.fsm import (COLLECTED, PLACED, SEEN, SKIPPED, Capacity, Escape, ItemView, Snapshot, Task, min_planar,
+                      to_robot)
 
 REPO = Path(__file__).resolve().parents[3]
 CFG = yaml.safe_load(open(REPO / 'config' / 'task.yaml'))['task']['fsm']
@@ -1141,3 +1143,50 @@ def test_an_item_no_compartment_takes_is_put_back_and_skipped():
     assert t.state == 'DONE'
     assert (w.known['a'].status, w.known['a'].skip_reason) == (SKIPPED, 'compartment_full')
     assert w.known['b'].status == PLACED and w.known['c'].status == PLACED
+
+
+def turn_after_stop_world(turn_rad=0.15, turn_s=1.5, walk_mps=0.05):
+    """robot_lab keeps turning left for 1-2 s after it stops from a forward walk (C1 H15, b6_moveit: yaw +0.048
+    rad median over the settle second, p90 +0.18; the item at y -0.042 median at PICK, -0.055 2 s later); a stop
+    after a small correction (vx below walk_mps) doesn't."""
+    w = FakeWorld({'a': {'cls': 'trash', 'x': 8.0, 'y': 14.5}}, {'a': 'pet'})
+    state = {'last': (0.0, 0.0, 0.0), 'until': -1.0, 'peak': 0.0}
+    real_step = w.step
+
+    def step():
+        state['peak'] = max(state['peak'], w.cmd[0])
+        if w.cmd == (0.0, 0.0, 0.0) and state['last'] != w.cmd:
+            if state['peak'] >= walk_mps:
+                state['until'] = w.t + turn_s
+            state['peak'] = 0.0
+        state['last'] = w.cmd
+        real_step()
+        if w.t <= state['until'] and w.cmd == (0.0, 0.0, 0.0):
+            w.robot[2] += turn_rad / turn_s * DT
+    w.step = step
+    return w
+
+
+@pytest.mark.parametrize('final', [False, True])
+def test_settle_final_waits_out_the_turn_after_a_stop(final):
+    """settle_final (C1 H15): the mean over settle_s accepts while the turn after the stop goes on, and the
+    item ends up beyond the window during the pick (off); with it on the task waits for the turn to end,
+    sees the error, corrects and picks with the item inside the window."""
+    cfg = copy.deepcopy(CFG)
+    if not final:
+        cfg['final_approach']['settle_final'] = None
+    assert CFG['final_approach']['settle_final']
+    w = turn_after_stop_world()
+    t = make(w, PATH, cfg=cfg)
+    while t.state != 'PICK' and ('a' not in w.known or w.known['a'].status == SEEN) and w.tick_no < 5000:
+        t.tick(w.snapshot())
+        w.step()
+    assert t.state == 'PICK'
+    for _ in range(int(1.5 / DT)):                  # the arm plans and moves while the robot stands
+        w.step()
+    _, y = to_robot(tuple(w.robot), 8.0, 14.5)
+    fa = cfg['final_approach']
+    if final:
+        assert abs(y) <= fa['tolerance_m'] + fa['settle_band_m']
+    else:
+        assert y < -(fa['tolerance_m'] + fa['settle_band_m'])

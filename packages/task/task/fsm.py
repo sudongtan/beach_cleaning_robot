@@ -100,6 +100,12 @@ def relative_bin(ref_map, ref_local, other_map):
     return lx + c * dx - s * dy, ly + s * dx + c * dy, lz + oz - rz, wrap(oyaw + dyaw)
 
 
+def window_mean(track, t0, t1):
+    """Mean (ex, ey, eh) of the (t, ex, ey, eh) samples with t0 < t <= t1; None if there are none."""
+    w = [e[1:] for e in track if t0 < e[0] <= t1]
+    return tuple(sum(v) / len(w) for v in zip(*w)) if w else None
+
+
 def to_robot(robot, x, y):
     """Map point -> robot frame (x forward, y left)."""
     rx, ry, ryaw = robot
@@ -166,6 +172,8 @@ class Task:
     item_since: float = 0.0
     settle_since: float = None
     settle_sum: list = None
+    settle_track: list = None                    # settle_final: (t, ex, ey) samples of the current settle
+    settle_retries: int = 0                      # settle_final: failed final checks for this target
     nav_since: float = 0.0
     material: str = ''
     bin_id: str = ''
@@ -184,6 +192,7 @@ class Task:
     # --- helpers ------------------------------------------------------------------------
     def go(self, state, snap, item=None, sub=''):
         self.state, self.sub, self.pending, self.settle_since = state, sub, None, None
+        self.settle_retries = 0
         if item is not None:
             if item != self.item:
                 self.item_since = snap.t
@@ -625,21 +634,42 @@ class Task:
         the *mean* error over that time is within the window + settle_band_m: robot_lab's trunk sways
         3-4 cm at zero command, which the mean averages out and an instantaneous window doesn't (B4).
         short_x: if set, the mean x error may be at most this negative (short of the target) instead.
-        eh, tol_h: a heading error (rad) that must be within tol_h at the start and on the mean too."""
+        eh, tol_h: a heading error (rad) that must be within tol_h at the start and on the mean too.
+        settle_final (C1 H15, null = off): after settle_s also stand until the error has stopped changing
+        (the mean over the last still_window_s within still_change_m of the window before; at most max_wait_s
+        more), and that last window's mean must be inside the window too (window means: the sway averages
+        out); a failed final check moves again with the progress clock restarted, at most `retries` times per
+        target, then the mean alone decides."""
         fa = self.cfg['final_approach']
+        fin = fa.get('settle_final')
         if self.settle_since is None:
             if abs(ex) > tol_x or abs(ey) > tol_y or abs(eh) > tol_h:
                 return None
-            self.settle_since, self.settle_sum = snap.t, [0.0, 0.0, 0, 0.0]
+            self.settle_since, self.settle_sum, self.settle_track = snap.t, [0.0, 0.0, 0, 0.0], []
         s = self.settle_sum
         s[0], s[1], s[2], s[3] = s[0] + ex, s[1] + ey, s[2] + 1, s[3] + eh
+        self.settle_track.append((snap.t, ex, ey, eh))
         if snap.t - self.settle_since < fa['settle_s']:
             return False
+        if fin:
+            w = fin['still_window_s']
+            last = window_mean(self.settle_track, snap.t - w, snap.t)
+            before = window_mean(self.settle_track, snap.t - 2 * w, snap.t - w) or last
+            if (math.dist(last[:2], before[:2]) > fin['still_change_m']
+                    and snap.t - self.settle_since < fa['settle_s'] + fin['max_wait_s']):
+                return False
         self.settle_since = None
         b = fa['settle_band_m']
         lo = -(tol_x + b) if short_x is None else -short_x
-        return True if (lo <= s[0] / s[2] <= tol_x + b and abs(s[1] / s[2]) <= tol_y + b
-                        and abs(s[3] / s[2]) <= tol_h) else None
+        if not (lo <= s[0] / s[2] <= tol_x + b and abs(s[1] / s[2]) <= tol_y + b and abs(s[3] / s[2]) <= tol_h):
+            return None
+        if fin and self.settle_retries < fin['retries'] and not (
+                lo <= last[0] <= tol_x + b and abs(last[1]) <= tol_y + b and abs(last[2]) <= tol_h):
+            self.settle_retries += 1
+            self.best_dist = None
+            return None
+        self.settle_retries = 0
+        return True
 
     def bin_final_approach(self, snap):
         """Straight in towards the bin until base_link is bin_place_distance_m from its centre; with bin_axis,
