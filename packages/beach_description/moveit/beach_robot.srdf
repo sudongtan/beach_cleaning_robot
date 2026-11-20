@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- B6: MoveIt semantic description of beach_robot (beach_description xacro), read by grasping/moveit_planner.py.
+     Group arm = the chain of grasping.arm.ARM to grasping.arm.TIPS (a chain: a group-restricted collision check
+     skips bodies attached outside the group). The disable_collisions list is added at start-up from B5's check
+     (grasping.collision): every pair of moving arm links B5 doesn't test (notes/logs/B6.md S2). -->
+<robot name="beach_robot">
+  <group name="arm">
+    <chain base_link="arm_base_link" tip_link="arm_jaw_tips_link"/>
+  </group>
+  <group name="gripper">
+    <joint name="arm_left_finger"/>
+    <joint name="arm_right_finger"/>
+  </group>
+  <end_effector name="gripper" parent_link="arm_jaw_tips_link" group="gripper" parent_group="arm"/>
+</robot>

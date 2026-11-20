@@ -249,9 +249,10 @@ def main():
         st['snaps'].append(('end', in_tips(sid)))
         pick_report(sid, g)
         print(f'{sid} ({it.id}) pick: {r.success if r else None} {r.message if r else "no result"}', flush=True)
-        if r and not r.success and r.message.startswith('outside_envelope'):
+        if r and not r.success and r.message.startswith(('outside_envelope', 'reaim_outside_envelope')):
             # B5.4 runs 5, 6: the 0.12 m walk tolerance is wider than the reach band (reach_x_m 0.42-0.56):
-            # the jar ended 0.562 m ahead. Walk again, tighter, and pick once more.
+            # the jar ended 0.562 m ahead. Walk again, tighter, and pick once more. B6 S5 run 2: the same
+            # after the re-aim (the body moved 6.2 cm between plan and pick).
             walk(x, y, 0.04)
             rclpy.spin_once(n, timeout_sec=1.0)
             it = st['wm'].get(sid, it)

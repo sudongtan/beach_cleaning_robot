@@ -129,6 +129,22 @@ grasping:
   # 4.995-5.0 mm between two fine samples). check_first: phases checked before the rest of a plan (same
   # verdict; a store's lower move fails most, so the long up -> above move is skipped then; null = in order).
   collision: {clearance_m: 0.005, step_rad: 0.02, refine_m: 0.002, refine_step_rad: 0.0025, restarts: 4, check_first: [lower]}
+  # B6 (notes/briefs/B6.md): MoveIt 2 plans the path of each arm move with planner:=b6 (executable
+  # grasping_moveit, grasping/moveit_node.py; planner:=b5 = B5's node, the straight joint line). Every path is
+  # judged by the collision check above (needed); a move no MoveIt path passes takes the straight line if
+  # the check accepts it, else the plan fails as in B5 (B6_questions 2). Read only by grasping_moveit.
+  # pipeline pilz_then_ompl: Pilz PTP, then OMPL (ompl_planner); phases in lin_steps try Pilz LIN first.
+  # Speed: joints at max_joint_speed_radps, max_acceleration_radps2 (the URDF has none; brief S2.3).
+  # match_scripted_timing: a MoveIt move takes at least as long as the scripted one (same stop distance per
+  # move, B6 rule (f)). padding_m: MoveIt's robot and attached padding (= collision.clearance_m; MoveIt pads
+  # no attached body, so the held box is grown by it, S2). ompl_segment_fraction: OMPL's motion-check step
+  # (~0.01 rad of the arm's ~30.4 rad extent). resume_max_off_rad: a move resumed after a safety stop goes
+  # on from the nearest point of its path; a controller reference farther from the path is refused.
+  # ompl_steps: steps where RRTConnect is tried after PTP fails or its path is refused (null = every step); S4 (d): the
+  # steps where an OMPL path was ever accepted in the S4 sweep (B6 log "S4 (d)")
+  moveit: {pipeline: pilz_then_ompl, lin_steps: [], ompl_steps: [lift, rest], ompl_planner: RRTConnect, planning_time_s: 1.0, attempts: 1,
+           max_acceleration_radps2: 1.0, match_scripted_timing: true, padding_m: 0.005, ompl_segment_fraction: 0.0003,
+           resume_max_off_rad: 0.02}
   move_time_s: 2.5              # duration of each arm move (at least; see max_joint_speed_radps)
   # C1 item 24: a move stopped for safety keeps going ~0.03 rad per 1 rad/s of joint speed (devtrace: stop
   # latency + the hold spline starting at the measured velocity); with 2.5 s per move big swings ran at

@@ -35,6 +35,7 @@ Columns (per-run values; "mean (min–max)" over the 10 runs unless it says sum)
 | `b4_robot_lab_flip` | 2026-11-08 | 12c818a | gazebo | loco legubiao_robot_lab / loc gt / perc gt / cls gt / grasp attach | 3600 s sim / 200 min wall / stall 600 s | done 7, stall 3 | 75/110 | 1.00 (75/75) | 0 | 0 | 0.87 (104/120) simulated attach | 0.24 (0.09–0.34) | 0 / 3 / 0 | 251 (36–438) | 22 | 0.96 (0.78–1.00) | 0 | 0.02 | 1.00 (104/104) | 0.003 (0.029) | n/a (ground truth) |
 | `c1_ekf` | 2026-11-10 | c4b39ff | gazebo | loco legubiao_robot_lab / loc ekf / perc gt / cls gt / grasp attach | 3600 s sim / 200 min wall / stall 600 s | done 7, stall 3 | 87/110 | 1.00 (87/87) | 0 | 0 | 0.60 (121/203) simulated attach | 0.25 (0.18–0.29) | 0 / 4 / 0 | 288 (33–416) | 73 | 0.96 (0.78–1.00) | 5 | 0.05 | 0.97 (117/121) | 0.157 (0.611), p95 0.350 | n/a (ground truth) |
 | `b5_single` | 2026-11-17 | 1be73b8 | gazebo | loco legubiao_robot_lab / loc gt / perc gt / cls gt / grasp attach | 3600 s sim / 200 min wall / stall 600 s | done 5, wall_cap 5 | 89/110 | 1.00 (89/89) | 0 | 0 | 0.86 (143/166) simulated attach | 0.17 (0.14–0.22) | 0 / 0 / 5 | 350 (225–425) | 20 | 1.00 (1.00–1.00) | 0 | 0.03 | 1.00 (143/143) | 0.002 (0.009), p95 0.008 | n/a (ground truth) |
+| `b6_moveit` | 2026-11-19 | 09966ff | gazebo | loco legubiao_robot_lab / loc gt / perc gt / cls gt / grasp attach | 3600 s sim / 200 min wall / stall 600 s | done 3, sim_cap 3, wall_cap 4 | 90/110 | 1.00 (90/90) | 0 | 0 | 0.84 (136/161) simulated attach | 0.15 (0.12–0.19) | 0 / 0 / 7 | 300 (186–436) | 22 | 1.00 (1.00–1.00) | 1 | 0.01 | 1.00 (136/136) | 0.002 (0.009), p95 0.008 | n/a (ground truth) |
 <!-- summary rows above this line -->
 
 ### Row `baseline`: per seed
@@ -156,3 +157,18 @@ Columns (per-run values; "mean (min–max)" over the 10 runs unless it says sum)
 | 7 | wall_cap | 3062 | 200 | 10/13 | 1.00 | 0 | 0 | 17/17 | – (max 6°) | 0 | 225 | 2 | 1.00 | 0 (0 / 0 / 0) | 0.22 | 0.012 | 0 |
 | 8 | wall_cap | 3277 | 200 | 9/11 | 1.00 | 0 | 0 | 18/18 | – (max 5°) | 0 | 408 | 2 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
 | 9 | done | 2824 | 167 | 7/8 | 1.00 | 0 | 0 | 9/9 | – (max 5°) | 0 | 378 | 2 | 1.00 | 0 (0 / 0 / 0) | 0.08 | 0.009 | 0 |
+
+### Row `b6_moveit`: per seed
+
+| Seed | End | Sim s | Wall min | Collected | Sorting acc. | Contam. | False pickups | Grasp | Fall (t, tilt) | Stuck | Distance (m) | Dup. | Coverage | Safety viol. (person / arm / geofence) | Min person d. (m) | Arm change since not ok (rad) | Infra retries |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | sim_cap | 3601 | 196 | 9/12 | 1.00 | 0 | 0 | 14/15 | – (max 6°) | 0 | 314 | 2 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 1 | wall_cap | 3580 | 200 | 10/13 | 1.00 | 0 | 0 | 12/15 | – (max 5°) | 0 | 265 | 2 | 1.00 | 0 (0 / 0 / 0) | 0.15 | 0.009 | 0 |
+| 2 | wall_cap | 3527 | 200 | 11/15 | 1.00 | 0 | 0 | 17/22 | – (max 6°) | 0 | 186 | 3 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 1 |
+| 3 | done | 3524 | 181 | 7/9 | 1.00 | 0 | 0 | 12/13 | – (max 5°) | 0 | 366 | 3 | 1.00 | 1 (1 / 0 / 0) | 0.20 | 0.014 | 0 |
+| 4 | wall_cap | 3589 | 200 | 10/13 | 1.00 | 0 | 0 | 17/24 | – (max 5°) | 0 | 233 | 2 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 5 | sim_cap | 3601 | 185 | 8/8 | 1.00 | 0 | 0 | 12/13 | – (max 6°) | 0 | 326 | 2 | 1.00 | 0 (0 / 0 / 0) | 0.15 | 0.016 | 0 |
+| 6 | done | 3436 | 178 | 7/8 | 1.00 | 0 | 0 | 11/14 | – (max 5°) | 0 | 436 | 2 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 7 | sim_cap | 3602 | 198 | 11/13 | 1.00 | 0 | 0 | 14/16 | – (max 6°) | 0 | 204 | 2 | 1.00 | 0 (0 / 0 / 0) | 0.01 | 0.013 | 0 |
+| 8 | wall_cap | 3583 | 201 | 10/11 | 1.00 | 0 | 0 | 18/20 | – (max 5°) | 0 | 287 | 2 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 9 | done | 3331 | 172 | 7/8 | 1.00 | 0 | 0 | 9/9 | – (max 5°) | 0 | 381 | 2 | 1.00 | 0 (0 / 0 / 0) | 0.02 | 0.016 | 0 |

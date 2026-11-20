@@ -6,6 +6,7 @@ import threading
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 rclpy = pytest.importorskip('rclpy')
@@ -28,6 +29,8 @@ from rclpy.qos import DurabilityPolicy, QoSProfile  # noqa: E402
 from std_msgs.msg import String  # noqa: E402
 
 from grasping.arm import ARM, TIPS  # noqa: E402
+from grasping.collision import State  # noqa: E402
+from grasping.moveit_planner import plan_move  # noqa: E402
 from grasping.node import GraspingNode  # noqa: E402
 
 REPO = str(Path(__file__).resolve().parents[3])
@@ -39,6 +42,7 @@ class Fakes:
     def __init__(self, node):
         self.n = node
         self.arm_goals, self.arm_secs, self.cancelled, self.sim_calls = [], [], 0, []
+        self.arm_paths = []                         # every point of each arm goal: [(positions, secs)]
         self.fail_goal = None                       # number of the arm goal that fails (1 = first)
         self.on_goal = {}                           # arm goal number -> called when it ends (before succeed)
         cb = ReentrantCallbackGroup()
@@ -56,6 +60,8 @@ class Fakes:
                 p = goal_handle.request.trajectory.points[0]
                 self.arm_goals.append(list(p.positions))
                 self.arm_secs.append(p.time_from_start.sec + p.time_from_start.nanosec * 1e-9)
+                self.arm_paths.append([(list(x.positions), x.time_from_start.sec + x.time_from_start.nanosec * 1e-9)
+                                       for x in goal_handle.request.trajectory.points])
             end = time.monotonic() + 0.3
             while time.monotonic() < end:
                 if goal_handle.is_cancel_requested:
@@ -79,10 +85,9 @@ class Fakes:
         return cb
 
 
-@pytest.fixture
-def system():
+def make_system(cls):
     rclpy.init()
-    grasping = GraspingNode(parameter_overrides=[Parameter('repo', value=REPO), Parameter('base_frame',
+    grasping = cls(parameter_overrides=[Parameter('repo', value=REPO), Parameter('base_frame',
                                                                                           value='base_link')])
     fake_node = rclpy.create_node('fakes')
     fakes = Fakes(fake_node)
@@ -102,6 +107,11 @@ def system():
     grasping.destroy_node()
     fake_node.destroy_node()
     rclpy.try_shutdown()
+
+
+@pytest.fixture
+def system():
+    yield from make_system(GraspingNode)
 
 
 def set_safety(grasping, fakes, state):
@@ -539,3 +549,57 @@ def test_tall_hang_out_of_reach_is_released_lower_over_the_rim(system):
     tips = grasping.arm.fk(fakes.arm_goals[-3], TIPS)[0]
     clearance = tips[2] - hang - rim
     assert bd['min_clearance_above_rim_m'] - 0.006 <= clearance < bd['clearance_above_rim_m'] - 0.005
+
+
+class DetourPlanner:
+    """planner:=b6 without MoveIt: every move as a 3-point path, the waist 0.05 rad off the line at its middle."""
+
+    def __init__(self, vmax):
+        self.vmax = vmax
+
+    def plan(self, qa, qb, state, phase):
+        mid = (qa + qb) / 2
+        mid[0] += 0.05
+        pts = [qa, mid, qb]
+        t = [0.0]
+        for a, b in zip(pts[:-1], pts[1:]):
+            t.append(t[-1] + float(np.max(np.abs(b - a))) / self.vmax)
+        yield {'planner': 'detour', 'ok': True, 'plan_s': 0.0, 'points': pts, 'times': t}
+
+
+@pytest.fixture
+def moveit_system():
+    """The B6 node (planner:=b6) with DetourPlanner instead of MoveIt."""
+    from grasping.moveit_node import MoveItGraspingNode
+
+    class DetourNode(MoveItGraspingNode):
+        def make_planner(self):
+            return DetourPlanner(self.cfg['max_joint_speed_radps'])
+    yield from make_system(DetourNode)
+
+
+def test_planned_paths_are_followed_and_stop_for_safety(moveit_system):
+    """planner:=b6: the arm goals carry the checked paths (no joint over the cap, at least the scripted
+    duration); a stop mid-path cancels (no fresh reference) and the move resumes on its path."""
+    grasping, node, fakes = moveit_system
+    rest = np.asarray(grasping.arm.poses['rest']['arm'], dtype=float)
+    up = np.asarray(grasping.arm.poses['up']['arm'], dtype=float)
+    assert plan_move(grasping.collision, grasping.planner, rest, up, State(), 'up')[0]['planner'] == 'detour'
+    set_safety(grasping, fakes, 'ok')
+    result = {}
+    th = threading.Thread(target=lambda: result.update(r=send(node, PickObject, '/grasp/pick', pick_goal())))
+    th.start()
+    while len(fakes.arm_goals) < 2:
+        time.sleep(0.01)
+    fakes.safety.publish(String(data='stop'))
+    time.sleep(1.0)
+    assert fakes.cancelled >= 1
+    fakes.safety.publish(String(data='ok'))
+    th.join(timeout=30.0)
+    assert result['r'].success, result['r'].message
+    planned = [g for g in fakes.arm_paths if len(g) > 1]
+    assert len(planned) >= 5                               # up, above, hover, lift, show (and the resumed one)
+    for g in planned:
+        assert len(g) == 2                                 # the start point dropped: mid, goal
+        assert g[-1][1] >= grasping.cfg['move_time_s'] - 1e-6
+        assert g[1][1] > g[0][1] > 0

@@ -49,7 +49,8 @@ def parse_seeds(text, default):
 
 
 # bench.yaml components -> `make run` variables (the launched implementations, B4)
-MAKE_VARS = {'locomotion': 'LOCO', 'localization': 'LOC', 'perception': 'PERC', 'classifier': 'CLS'}
+MAKE_VARS = {'locomotion': 'LOCO', 'localization': 'LOC', 'perception': 'PERC', 'classifier': 'CLS',
+             'planner': 'PLANNER'}
 
 
 def make_vars(components):
@@ -210,8 +211,10 @@ class Runner:
         ps = subprocess.run(['ps', '-eo', 'pid=,args='], capture_output=True, text=True).stdout
         for line in ps.splitlines():
             pid, _, args = line.strip().partition(' ')
-            if args.startswith('python3 ') and 'bench/recorder.py' in args:
-                self.log(f'killing a stale recorder (pid {pid})')
+            stale = ((args.startswith('python3 ') and 'bench/recorder.py' in args)
+                     or ('ros2 bag record' in args and str(self.dir) in args))   # R1.7 sensor bag
+            if stale:
+                self.log(f'killing a stale recorder (pid {pid}: {args[:60]})')
                 try:
                     os.kill(int(pid), signal.SIGKILL)
                 except ProcessLookupError:
@@ -266,6 +269,13 @@ class Runner:
             ['bash', '-c', f'source {ROS_SETUP} && source {WS_SETUP} && exec python3 {REPO}/bench/recorder.py '
                            f'{rec_out} {seed} --ros-args -p use_sim_time:=true -r /clock:=/sim/clock_throttled'],
             cwd=REPO, env=self.env, stdout=open(rec_log, 'w'), stderr=subprocess.STDOUT, start_new_session=True)
+        bag = None
+        if self.cfg.get('sensor_bag_topics'):
+            bag = subprocess.Popen(
+                ['bash', '-c', f'source {ROS_SETUP} && source {WS_SETUP} && exec ros2 bag record -o {work / "sensors"} '
+                               + ' '.join(self.cfg['sensor_bag_args'] + self.cfg['sensor_bag_topics'])],
+                cwd=REPO, env=self.env, stdout=open(work / 'bag.log', 'w'), stderr=subprocess.STDOUT,
+                start_new_session=True)
         rec_start = time.time()
         ev_tail = Tail(events_path)
         last_event, tracebacks = None, 0
@@ -310,16 +320,17 @@ class Runner:
                                                                        else 'no ground-truth pose / recorder heartbeat'))
                           }[reason]
                 base['tracebacks_in_launch_log'] = tracebacks
-                return self.end(base, t_start, launch, recorder, reason, detail, rec_out, events_path)
+                return self.end(base, t_start, launch, recorder, reason, detail, rec_out, events_path, bag)
 
-    def end(self, base, t_start, launch, recorder, reason, detail, rec_out, events_path):
+    def end(self, base, t_start, launch, recorder, reason, detail, rec_out, events_path, bag=None):
         self.log(f'{base["run_id"]}: end {reason} ({detail})')
-        if recorder is not None and recorder.poll() is None:
-            os.killpg(recorder.pid, signal.SIGINT)
-            try:
-                recorder.wait(30)
-            except subprocess.TimeoutExpired:
-                os.killpg(recorder.pid, signal.SIGKILL)
+        for proc in (bag, recorder):                  # SIGINT: the bag closes its MCAP file, the recorder flushes
+            if proc is not None and proc.poll() is None:
+                os.killpg(proc.pid, signal.SIGINT)
+                try:
+                    proc.wait(30)
+                except subprocess.TimeoutExpired:
+                    os.killpg(proc.pid, signal.SIGKILL)
         ok, out = self.stop_sim()
         self.log(f'{base["run_id"]}: stop_sim.sh: {out.splitlines()[-1] if out else "?"}')
         try:
