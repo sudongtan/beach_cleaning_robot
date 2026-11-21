@@ -19,13 +19,15 @@ export GZ_PARTITION=navwalk ROS_DOMAIN_ID=71 GZ_IP=127.0.0.1 ROS_AUTOMATIC_DISCO
 cd "$REPO"
 (setsid bash -c "exec make run SEED=$SEED HEADLESS=true GZ_PARTITION=navwalk RUN_ID=navwalk_$LABEL" > "$V.launch.log" 2>&1 &)
 for _ in $(seq 120); do sleep 2; grep -q "stand-up done" "$V.launch.log" && break; done
+# a launch whose controllers never load (spawner set_parameters timeout) never stands: exit 3 (the caller retries)
+grep -q "stand-up done" "$V.launch.log" || { echo "NO STAND-UP"; "$TOOLS/stop_sim.sh" > /dev/null; exit 3; }
 sleep 5
 # the task would send its own goals; perception and the arm only cost CPU here
 EXES="task/lib/task/task"
 [ -z "$KEEP" ] && EXES="$EXES perception/lib/perception/ground_truth_detector perception/lib/perception/ground_truth_classifier
   world_model/lib/world_model/world_model grasping/lib/grasping/grasping"
 for exe in $EXES; do
-  ps -eo pid=,args= | awk -v e="install/$exe" '$3 ~ e"$" {print $1}' | xargs -r kill
+  ps -eo pid=,args= | awk -v e="/$exe" '$3 ~ e"$" {print $1}' | xargs -r kill   # any install base (install_r2)
 done
 sleep 3
 ros2 service call /nav/goal/_action/cancel_goal action_msgs/srv/CancelGoal "{}" > /dev/null

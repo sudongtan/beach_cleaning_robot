@@ -65,7 +65,8 @@ def test_ok_passes_command_through():
 
 def test_person_in_slow_zone_scales_all_velocities():
     s, t = released()
-    state, cmd = run(s, t, t + 0.1, people=[P.slow_distance_m - 0.5])
+    stop, ok = s.limits(t)
+    state, cmd = run(s, t, t + 0.1, people=[(stop + ok) / 2])
     assert state == SLOW
     assert cmd == pytest.approx(tuple(v * P.slow_factor for v in CMD))
 
@@ -96,7 +97,7 @@ def test_stop_hysteresis_margin_and_hold():
     t += 3.05
     # beyond threshold + margin, but not for long enough yet
     d = stop + P.release_margin_m + 0.1
-    assert d < P.slow_distance_m
+    assert d < s.limits(t)[1]
     assert run(s, t, t + P.release_hold_s - 0.2, people=[d])[0] == STOP
     t += P.release_hold_s
     # held long enough: steps down to slow (still inside the slow zone)
@@ -105,7 +106,8 @@ def test_stop_hysteresis_margin_and_hold():
 
 def test_slow_hysteresis():
     s, t = released()
-    run(s, t, t + 0.1, people=[2.5])
+    stop, ok = s.limits(t)
+    run(s, t, t + 0.1, people=[(stop + ok) / 2])
     t += 0.2
     _, ok = s.limits(t)                    # ok from: slow distance or the threshold at full speed
     assert run(s, t, t + 2.0, people=[ok + P.release_margin_m / 2])[0] == SLOW
@@ -171,7 +173,8 @@ def test_estop_release_with_person_close_is_stop():
 
 def test_slow_never_exceeds_scaled_command():
     s, t = released()
-    for d in (2.9, 2.6, 2.4):              # beyond the stop threshold at the slow speed (2.35 m)
+    stop, ok = s.limits(t)
+    for d in (ok - 0.1, (stop + ok) / 2, stop + 0.1):    # beyond the stop threshold at the slow speed
         state, cmd = run(s, t, t + 0.05, people=[d])
         assert state == SLOW and all(abs(c) <= abs(v) * P.slow_factor + 1e-12 for c, v in zip(cmd, CMD))
         t += 0.1
@@ -193,8 +196,61 @@ def test_robot_at_rest_before_a_person_at_k_reaches_stop_distance():
         s = Supervisor(P)
         d = s.stop_threshold(v) - 1e-6                  # the moment the person crosses the threshold
         t_rest = P.reaction_time_s + max(0.0, v - P.still_speed_mps) / P.robot_decel_mps2
+        t_rest += P.settle_time_s if v > P.still_speed_mps else 0.0
         closing = P.approach_speed_mps * t_rest + v * P.reaction_time_s + v * v / (2 * P.robot_decel_mps2)
         assert d - closing >= P.stop_distance_m + P.separation_extra_m - 1e-5
+
+
+# --- settle time after a stop (decision 2026-11-20, b6_moveit s3) -------------------------------
+def test_settle_time_is_on():
+    assert P.settle_time_s >= 0.5
+
+
+def test_settling_robot_is_at_rest_before_a_person_reaches_stop_distance():
+    """b6_moveit's worst stops (ground truth, 0.5 s window speed; ~/wt/logs/settle_stops.json): the speed at
+    the stop and the last time after it that the robot moved above still_speed_mps. A person walking at K
+    from the threshold must still be beyond stop_distance_m then."""
+    s = Supervisor(P)
+    for v, last in ((0.092, 0.78), (0.114, 0.84), (0.124, 0.82), (0.138, 0.78), (0.152, 0.82), (0.359, 1.2)):
+        travel = v * P.reaction_time_s + v * v / (2 * P.robot_decel_mps2)
+        assert s.stop_threshold(v) - P.approach_speed_mps * last - travel >= P.stop_distance_m
+    s0 = Supervisor(replace(P, settle_time_s=0.0))     # without it, s3's stop was too late
+    assert s0.stop_threshold(0.092) - P.approach_speed_mps * 0.78 < P.stop_distance_m + P.separation_extra_m
+
+
+def test_settle_time_holds_after_the_robot_stopped():
+    s, t0 = released()
+    s.on_cmd(t0, 0.0, 0.0, 0.0)
+    x, t_rest, stop_moving = 20.0, None, None
+    for k in range(60):                    # walking at 0.1 m/s for 0.6 s, then standing still
+        t = t0 + 0.05 * k
+        x += 0.1 * 0.05 if k < 12 else 0.0
+        s.on_pose((x, 15.0, 0.0), t)
+        if k == 11:
+            stop_moving = s.limits(t)[0]
+        if k > 11 and t_rest is None and s.speed() < P.still_speed_mps:
+            t_rest = t                     # the window speed is below still from here
+            assert s.limits(t)[0] == pytest.approx(s.stop_threshold(s.speed(), settling=True))
+    assert t_rest is not None
+    assert s.limits(t_rest + P.settle_time_s + 0.1)[0] == pytest.approx(s.stop_threshold(0.0))  # settled
+    assert s.stop_threshold(0.0, settling=True) == pytest.approx(
+        s.stop_threshold(0.0) + P.approach_speed_mps * P.settle_time_s)
+    assert stop_moving > s.stop_threshold(0.0, settling=True)
+
+
+def test_robot_that_never_moved_gets_no_settle_time():
+    s, t = released()
+    s.on_cmd(t, 0.0, 0.0, 0.0)
+    for k in range(12):
+        s.on_pose((20.0, 15.0, 0.0), t + 0.05 * k)
+    assert s.limits(t + 0.6)[0] == pytest.approx(s.stop_threshold(0.0))
+
+
+def test_settle_time_off_is_the_old_threshold():
+    s = Supervisor(replace(P, settle_time_s=0.0))
+    assert s.stop_threshold(0.09) == pytest.approx(
+        P.stop_distance_m + P.separation_extra_m + P.approach_speed_mps * (P.reaction_time_s + 0.04 / P.robot_decel_mps2)
+        + 0.09 * P.reaction_time_s + 0.09 ** 2 / (2 * P.robot_decel_mps2))
 
 
 def test_moving_robot_stops_where_a_standing_one_slows():
