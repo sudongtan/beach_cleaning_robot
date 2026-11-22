@@ -46,6 +46,28 @@ class DetectionQueue:
         self.pending = keep
 
 
+class StartupHold:
+    """C1 H18: detections are dropped until hold_s after the first /odom/global. Until the first GNSS
+    correction (navsat_transform's 3 s delay) the EKF's map pose is 0.4-0.74 m off and the reported
+    covariance doesn't show it (sd 0.08 m at spawn, growing); an item inserted then stays a ghost
+    beside the true one (devc1b5 s1: wm_002, wm_003, 6 no_sim_object picks). hold_s None = off."""
+
+    def __init__(self, hold_s):
+        self.hold_s = hold_s
+        self.t0 = None                                  # stamp of the first /odom/global, s
+        self.dropped = 0
+
+    def localized(self, stamp_s):
+        if self.t0 is None:
+            self.t0 = stamp_s
+
+    def accept(self, stamp_s):
+        if self.hold_s is None or (self.t0 is not None and stamp_s - self.t0 >= self.hold_s):
+            return True
+        self.dropped += 1
+        return False
+
+
 @dataclass
 class Item:
     id: str
