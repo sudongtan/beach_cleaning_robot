@@ -22,7 +22,7 @@ TORCH_SHA256=848ae52a422bf0bf94fd2ba2b048bb6c3e416f385cef390640760bd0baf7a40e
 TORCH_DIR=${TORCH_DIR:-/workspace/libtorch}
 # gz-only keys (sim_bridge_gazebo exec_depends) and packages not built here
 SKIP_KEYS="ros_gz_sim ros_gz_bridge gz_transport_vendor gz_msgs_vendor gz_quadruped_hardware gz_ros2_control"
-APT_PKGS="ros-jazzy-ros-base ros-dev-tools ros-jazzy-rosbag2-storage-mcap python3-pip unzip rsync"
+APT_PKGS="ros-jazzy-ros-base ros-dev-tools ros-jazzy-ros2-control ros-jazzy-rosbag2-storage-mcap python3-pip python3-numpy python3-pil python3-yaml unzip rsync"   # ros2-control: the `ros2 control` CLI; numpy/pil/yaml: sim/gazebo/load_scene.py (manifests)
 
 mkdir -p "$STATE"
 LOG=$STATE/setup.log

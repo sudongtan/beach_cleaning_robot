@@ -137,3 +137,49 @@ Steps: host checks → laptop files' md5s → URDF import → USD check + drives
 flat ground (if it falls with the API's angular velocity, again with the finite-difference gyro) →
 walk on seed 3 → 9 picks on flat ground → frame sequences (not judged) → summary + tarball.
 Each step's verdict is the `ok` in its JSON; `summary.txt` lists them.
+
+## D1: the pipeline in Isaac (`sim_bridge_isaac`)
+
+Brief: `notes/briefs/D1.md`. Isaac runs the same ROS nodes as Gazebo; only `sim/isaac/` and
+`packages/sim_bridge_isaac/` are new. How the pieces fit:
+
+| Piece | Where | What |
+|---|---|---|
+| Isaac app | `isaac_app.py` (`# REQUIRES_GPU`) | the run stage, IMU, Isaac's in-process `ros2_control` (`Ros2ControlManager.setup`), then one physics step per loop + `BridgeLoop.step` |
+| run stage | `d1_stage.py` | the seed's scene + the robot at the manifest spawn, zero-gain drives (= effort interfaces), the person stand-in |
+| ROS side of the app | `bridge_loop.py`, `isaac_world.py` | `/clock` (every step), `/sim/clock_throttled`, `/sim/ground_truth/pose`, item poses, `/imu`, attach handling |
+| controllers | `packages/sim_bridge_isaac/src/isaac_pd_chain.cpp` | chained joint PD with Gazebo's formula: legubiao's controller and the JTCs run unchanged on Isaac's effort interfaces (decisions 2026-11-23) |
+| ROS nodes | `packages/sim_bridge_isaac/scripts/` | ground truth (Gazebo's code), attach server, GNSS |
+| launch | `packages/sim_bridge_isaac/launch/isaac.launch.py` | app + nodes + Gazebo's spawner chain; `isaac_ros_env:=bundled\|system` |
+| settings | `packages/sim_bridge_isaac/config/bridge.yaml` | rates, topics, physics rate, camera, controller mode |
+| host | `tools/setup_ros_host.sh`, `tools/stop_sim.sh`, `tools/gpu_session_d1.sh` | Jazzy + workspace (restartable), stop by PID (`remaining: N`), session D1-1 |
+
+**Mac tests:** `pytest sim/isaac -q`. **ROS-side tests** (Jazzy container, arm64; gtest of the chain, the chain
+in a real controller manager on mock hardware, the bridge contract against a fake Isaac, the app on stub
+Isaac, the launch file with the stub app):
+```bash
+docker build -t beach-jazzy-test sim/isaac/tools/jazzy_test
+docker run --rm -v "$PWD":/src:ro -v ~/d0_from_laptop:/laptop:ro beach-jazzy-test bash /src/sim/isaac/tools/jazzy_test/run_all.sh
+```
+
+**Session D1-1** (one instance; host, image and create command as above):
+```bash
+# Mac, repo root: build the visual-check stage, then upload the code, the stage and the laptop files
+python sim/isaac/visual_check.py build
+ssh -p PORT root@HOST 'mkdir -p /workspace/beach/results/d1/visual_check'
+rsync -az -e "ssh -p PORT" --exclude .git --exclude .git-private --exclude notes --exclude CLAUDE.md \
+  --exclude results --exclude __pycache__ --exclude 'generated/' ./ root@HOST:/workspace/beach/
+rsync -az -e "ssh -p PORT" results/d1/visual_check/visual_check.usda root@HOST:/workspace/beach/results/d1/visual_check/
+rsync -az -e "ssh -p PORT" --exclude 'c7/*/bag' --exclude gazebo_ref ~/d0_from_laptop root@HOST:/workspace/
+# host, in tmux
+cd /workspace/beach && BEACH_D0_LAPTOP_DIR=/workspace/d0_from_laptop bash sim/isaac/tools/gpu_session_d1.sh /workspace/d1
+# Mac: download the pick frames, look at them, then on the host record the video with the mode that works
+scp -P PORT root@HOST:/workspace/d1/pick_frames.tgz results/d1/
+#   PICK_SYNC=both bash sim/isaac/tools/gpu_session_d1.sh /workspace/d1
+# Mac, before destroying: everything (one tarball; D0 lesson: no rsync of thousands of PNGs)
+scp -P PORT root@HOST:/workspace/d1.tgz results/d1/
+```
+Steps: host facts → laptop md5s → robot import + check → pick frames per render-sync mode (look!) →
+[pick video] → trash visual check render + sheets → `setup_ros_host.sh` (timed) → NVIDIA's `ros2_control`
+smoke test → controller check on dev scene 101 for both `isaac_ros_env` values (controller states, loaded
+libraries) → tarball.
