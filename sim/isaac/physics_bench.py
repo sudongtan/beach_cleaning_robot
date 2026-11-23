@@ -26,7 +26,14 @@ VARIANTS = {
     'cpu_no_terrain': {'gpu_dynamics': False, 'terrain_collision': False},
     'cpu_hz500': {'gpu_dynamics': False, 'hz': 500},
     'cpu_hz200': {'gpu_dynamics': False, 'hz': 200},
+    # no physics -> USD write-back after every step (Isaac Lab's SimulationContext turns these off)
+    'no_usd': {'carb': 'NO_USD'},
+    'cpu_no_usd': {'gpu_dynamics': False, 'carb': 'NO_USD'},
 }
+NO_USD = {'/physics/updateToUsd': False, '/physics/updateVelocitiesToUsd': False,
+          '/physics/updateParticlesToUsd': False, '/physics/updateForceSensorsToUsd': False,
+          '/physics/outputVelocitiesLocalSpace': False}
+USD_DEFAULTS = {k: None for k in NO_USD}
 TERRAIN = '/World/Environment/terrain/mesh'
 
 
@@ -72,6 +79,12 @@ def run(stage_path, out, steps, variants):
         root = next(str(p.GetPath()) for p in stage.Traverse() if p.HasAPI(UsdPhysics.ArticulationRootAPI))
         stage.SetEditTarget(Usd.EditTarget(stage.GetSessionLayer()))
         v = apply_variant(stage, name, root)
+        import carb
+        cs = carb.settings.get_settings()
+        if not res.get('carb_defaults'):
+            res['carb_defaults'] = {k: cs.get(k) for k in NO_USD}
+        for k, default in res['carb_defaults'].items():      # each variant starts from the defaults
+            cs.set(k, NO_USD[k] if v.get('carb') == 'NO_USD' else default)
         hz = v.get('hz', 1000)
         SimulationManager.set_physics_dt(1.0 / hz)
         omni.timeline.get_timeline_interface().play()
