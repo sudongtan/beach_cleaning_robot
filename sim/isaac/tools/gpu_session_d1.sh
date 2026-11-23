@@ -139,7 +139,8 @@ controller_check() {   # controller_check ENV: the bridge on scene 101, controll
     stamp "step 8 ($env): bridge on dev scene 101, controller states"
     mkdir -p "$dir"
     # shellcheck disable=SC1091
-    ( source /opt/ros/jazzy/setup.bash && source "$WS/install/setup.bash"
+    # set +u: ROS setup files read unset variables (AMENT_TRACE_SETUP_FILES); under -u step 8 died (D1-1)
+    ( set +u; source /opt/ros/jazzy/setup.bash && source "$WS/install/setup.bash"
       export ROS_DOMAIN_ID=71 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
       cd "$REPO" && python3 sim/gazebo/load_scene.py --seed 101 > "$dir/scene.log" 2>&1
       M="$REPO/sim/gazebo/worlds/generated/scene_101.manifest.yaml"
@@ -154,7 +155,7 @@ controller_check() {   # controller_check ENV: the bridge on scene 101, controll
     stamp "controllers ($env):"; cat "$dir/controllers.txt"
     stamp "libraries the app loaded ($env): $(field "$dir/run/app/result.json" "['loaded_libs']")"
     grep -E 'Error|error|Traceback|failed' "$dir/launch.log" | head -20
-    mark "controllers_$env"
+    [ -s "$dir/controllers.txt" ] && mark "controllers_$env" || stamp "step 8 ($env): no controller list, not marked (rerun redoes it)"
 }
 controller_check bundled
 controller_check system
