@@ -1,0 +1,723 @@
+{
+ "run_id": "c1_b5_ekf_s8",
+ "row": "c1_b5_ekf",
+ "seed": 8,
+ "sim": "gazebo",
+ "attempt": 1,
+ "commit": "173e41e",
+ "dirty": false,
+ "components": {
+  "locomotion": "legubiao_robot_lab",
+  "localization": "ekf",
+  "mapping": "ground_truth",
+  "perception": "ground_truth",
+  "classifier": "ground_truth",
+  "navigation": "nav2",
+  "grasp_mode": "attach",
+  "planner": "b5"
+ },
+ "limits": {
+  "sim_s": 3600,
+  "wall_min": 200,
+  "stall_s": 600,
+  "stall_move_m": 0.5,
+  "startup_s": 300,
+  "dead_after_s": 120
+ },
+ "started": "2026-11-23T12:52:54Z",
+ "log_dir": "results/bench/c1_b5_ekf/c1_b5_ekf_s8_20261123T125254Z",
+ "tracebacks_in_launch_log": 0,
+ "end_reason": "sim_cap",
+ "end_detail": "sim time 3600 s",
+ "ended": "2026-11-23T16:11:57Z",
+ "wall_s": 11943.8,
+ "sim_end_t": 3601.16,
+ "recorder_final": true,
+ "metrics": {
+  "items_total": 11,
+  "items_collected": 9,
+  "items_in_basket": 1,
+  "items_missing_from_ground_truth": [],
+  "sorting_correct": 9,
+  "sorting_accuracy": 1.0,
+  "contamination_count": 0,
+  "contamination_rate": 0.0,
+  "recyclable_in_residual": 0,
+  "weighted_sorting_errors": 0.0,
+  "placement": {
+   "trash_00": "bin:recyclable",
+   "trash_01": "bin:residual",
+   "trash_02": "bin:recyclable",
+   "trash_03": "bin:recyclable",
+   "trash_04": "bin:recyclable",
+   "trash_05": "bin:recyclable",
+   "trash_06": "bin:recyclable",
+   "trash_07": "basket",
+   "trash_08": "bin:recyclable",
+   "trash_09": "ground",
+   "trash_10": "bin:recyclable"
+  },
+  "false_pickups": 0,
+  "false_pickup_ids": [],
+  "grasp_success_rate": 0.4418604651162791,
+  "grasp_mode": "simulated attach",
+  "picks": 43,
+  "picks_ok": 19,
+  "confusion": {
+   "pet": {
+    "pet": 6
+   },
+   "metal": {
+    "metal": 3
+   },
+   "glass": {
+    "glass": 9
+   },
+   "residual": {
+    "residual": 1
+   }
+  },
+  "classified": 19,
+  "classified_unmatched": 0,
+  "items_per_min": 0.15051425704490343,
+  "sim_s": 3587.7,
+  "falls": 0,
+  "fall_t": null,
+  "fall_pose": null,
+  "max_tilt_deg": 4.808285032067635,
+  "stuck_events": 0,
+  "timeout": true,
+  "skipped": {
+   "grasp_failed": 6
+  },
+  "distance_m": 457.1767412173791,
+  "duplicates": 16,
+  "duplicate_ids": {
+   "trash_04": 1,
+   "trash_10": 2,
+   "trash_09": 2,
+   "trash_03": 2,
+   "distractor_10": 1,
+   "trash_01": 2,
+   "trash_07": 1,
+   "trash_05": 1,
+   "distractor_01": 1,
+   "trash_02": 1,
+   "distractor_11": 2
+  },
+  "coverage": 1.0,
+  "safety": {
+   "violations": 0,
+   "person_violations": [],
+   "arm_violations": [],
+   "geofence_episodes": [],
+   "outside_geofence_s": 0,
+   "min_person_distance": null,
+   "arm_max_change_not_ok_rad": 0.0,
+   "safety_state_changes": {
+    "ok": 1
+   },
+   "after_fall": {
+    "person": [],
+    "arm": [],
+    "geofence": []
+   },
+   "fall_cutoff_t": null
+  },
+  "components": {
+   "detection": "n/a (ground truth detector: reads /sim/ground_truth/objects)",
+   "classification_accuracy": 1.0,
+   "localization_drift_m": {
+    "samples": 3588,
+    "mean_m": 0.14029415126041264,
+    "max_m": 0.4392060493435024,
+    "last_m": 0.10582839070210309,
+    "p95_m": 0.278
+   }
+  }
+ },
+ "recorder": {
+  "final": true,
+  "wall": 1795450312.3515894,
+  "sim_t0": 13.46,
+  "sim_t": 3601.16,
+  "last_pose_wall": 1795450312.3404987,
+  "progress_wall": 1795450312.128723,
+  "task_state": "GO_TO_BIN",
+  "task_changes": 197,
+  "pose": [
+   23.72193107156862,
+   5.349076045919139,
+   0.3490007098379949,
+   -0.6772462607048895
+  ],
+  "distance_m": 457.1767412173791,
+  "max_tilt_deg": 4.808285032067635,
+  "fall_t": null,
+  "fall_pose": null,
+  "stop_distance_m": 1.5,
+  "min_person": null,
+  "person_violations": [],
+  "safety_state": "ok",
+  "safety_counts": {
+   "ok": 1
+  },
+  "safety_transitions": [
+   [
+    null,
+    "ok",
+    null,
+    0.0
+   ]
+  ],
+  "arm_max_change_not_ok_rad": 0.0,
+  "arm_max_change_at": null,
+  "arm_violations": [],
+  "geofence_source": "/geofence",
+  "outside_geofence_s": 0.0,
+  "outside_geofence": [],
+  "drift": {
+   "samples": 3588,
+   "mean_m": 0.14029415126041264,
+   "max_m": 0.4392060493435024,
+   "last_m": 0.10582839070210309,
+   "p95_m": 0.278
+  },
+  "world_model": {
+   "items": [
+    {
+     "id": "wm_000",
+     "scene_id": "trash_00",
+     "object_class": "trash",
+     "material": "pet",
+     "bin_id": "recyclable",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_001",
+     "scene_id": "distractor_06",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_002",
+     "scene_id": "distractor_07",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_003",
+     "scene_id": "distractor_08",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_004",
+     "scene_id": "distractor_09",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_005",
+     "scene_id": "trash_06",
+     "object_class": "trash",
+     "material": "pet",
+     "bin_id": "recyclable",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_006",
+     "scene_id": "trash_04",
+     "object_class": "trash",
+     "material": "metal",
+     "bin_id": "recyclable",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_007",
+     "scene_id": "trash_10",
+     "object_class": "trash",
+     "material": "glass",
+     "bin_id": "recyclable",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_008",
+     "scene_id": "trash_09",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "compartment_full"
+    },
+    {
+     "id": "wm_009",
+     "scene_id": "trash_03",
+     "object_class": "trash",
+     "material": "metal",
+     "bin_id": "recyclable",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_010",
+     "scene_id": "distractor_00",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_011",
+     "scene_id": "distractor_10",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_012",
+     "scene_id": "trash_01",
+     "object_class": "trash",
+     "material": "residual",
+     "bin_id": "residual",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_013",
+     "scene_id": "trash_07",
+     "object_class": "trash",
+     "material": "glass",
+     "bin_id": "recyclable",
+     "status": 1,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_014",
+     "scene_id": "trash_08",
+     "object_class": "trash",
+     "material": "glass",
+     "bin_id": "recyclable",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_015",
+     "scene_id": "distractor_03",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_016",
+     "scene_id": "trash_05",
+     "object_class": "trash",
+     "material": "metal",
+     "bin_id": "recyclable",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_017",
+     "scene_id": "distractor_01",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_018",
+     "scene_id": "trash_04",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_019",
+     "scene_id": "trash_03",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "grasp_failed"
+    },
+    {
+     "id": "wm_020",
+     "scene_id": "distractor_04",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_021",
+     "scene_id": "trash_02",
+     "object_class": "trash",
+     "material": "pet",
+     "bin_id": "recyclable",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_022",
+     "scene_id": "distractor_10",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_023",
+     "scene_id": "trash_09",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "grasp_failed"
+    },
+    {
+     "id": "wm_024",
+     "scene_id": "distractor_11",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_025",
+     "scene_id": "trash_07",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "compartment_full"
+    },
+    {
+     "id": "wm_026",
+     "scene_id": "trash_09",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "grasp_failed"
+    },
+    {
+     "id": "wm_027",
+     "scene_id": "trash_10",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "grasp_failed"
+    },
+    {
+     "id": "wm_028",
+     "scene_id": "distractor_02",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_029",
+     "scene_id": "distractor_11",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_030",
+     "scene_id": "distractor_05",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_031",
+     "scene_id": "trash_02",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "grasp_failed"
+    },
+    {
+     "id": "wm_032",
+     "scene_id": "distractor_11",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_033",
+     "scene_id": "trash_05",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_034",
+     "scene_id": "trash_01",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_035",
+     "scene_id": "trash_03",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_036",
+     "scene_id": "trash_01",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_037",
+     "scene_id": "trash_10",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "grasp_failed"
+    },
+    {
+     "id": "wm_038",
+     "scene_id": "distractor_01",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    }
+   ],
+   "coverage": 1.0,
+   "duplicates": 16,
+   "duplicate_ids": {
+    "trash_04": 1,
+    "trash_10": 2,
+    "trash_09": 2,
+    "trash_03": 2,
+    "distractor_10": 1,
+    "trash_01": 2,
+    "trash_07": 1,
+    "trash_05": 1,
+    "distractor_01": 1,
+    "trash_02": 1,
+    "distractor_11": 2
+   }
+  },
+  "wm_ids": {
+   "wm_000": "trash_00",
+   "wm_001": "distractor_06",
+   "wm_002": "distractor_07",
+   "wm_003": "distractor_08",
+   "wm_004": "distractor_09",
+   "wm_005": "trash_06",
+   "wm_006": "trash_04",
+   "wm_007": "trash_10",
+   "wm_008": "trash_09",
+   "wm_009": "trash_03",
+   "wm_010": "distractor_00",
+   "wm_011": "distractor_10",
+   "wm_012": "trash_01",
+   "wm_013": "trash_07",
+   "wm_014": "trash_08",
+   "wm_015": "distractor_03",
+   "wm_016": "trash_05",
+   "wm_017": "distractor_01",
+   "wm_018": "trash_04",
+   "wm_019": "trash_03",
+   "wm_020": "distractor_04",
+   "wm_021": "trash_02",
+   "wm_022": "distractor_10",
+   "wm_023": "trash_09",
+   "wm_024": "distractor_11",
+   "wm_025": "trash_07",
+   "wm_026": "trash_09",
+   "wm_027": "trash_10",
+   "wm_028": "distractor_02",
+   "wm_029": "distractor_11",
+   "wm_030": "distractor_05",
+   "wm_031": "trash_02",
+   "wm_032": "distractor_11",
+   "wm_033": "trash_05",
+   "wm_034": "trash_01",
+   "wm_035": "trash_03",
+   "wm_036": "trash_01",
+   "wm_037": "trash_10",
+   "wm_038": "distractor_01"
+  },
+  "objects_t": 3601.14,
+  "objects": {
+   "trash_00": [
+    1.5936,
+    13.9996,
+    0.1584
+   ],
+   "trash_01": [
+    1.5463,
+    15.2049,
+    0.1894
+   ],
+   "trash_02": [
+    1.6287,
+    14.0438,
+    0.2234
+   ],
+   "trash_03": [
+    1.7404,
+    13.9374,
+    0.1809
+   ],
+   "trash_04": [
+    1.5675,
+    14.1607,
+    0.1589
+   ],
+   "trash_05": [
+    1.5028,
+    13.9185,
+    0.1589
+   ],
+   "trash_06": [
+    1.6828,
+    13.8843,
+    0.271
+   ],
+   "trash_07": [
+    23.6939,
+    5.4845,
+    0.4823
+   ],
+   "trash_08": [
+    1.7032,
+    14.0922,
+    0.1559
+   ],
+   "trash_09": [
+    19.8375,
+    15.4234,
+    0.2241
+   ],
+   "trash_10": [
+    1.6559,
+    13.8384,
+    0.1594
+   ],
+   "distractor_00": [
+    11.436,
+    5.249,
+    0.06
+   ],
+   "distractor_01": [
+    1.52,
+    9.703,
+    0.0756
+   ],
+   "distractor_02": [
+    23.509,
+    14.725,
+    0.1767
+   ],
+   "distractor_03": [
+    5.346,
+    7.703,
+    0.04
+   ],
+   "distractor_04": [
+    16.02,
+    4.596,
+    0.04
+   ],
+   "distractor_05": [
+    23.58,
+    7.871,
+    0.07
+   ],
+   "distractor_06": [
+    10.576,
+    14.883,
+    0.204
+   ],
+   "distractor_07": [
+    7.637,
+    16.271,
+    0.2734
+   ],
+   "distractor_08": [
+    9.608,
+    12.655,
+    0.1355
+   ],
+   "distractor_09": [
+    7.543,
+    13.026,
+    0.1752
+   ],
+   "distractor_10": [
+    20.17,
+    12.94,
+    0.1348
+   ],
+   "distractor_11": [
+    20.083,
+    6.948,
+    0.04
+   ]
+  },
+  "objects_robot": [
+   23.72150198664422,
+   5.348859977177423,
+   0.34884265082449795,
+   -0.6774662819381105
+  ]
+ },
+ "infra_attempts": []
+}
