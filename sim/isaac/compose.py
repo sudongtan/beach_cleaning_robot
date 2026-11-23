@@ -83,6 +83,9 @@ def set_physics_rate(stage, hz):
 
 def compose(scene_usda, robot_usd, out, spawn, physics_hz, pick_items=(), objects=None, view=None, terrain=None):
     out = Path(out)
+    # the robot's real file: a link without an extension can't be opened, and its relative payloads
+    # resolve from the real folder (D1-1: robot_usd:=/workspace/d1/robot_usd)
+    robot_usd = Path(os.path.realpath(robot_usd))
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists():
         out.unlink()

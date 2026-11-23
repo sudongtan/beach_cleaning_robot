@@ -589,3 +589,17 @@ def test_real_import_checks_and_composes(tmp_path):
     assert [str(p.GetPath()) for p in s.Traverse() if p.IsA(UsdPhysics.Scene)] == ['/World/PhysicsScene']
     trunks = [p for p in Usd.PrimRange(s.GetPrimAtPath('/World/Robot')) if p.GetName() == 'trunk']
     assert len(trunks) == 2 and sum(p.HasAPI(UsdPhysics.RigidBodyAPI) for p in trunks) == 1
+
+
+def test_compose_robot_behind_extensionless_link(tmp_path):
+    """GPU session D1-1: robot_usd:=/workspace/d1/robot_usd (a symlink without an extension) failed in
+    Usd.Stage.Open ("Cannot determine file format"); and a link elsewhere would anchor the robot's
+    relative payloads (./payloads/...) at the link's folder. compose resolves the link first."""
+    (tmp_path / 'real').mkdir()
+    fake_import(tmp_path / 'real' / 'robot.usda')
+    (tmp_path / 'robot_usd').symlink_to(tmp_path / 'real' / 'robot.usda')
+    out, _ = compose.build('flat', tmp_path / 'robot_usd', tmp_path / 'stage.usda')
+    st = Usd.Stage.Open(str(out))
+    assert st.GetPrimAtPath('/World/Robot/trunk')
+    refs = st.GetPrimAtPath('/World/Robot').GetPrimStack()[0].referenceList.prependedItems
+    assert [r.assetPath for r in refs] == ['./real/robot.usda']
