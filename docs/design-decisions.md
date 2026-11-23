@@ -31,7 +31,7 @@ The trade-offs that shaped the project, each with the evidence behind it and the
 - **Cost, stated openly:** without lidar, only the forward head camera could see a person. Today `/people` comes from ground truth, which hides this ([limitations](limitations.md)).
 
 ### Real localization stays on its branch while the other components are measured
-- **Choice:** the C1 EKF is selectable (`localization:=ekf`), but its latest fixes and its row live on branch [`c1-b5`](https://github.com/sudongtan/beach_cleaning_robot/tree/c1-b5); `main` keeps ground-truth localization as the default.
+- **Choice:** the C1 EKF is selectable (`localization:=ekf`), but its latest fixes and its row live on branch [`c1-localization`](https://github.com/sudongtan/beach_cleaning_robot/tree/c1-localization); `main` keeps ground-truth localization as the default.
 - **Why:** each Part C step should show the cost of its own component only. With the EKF on, more than half of C1's pick attempts failed on world-model entries in the wrong place, which would hide what a detector or a physics grasp costs. All components come together in one final row.
 - **Rejected:** stacking every step on the previous one (each row would mix several costs), and a second C1 row after more fixes (~30 h; the step is closed once its row is recorded).
 
