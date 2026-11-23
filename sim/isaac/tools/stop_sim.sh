@@ -6,11 +6,16 @@
 # Never pkill -f: it matches the caller's own shell (D0 lessons).
 #   STOP_SIM_WS   the workspace install prefix (default /workspace/ros2_ws/install)
 #   STOP_SIM_ISAAC  the Isaac root (default /isaac-sim)
+#   STOP_SIM_DOMAIN only processes whose environment has ROS_DOMAIN_ID=<this> (parallel stacks, D1-3; Linux
+#                   /proc); empty = every matching process
 WS=${STOP_SIM_WS:-/workspace/ros2_ws/install}
 ISAAC=${STOP_SIM_ISAAC:-/isaac-sim}
 PAT=" (${ISAAC}/[^ ]*python[^ ]* [^ ]*isaac_app\.py|[^ ]*python3? [^ ]*/opt/ros/jazzy/bin/ros2 launch bringup|make (run|scene) SEED|/opt/ros/jazzy/lib/(nav2_|robot_state_publisher|controller_manager|robot_localization)|[^ ]*python3? ${WS}/[a-z_]+/lib/|${WS}/[a-z_]+/lib/)"
 me=$$
-list() { ps -eo pid=,args= | awk -v me="$me" -v pp="$PPID" '$1 != me && $1 != pp' | grep -E "$PAT" | grep -v -E 'grep|stop_sim' | awk '{print $1}'; }
+in_domain() { [ -z "${STOP_SIM_DOMAIN:-}" ] && return 0
+  tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | grep -qx "ROS_DOMAIN_ID=${STOP_SIM_DOMAIN}"; }
+list() { ps -eo pid=,args= | awk -v me="$me" -v pp="$PPID" '$1 != me && $1 != pp' | grep -E "$PAT" | grep -v -E 'grep|stop_sim' \
+  | awk '{print $1}' | while read -r p; do in_domain "$p" && echo "$p"; done; }
 pids=$(list)
 [ -n "$pids" ] && kill $pids 2>/dev/null
 for _ in 1 2 3 4 5 6 7 8; do [ -z "$(list)" ] && break; sleep 1; done

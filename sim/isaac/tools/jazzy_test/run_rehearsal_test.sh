@@ -41,6 +41,13 @@ chk "overrides reached the app" "python3 -c \"import json,sys; d=json.load(open(
 chk "default run without overrides" "python3 -c \"import json,sys; d=json.load(open('$OUT/walk_seed3_default/run/app/result.json')); sys.exit(0 if d.get('bridge_overrides') is None else 1)\""
 chk "no unbound variable" "! grep -q 'unbound variable' /tmp/rehearsal.log $OUT/*/launch.log"
 chk "session finished" "grep -q '=== .* done' $OUT/session.log"
-[ $rc -ne 0 ] && { tail -30 /tmp/rehearsal.log; for f in $OUT/*/launch.log; do echo "== $f"; grep -E 'ERROR|Error|Traceback' $f | head -8; done; }
+# D1-3: two stacks in parallel, each stopped on its own domain (parallel_rtf.sh)
+REPO=$S WS=/ws ROBOT_USD=/tmp/d1/robot_usd STUB_START_DELAY=10 START_WAIT_S=240 \
+  timeout 600 bash $S/sim/isaac/tools/parallel_rtf.sh 2 /tmp/par2 20 > /tmp/par2.log 2>&1 || true
+chk "parallel: both stacks stepping" "grep -q 'stacks stepping: 2 / 2' /tmp/par2.log"
+chk "parallel: an RTF per stack" "[ \$(grep -c 'RTF over the window 0\\.[5-9]\\|RTF over the window 1' /tmp/par2.log) -eq 2 ]"
+chk "parallel: each stop leaves nothing" "[ \$(grep -c '^remaining: 0' /tmp/par2.log) -eq 2 ]"
+chk "parallel: own domains" "grep -q 'domain 81' /tmp/par2.log && grep -q 'domain 82' /tmp/par2.log"
+[ $rc -ne 0 ] && { cat /tmp/par2.log; tail -30 /tmp/rehearsal.log; for f in $OUT/*/launch.log; do echo "== $f"; grep -E 'ERROR|Error|Traceback' $f | head -8; done; }
 echo "REHEARSAL TEST: $([ $rc -eq 0 ] && echo PASS || echo FAIL)"
 exit $rc

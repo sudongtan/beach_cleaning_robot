@@ -60,3 +60,28 @@ def test_nothing_running(env):
 def test_shellcheck():
     r = subprocess.run(['shellcheck', '-S', 'warning', str(SCRIPT)], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout
+
+
+@pytest.mark.skipif(not Path('/proc/self/environ').exists(), reason='needs /proc (Linux: the GPU host, Jazzy container)')
+def test_domain_scope_spares_other_stacks(env):
+    """D1-3: 2-3 stacks run in parallel, each with its own ROS_DOMAIN_ID; STOP_SIM_DOMAIN stops only that one."""
+    ws = env['STOP_SIM_WS']
+
+    def in_domain(d, *argv):
+        return subprocess.Popen(['bash', '-c', 'exec -a "$0" sleep 300', ' '.join(argv)], start_new_session=True,
+                                env=dict(os.environ, ROS_DOMAIN_ID=str(d)))
+    mine = [in_domain(81, f'{ws}/safety/lib/safety/supervisor'),
+            in_domain(81, '/usr/bin/python3', '/opt/ros/jazzy/bin/ros2', 'launch', 'bringup', 'sim.launch.py')]
+    other = [in_domain(82, f'{ws}/safety/lib/safety/supervisor'),
+             in_domain(82, '/usr/bin/python3', '/opt/ros/jazzy/bin/ros2', 'launch', 'bringup', 'sim.launch.py')]
+    time.sleep(0.5)
+    try:
+        out = subprocess.run(['bash', str(SCRIPT)], env=dict(env, STOP_SIM_DOMAIN='81'), capture_output=True,
+                             text=True, timeout=60).stdout
+        assert out.strip().splitlines()[-1] == 'remaining: 0'
+        time.sleep(0.3)
+        assert not any(alive(p) for p in mine) and all(alive(p) for p in other)
+    finally:
+        for p in mine + other:
+            if alive(p):
+                p.kill()
