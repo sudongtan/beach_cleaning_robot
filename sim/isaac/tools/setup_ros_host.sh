@@ -20,14 +20,27 @@ ROS_APT_SOURCE_VERSION=${ROS_APT_SOURCE_VERSION:-1.2.0}
 TORCH_URL='https://download.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.5.0%2Bcpu.zip'
 TORCH_SHA256=848ae52a422bf0bf94fd2ba2b048bb6c3e416f385cef390640760bd0baf7a40e
 TORCH_DIR=${TORCH_DIR:-/workspace/libtorch}
+# Optional Ubuntu mirror (D1-1: archive.ubuntu.com gave 15-45 kB/s from the vast.ai host, 220 MB of debs;
+# http://mirrors.edge.kernel.org/ubuntu/ gave ~470 kB/s). Empty = the image's sources unchanged.
+APT_MIRROR=${APT_MIRROR:-}
+APT_SOURCES=${APT_SOURCES:-/etc/apt/sources.list.d/ubuntu.sources}
 # gz-only keys (sim_bridge_gazebo exec_depends) and packages not built here
 SKIP_KEYS="ros_gz_sim ros_gz_bridge gz_transport_vendor gz_msgs_vendor gz_quadruped_hardware gz_ros2_control"
 APT_PKGS="ros-jazzy-ros-base ros-dev-tools ros-jazzy-ros2-control ros-jazzy-rosbag2-storage-mcap python3-pip python3-numpy python3-pil python3-yaml unzip rsync"   # ros2-control: the `ros2 control` CLI; numpy/pil/yaml: sim/gazebo/load_scene.py (manifests)
 
+SUDO=""; [ "$(id -u)" -ne 0 ] && [ -z "${MIRROR_ONLY:-}" ] && SUDO=sudo
+set_mirror() {   # point the deb822 Ubuntu sources (archive + security) at $APT_MIRROR, keep a .orig copy
+  [ -n "$APT_MIRROR" ] || return 0
+  [ -f "$APT_SOURCES" ] || { echo "ERROR: no $APT_SOURCES"; return 1; }
+  [ -f "$APT_SOURCES.orig" ] || $SUDO cp "$APT_SOURCES" "$APT_SOURCES.orig"
+  $SUDO sed -i.bak -E "s#^URIs: http://(archive|security)\.ubuntu\.com/ubuntu/?\$#URIs: ${APT_MIRROR%/}/#" "$APT_SOURCES" && $SUDO rm -f "$APT_SOURCES.bak"
+  echo "apt mirror: $(grep '^URIs' "$APT_SOURCES" | tr '\n' ' ')"
+}
+[ -n "${MIRROR_ONLY:-}" ] && { set_mirror; exit $?; }   # tests
+
 mkdir -p "$STATE"
 LOG=$STATE/setup.log
 exec > >(tee -a "$LOG") 2>&1
-SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO=sudo
 export DEBIAN_FRONTEND=noninteractive
 echo "=== setup_ros_host.sh $(date -u +%FT%TZ) repo=$REPO ws=$WS"
 
@@ -49,6 +62,7 @@ host_check() {
 }
 
 apt_ros() {
+  set_mirror
   $SUDO apt-get update
   $SUDO apt-get install -y software-properties-common curl locales
   $SUDO add-apt-repository -y universe

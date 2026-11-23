@@ -175,7 +175,7 @@ rsync -az -e "ssh -p PORT" --exclude 'c7/*/bag' --exclude gazebo_ref ~/d0_from_l
 cd /workspace/beach && BEACH_D0_LAPTOP_DIR=/workspace/d0_from_laptop bash sim/isaac/tools/gpu_session_d1.sh /workspace/d1
 # Mac: download the pick frames, look at them, then on the host record the video with the mode that works
 scp -P PORT root@HOST:/workspace/d1/pick_frames.tgz results/d1/
-#   PICK_SYNC=both bash sim/isaac/tools/gpu_session_d1.sh /workspace/d1
+#   PICK_SYNC=usd bash sim/isaac/tools/gpu_session_d1.sh /workspace/d1   # D1-1: usd works; fabric/both raise
 # Mac, before destroying: everything (one tarball; D0 lesson: no rsync of thousands of PNGs)
 scp -P PORT root@HOST:/workspace/d1.tgz results/d1/
 ```
@@ -183,3 +183,11 @@ Steps: host facts → laptop md5s → robot import + check → pick frames per r
 [pick video] → trash visual check render + sheets → `setup_ros_host.sh` (timed) → NVIDIA's `ros2_control`
 smoke test → controller check on dev scene 101 for both `isaac_ros_env` values (controller states, loaded
 libraries) → tarball.
+
+Slow apt (D1-1: archive.ubuntu.com 15-45 kB/s from the vast.ai host, 220 MB of debs): first measure,
+then prefix the session command with `APT_MIRROR=http://mirrors.edge.kernel.org/ubuntu` (~470 kB/s there);
+`setup_ros_host.sh` rewrites the deb822 `ubuntu.sources` and keeps a `.orig`.
+```bash
+f=ubuntu/pool/main/a/adwaita-icon-theme/adwaita-icon-theme_46.0-1_all.deb
+for m in http://archive.ubuntu.com http://mirrors.edge.kernel.org; do curl -s -o /dev/null -m 20 -w "$m %{speed_download}\n" $m/$f; done
+```
