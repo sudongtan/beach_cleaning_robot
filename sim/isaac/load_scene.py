@@ -282,11 +282,28 @@ def box_mesh_data(size, tile):
 class Looks:
     """Materials under /World/Looks, one per texture or colour, shared between prims."""
 
-    def __init__(self, stage, out_dir):
+    def __init__(self, stage, out_dir, mdl_opacity=None):
         self.stage = stage
         self.out_dir = out_dir
         self.root = UsdGeom.Scope.Define(stage, '/World/Looks').GetPath()
         self.cache = {}
+        if mdl_opacity is None:     # render.yaml materials.mdl_opacity (D1-1: RTX drew PreviewSurface opacity opaque)
+            mdl_opacity = bool(yaml.safe_load((HERE / 'render.yaml').read_text()).get('materials', {}).get('mdl_opacity', True))
+        self.mdl_opacity = mdl_opacity
+
+    def _omnipbr_opacity(self, mat, path, color, opacity, roughness):
+        """An OmniPBR MDL surface (outputs:mdl:surface) for a see-through colour: enable_opacity, fractional
+        opacity (opacity_threshold 0). RTX reads the MDL surface; other renderers keep the UsdPreviewSurface.
+        Input names / types: Isaac Sim release/6.3 isaacsim.core.experimental.materials omni_pbr.py."""
+        sh = UsdShade.Shader.Define(self.stage, path.AppendChild('OmniPBR'))
+        sh.SetSourceAsset(Sdf.AssetPath('OmniPBR.mdl'), 'mdl')
+        sh.SetSourceAssetSubIdentifier('OmniPBR', 'mdl')
+        sh.CreateInput('diffuse_color_constant', Sdf.ValueTypeNames.Float3).Set(Gf.Vec3f(*map(float, color)))
+        sh.CreateInput('enable_opacity', Sdf.ValueTypeNames.Bool).Set(True)
+        sh.CreateInput('opacity_constant', Sdf.ValueTypeNames.Float).Set(float(opacity))
+        sh.CreateInput('opacity_threshold', Sdf.ValueTypeNames.Float).Set(0.0)
+        sh.CreateInput('reflection_roughness_constant', Sdf.ValueTypeNames.Float).Set(float(roughness))
+        mat.CreateSurfaceOutput('mdl').ConnectToSource(sh.ConnectableAPI(), 'out')
 
     def get(self, color=(1.0, 1.0, 1.0), opacity=1.0, texture=None, normal_map=None,
             roughness=DEFAULT_ROUGHNESS, wrap='repeat'):
@@ -328,6 +345,8 @@ class Looks:
                 sh.CreateInput('normal', Sdf.ValueTypeNames.Normal3f).ConnectToSource(
                     ntex.CreateOutput('rgb', Sdf.ValueTypeNames.Float3))
         mat.CreateSurfaceOutput().ConnectToSource(sh.CreateOutput('surface', Sdf.ValueTypeNames.Token))
+        if texture is None and opacity < 1.0 and self.mdl_opacity:
+            self._omnipbr_opacity(mat, path, color, opacity, roughness)
         self.cache[key] = mat
         return mat
 

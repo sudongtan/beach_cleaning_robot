@@ -38,6 +38,11 @@ stage:
   time_codes_per_second: 60
   seconds: 600                        # longer than any check or run on a static scene
 
+# Materials (D1-1): see-through colours (opacity < 1) also get an OmniPBR MDL surface with fractional opacity,
+# because RTX drew the UsdPreviewSurface opacity opaque. false = UsdPreviewSurface only.
+materials:
+  mdl_opacity: true
+
 # Stage build limits (test 8). First guesses: change them if real numbers say so.
 build:
   max_seconds: 30

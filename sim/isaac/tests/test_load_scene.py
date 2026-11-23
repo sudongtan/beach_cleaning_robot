@@ -293,7 +293,8 @@ def test_materials_and_assets(built, scene_of, seed):
         mat, _ = UsdShade.MaterialBindingAPI(p).ComputeBoundMaterial()
         assert mat, f'{p.GetPath()} has no material'
     layers, assets, unresolved = UsdUtils.ComputeAllDependencies(str(path))
-    assert not unresolved, unresolved
+    # Isaac's core MDL library (OmniPBR.mdl, see-through bodies, D1-1) resolves through Kit's MDL search path
+    assert [u for u in unresolved if u != 'OmniPBR.mdl'] == [], unresolved
     assert len(assets) >= 3                         # sand, normal, wet sand, + prints
     for a in re.findall(r'@([^@]+)@', path.read_text()):
         assert not a.startswith('/') and '://' not in a, f'absolute asset path {a}'
@@ -476,7 +477,8 @@ def test_usd_validation(built, seed):
                 continue
             raise
         bad += [f'{e.GetName()}: {e.GetMessage()}' for e in errors
-                if e.GetType() == UsdValidation.ValidationErrorType.Error]
+                if e.GetType() == UsdValidation.ValidationErrorType.Error
+                and "unresolvable external dependency 'OmniPBR.mdl'" not in e.GetMessage()]   # Kit's MDL path (D1-1)
     print(f'validators: {len(validators) - len(skipped)} run, skipped (missing shaderDefs.usda): {skipped}')
     assert len(skipped) <= 3, skipped
     assert not bad, '\n'.join(bad[:20])
@@ -492,3 +494,30 @@ def test_size_and_time(built, configs, seed):
     print(f'seed {seed}: {secs:.2f} s, {mb:.1f} MB')
     assert secs < render['build']['max_seconds']
     assert mb < render['build']['max_megabytes']
+
+
+def test_see_through_bodies_get_an_omnipbr_mdl_surface(tmp_path):
+    """D1-1: RTX drew UsdPreviewSurface opacity < 1 opaque (Real-Time and PathTracing). NVIDIA's OmniPBR is
+    transparent with enable_opacity true and opacity_threshold 0 (fractional opacity; docs.omniverse
+    materials-and-rendering OmniPBR Opacity; Isaac Sim release/6.3 omni_pbr.py input names and types). The material
+    keeps its UsdPreviewSurface (universal) and gets an MDL surface for RTX; opaque colours are unchanged."""
+    from pxr import Usd, UsdShade
+    import load_scene as ls
+    st = Usd.Stage.CreateInMemory()
+    looks = ls.Looks(st, tmp_path)
+    clear = looks.get(color=(0.8, 0.9, 0.97), opacity=0.35)
+    m = clear
+    assert m.GetSurfaceOutput().HasConnectedSource()                         # UsdPreviewSurface stays
+    mdl_out = m.GetSurfaceOutput('mdl')
+    src = mdl_out.GetConnectedSources()[0][0]
+    sh = UsdShade.Shader(src.source.GetPrim())
+    assert src.sourceName == 'out'
+    assert sh.GetImplementationSource() == 'sourceAsset'
+    assert sh.GetSourceAsset('mdl').path == 'OmniPBR.mdl' and sh.GetSourceAssetSubIdentifier('mdl') == 'OmniPBR'
+    get = lambda n: sh.GetInput(n).Get()  # noqa: E731
+    assert get('enable_opacity') is True and get('opacity_threshold') == 0.0
+    assert abs(get('opacity_constant') - 0.35) < 1e-6
+    assert tuple(round(c, 3) for c in get('diffuse_color_constant')) == (0.8, 0.9, 0.97)
+    opaque = looks.get(color=(0.5, 0.5, 0.5), opacity=1.0)
+    mo = opaque
+    assert not mo.GetPrim().HasAttribute('outputs:mdl:surface')                # opaque: PreviewSurface only
