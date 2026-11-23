@@ -29,6 +29,7 @@ from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
 from launch_ros.actions import Node
 
+from sim_bridge_isaac import app_command
 from sim_bridge_isaac import controllers_config as cc
 from sim_bridge_isaac import kinematics as kin
 
@@ -51,22 +52,6 @@ def repo_root():
         return env
     here = os.path.realpath(os.path.join(get_package_share_directory('sim_bridge_isaac'), 'package.xml'))
     return os.path.dirname(os.path.dirname(os.path.dirname(here)))   # <repo>/packages/sim_bridge_isaac
-
-
-def app_env_prefix(ros_env):
-    """`env ...` for the Isaac app's process (D1-1 tries both; the app records the ROS libraries it loaded).
-
-    system:  the launch shell's environment (system Jazzy sourced): Isaac's python.sh keeps an existing ROS
-             environment (6.2 docs), so Isaac's ROS 2 bridge uses /opt/ros/jazzy.
-    bundled: no ROS_DISTRO / PYTHONPATH, so python.sh sets up Isaac's own Jazzy build (the one its in-process
-             controller manager is linked against); AMENT_PREFIX_PATH and the library path keep our workspace,
-             /opt/ros/jazzy and libtorch reachable for pluginlib and the controller plugins."""
-    if ros_env == 'system':
-        return ''
-    torch = os.path.join(os.environ.get('Torch_DIR', '/workspace/libtorch'), 'lib')
-    ld = ':'.join(p for p in [os.environ.get('LD_LIBRARY_PATH', ''), torch] if p)
-    return (f'env -u ROS_DISTRO -u ROS_VERSION -u ROS_PYTHON_VERSION -u PYTHONPATH '
-            f'AMENT_PREFIX_PATH="{os.environ.get("AMENT_PREFIX_PATH", "")}" LD_LIBRARY_PATH="{ld}" ')
 
 
 def launch_setup(context):
@@ -95,11 +80,9 @@ def launch_setup(context):
     ros_env = cfg['isaac_ros_env']
     if ros_env not in ('bundled', 'system'):
         raise RuntimeError(f'isaac_ros_env:={ros_env}: bundled | system')
-    app = ExecuteProcess(
-        cmd=['bash', '-c',
-             f'{app_env_prefix(ros_env)}"{py}" "{repo}/sim/isaac/d1_stage.py" --seed {seed} --robot "{cfg["robot_usd"]}" '
-             f'--manifest "{scene}" --out "{stage}" --mode {bridge["controllers"]["mode"]} && '
-             f'{app_env_prefix(ros_env)}exec "{py}" "{repo}/sim/isaac/isaac_app.py" --stage "{stage}" --out "{run_dir}/app"'],
+    app = ExecuteProcess(       # bundled | system: app_command.app_env_prefix (D1-1 tries both)
+        cmd=app_command.app_command(py, repo, seed, cfg['robot_usd'], scene, stage, bridge['controllers']['mode'],
+                                    f'{run_dir}/app', ros_env),
         name='isaac_app', output='screen')
 
     urdf = xacro.process_file(
