@@ -2,7 +2,7 @@
 ROS-side nodes, with the same topics as sim_bridge_gazebo (notes/architecture.md, D1 brief §3).
 
   ros2 launch sim_bridge_isaac isaac.launch.py scene:=<scene_N.manifest.yaml> [locomotion:=legubiao_robot_lab]
-      [robot_usd:=/workspace/d1/robot/beach_robot.usd] [run_dir:=/workspace/d1/runs/<seed>] [mode:=chain|drive]
+      [robot_usd:=/workspace/d1/robot_usd] [run_dir:=/workspace/d1/runs/<seed>] [mode:=chain|drive]
 
 Same arguments as gazebo.launch.py, so bringup's sim.launch.py can pass the same set (world / headless /
 basket_load_kg are accepted; Isaac always runs headless and needs a scene). Order, as Gazebo's:
@@ -146,8 +146,8 @@ def generate_launch_description():
         DeclareLaunchArgument('basket_load_kg', default_value='0.0'),
         DeclareLaunchArgument('variant', default_value='', description='empty = from the manifest'),
         DeclareLaunchArgument('locomotion', default_value='legubiao_robot_lab'),
-        DeclareLaunchArgument('robot_usd', default_value='/workspace/d1/robot/beach_robot.usd',
-                              description='the imported robot (import_robot.py)'),
+        DeclareLaunchArgument('robot_usd', default_value='/workspace/d1/robot_usd',
+                              description='the imported robot (gpu_session_d1.sh links it here)'),
         DeclareLaunchArgument('run_dir', default_value='', description='default /workspace/d1/runs/seed_<N>'),
         DeclareLaunchArgument('mode', default_value='', description='chain | drive (default bridge.yaml)'),
         DeclareLaunchArgument('isaac_ros_env', default_value='bundled',
