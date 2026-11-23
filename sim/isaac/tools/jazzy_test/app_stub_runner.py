@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Run sim/isaac/isaac_app.py with stub Isaac modules (D1 brief §7; like D0's test_run_d0_stub.py).
+
+Not physics: it runs the app's glue on real rclpy + messages (this Jazzy container) and a real stage:
+prim lookup, controller config + overlay files, the Ros2ControlManager.setup call, the attach handshake,
+stepping, BridgeLoop publishing, result.json. The stubs follow the 6.2 APIs the app uses (tag v6.2.0):
+SimulationApp, utils.app.enable_extension / play, utils.stage.open_stage / is_stage_loading,
+SimulationManager.set_physics_dt / step(steps=), Ros2ControlManager.setup(prim, config, urdf_path=...,
+publish_robot_description=, use_sim_time=), bindings is_ready(), IMU.create / IMUSensor.get_data,
+RigidPrim get/set_world_poses / get/set_velocities, omni.timeline pause.
+
+    python3 app_stub_runner.py <isaac_app.py args>       (calls go to <--out>/stub_calls.json)
+"""
+import json
+import runpy
+import sys
+import types
+from pathlib import Path
+
+import numpy as np
+from pxr import Gf, Usd, UsdGeom
+
+CALLS = []
+STATE = {'stage': None, 'steps': 0}
+
+
+def mod(name, **attrs):
+    m = types.ModuleType(name)
+    for k, v in attrs.items():
+        setattr(m, k, v)
+    sys.modules[name] = m
+    return m
+
+
+class Arr:
+    def __init__(self, a):
+        self.a = np.asarray(a, dtype=np.float32)
+
+    def numpy(self):
+        return self.a
+
+
+class SimulationApp:
+    def __init__(self, cfg):
+        CALLS.append(['SimulationApp', cfg])
+
+    def update(self):
+        pass
+
+    def close(self):
+        CALLS.append(['close'])
+        raise SystemExit(0)
+
+
+def open_stage(path):
+    STATE['stage'] = Usd.Stage.Open(path)
+    CALLS.append(['open_stage', path])
+    return True, STATE['stage']
+
+
+class SimulationManager:
+    @staticmethod
+    def set_physics_dt(dt):
+        CALLS.append(['set_physics_dt', dt])
+
+    @staticmethod
+    def step(steps=1, update_fabric=False):
+        STATE['steps'] += steps
+
+
+class Ros2ControlManager:
+    @staticmethod
+    def setup(prim_path, controller_config, urdf_path=None, namespace='', publish_robot_description=True,
+              *, use_sim_time=True):
+        CALLS.append(['Ros2ControlManager.setup', prim_path, controller_config, urdf_path,
+                      publish_robot_description, use_sim_time])
+        return 0
+
+
+class RigidPrim:
+    def __init__(self, path):
+        m = UsdGeom.Xformable(STATE['stage'].GetPrimAtPath(path)).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+        m = Gf.Matrix4d(m)
+        m.Orthonormalize()
+        q = m.ExtractRotationQuat()
+        self.p = np.array(m.ExtractTranslation(), float)
+        self.q = np.array([q.GetReal(), *q.GetImaginary()], float)
+        self.lin, self.ang = np.zeros(3), np.zeros(3)
+
+    def get_world_poses(self):
+        return Arr(self.p[None]), Arr(self.q[None])
+
+    def set_world_poses(self, p, q):
+        self.p, self.q = np.asarray(p, float)[0], np.asarray(q, float)[0]
+
+    def get_velocities(self):
+        return Arr(self.lin[None]), Arr(self.ang[None])
+
+    def set_velocities(self, lin, ang):
+        self.lin, self.ang = np.asarray(lin, float)[0], np.asarray(ang, float)[0]
+
+
+class IMU:
+    @staticmethod
+    def create(path, translations=None):
+        UsdGeom.Xform.Define(STATE['stage'], path)          # the real one makes an IsaacImuSensor prim
+        CALLS.append(['IMU.create', path])
+        return path
+
+
+class IMUSensor:
+    def __init__(self, imu):
+        self.imu = imu
+
+    def get_data(self, read_gravity=True):
+        return {'orientation': Arr([1, 0, 0, 0]), 'angular_velocity': Arr([0, 0, 0]),
+                'linear_acceleration': Arr([0, 0, 9.81 if read_gravity else 0.0])}
+
+
+class Timeline:
+    def pause(self):
+        CALLS.append(['timeline.pause'])
+
+
+def install():
+    mod('isaacsim', SimulationApp=SimulationApp)
+    mod('isaacsim.core')
+    mod('isaacsim.core.experimental')
+    mod('isaacsim.core.experimental.utils')
+    mod('isaacsim.core.experimental.utils.app', enable_extension=lambda e: CALLS.append(['enable', e]) or True,
+        play=lambda: CALLS.append(['play']))
+    mod('isaacsim.core.experimental.utils.stage', open_stage=open_stage, is_stage_loading=lambda: False)
+    mod('isaacsim.core.experimental.prims', RigidPrim=RigidPrim)
+    mod('isaacsim.core.simulation_manager', SimulationManager=SimulationManager)
+    mod('isaacsim.ros2')
+    mod('isaacsim.ros2.control', Ros2ControlManager=Ros2ControlManager)
+    mod('isaacsim.ros2.control.bindings')
+    mod('isaacsim.ros2.control.bindings._isaacsim_ros2_control', is_ready=lambda: True)
+    mod('isaacsim.sensors')
+    mod('isaacsim.sensors.experimental')
+    mod('isaacsim.sensors.experimental.physics', IMU=IMU, IMUSensor=IMUSensor)
+    tl = Timeline()
+    mod('omni')
+    sys.modules['omni'].timeline = mod('omni.timeline', get_timeline_interface=lambda: tl)
+
+
+def main():
+    app = Path(__file__).resolve().parents[2] / 'isaac_app.py'
+    out = Path(sys.argv[sys.argv.index('--out') + 1])
+    install()
+    sys.argv = [str(app)] + sys.argv[1:]
+    try:
+        runpy.run_path(str(app), run_name='__main__')
+    except SystemExit:
+        pass
+    finally:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / 'stub_calls.json').write_text(json.dumps({'calls': CALLS, 'steps': STATE['steps']}, default=str))
+
+
+if __name__ == '__main__':
+    main()
