@@ -5,7 +5,7 @@
 # and run dir; once every app is stepping, the apps' status.json RTF is sampled over WINDOW_S wall seconds;
 # then each stack is stopped on its own (stop_sim.sh STOP_SIM_DOMAIN). Prints one line per stack and the sum.
 #
-#   parallel_rtf.sh N OUT [WINDOW_S]        (seeds 3 5 7 ..., domains 81..; env as gpu_session_d1_2.sh)
+#   parallel_rtf.sh N OUT [WINDOW_S]        (seeds PAR_SEEDS 3 5 7 ..., domains 81..; env as gpu_session_d1_2.sh)
 set -uo pipefail
 N=${1:?N stacks}
 OUT=${2:?out dir}
@@ -13,12 +13,12 @@ WINDOW_S=${3:-120}
 REPO=${REPO:-/workspace/beach}
 WS=${WS:-/workspace/ros2_ws}
 ROBOT_USD=${ROBOT_USD:-/workspace/d1/robot_usd}
-SEEDS=(${SEEDS:-3 5 7 9})
+PAR_SEEDS=(${PAR_SEEDS:-3 5 7 9})          # own name: callers often have SEEDS set (D1-3 rehearsal)
 START_WAIT_S=${START_WAIT_S:-900}
 set +u; source /opt/ros/jazzy/setup.bash && source "$WS/install/setup.bash"; set -u   # D1-1: setup.bash under -u
 mkdir -p "$OUT"
 start() {   # start K: stack K in the background
-    local k=$1 seed=${SEEDS[$(( $1 - 1 ))]} dom=$(( 80 + $1 )) d="$OUT/stack$1"
+    local k=$1 seed=${PAR_SEEDS[$(( $1 - 1 ))]} dom=$(( 80 + $1 )) d="$OUT/stack$1"
     mkdir -p "$d"
     ( cd "$REPO" && python3 sim/gazebo/load_scene.py --seed "$seed" > "$d/scene.log" 2>&1 )
     local m="$REPO/sim/gazebo/worlds/generated/scene_${seed}.manifest.yaml"
@@ -49,7 +49,7 @@ for k in $(seq "$N"); do
     read -r s0 w0 <<< "${a0[$k]:-0 0}"
     read -r s1 w1 <<< "$(simt "$OUT/stack$k/run/app/status.json" || echo '0 0')"
     r=$(python3 -c "import sys; s0,w0,s1,w1=map(float,sys.argv[1:]); print(round((s1-s0)/(w1-w0),4) if w1>w0 else 0.0)" "$s0" "$w0" "$s1" "$w1")
-    echo "stack$k seed ${SEEDS[$(( k - 1 ))]} domain $(( 80 + k )): RTF over the window $r (whole run $(rtf "$OUT/stack$k/run/app/status.json"))"
+    echo "stack$k seed ${PAR_SEEDS[$(( k - 1 ))]} domain $(( 80 + k )): RTF over the window $r (whole run $(rtf "$OUT/stack$k/run/app/status.json"))"
     sum=$(python3 -c "print(round($sum + $r, 4))")
 done
 echo "N=$N sum of RTF $sum"

@@ -44,7 +44,7 @@ done
 for n in $PAR; do
     done_ "par_$n" && continue
     stamp "step: $n stack(s) in parallel, RTF over $WINDOW_S s"
-    REPO=$REPO WS=$WS bash "$REPO/sim/isaac/tools/parallel_rtf.sh" "$n" "$OUT/par_$n" "$WINDOW_S" 2>&1 | tail -$(( n + 3 ))
+    REPO=$REPO WS=$WS bash "$REPO/sim/isaac/tools/parallel_rtf.sh" "$n" "$OUT/par_$n" "$WINDOW_S" 2>&1 | tee "$OUT/par_$n.log"
     mark "par_$n"
 done
 
