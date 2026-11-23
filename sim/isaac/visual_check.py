@@ -27,12 +27,12 @@ import sys
 from pathlib import Path
 
 import yaml
-from pxr import Gf, Usd, UsdGeom, UsdPhysics
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
-import load_scene as ls  # noqa: E402
+# pxr and load_scene (which needs pxr) are imported in build_stage: `sheet` runs under Isaac's bare
+# python.sh, which has no pxr without a SimulationApp (GPU session D1-1).
 
 # Copied from sim/gazebo/tools/visual_check.py (the test checks they stay equal).
 ITEMS = ['pet_bottle_500', 'can_330', 'food_tin', 'glass_bottle_330', 'glass_jar', 'poly_cup', 'cigarette_pack',
@@ -70,6 +70,8 @@ def layout():
 
 
 def build_stage(out_path):
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics  # noqa: F401
+    import load_scene as ls
     objects, render, sensors = ls.load_configs()
     out_dir = Path(out_path).resolve().parent
     stage = Usd.Stage.CreateInMemory()
@@ -132,9 +134,14 @@ def tile(img, label):
     return im
 
 
-def gazebo_tiles(path=GAZEBO_SHEET):
-    """Cut Gazebo's sheet back into its tiles (same order as camera_names())."""
+def gazebo_tiles(path=None):
+    """Cut Gazebo's sheet back into its tiles (same order as camera_names()); grey tiles without it
+    (the GPU host has no results/)."""
     from PIL import Image
+    path = Path(path or GAZEBO_SHEET)
+    if not path.exists():
+        print(f'no Gazebo sheet at {path}: grey tiles on the left', file=sys.stderr)
+        return [Image.new('RGB', TILE, (40, 40, 40)) for _ in camera_names()]
     s = Image.open(path).convert('RGB')
     out = []
     for i in range(len(camera_names())):

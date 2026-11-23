@@ -140,3 +140,31 @@ def test_sheet_reports_missing(tmp_path):
     (tmp_path / 'render' / 'rgb').mkdir(parents=True)
     _, _, missing = vc.sheet(tmp_path)
     assert missing == vc.camera_names()
+
+
+def _fake_render(tmp_path):
+    from PIL import Image
+    for cname in vc.camera_names():
+        d = tmp_path / 'render' / 'rgb' / cname
+        d.mkdir(parents=True)
+        Image.new('RGB', (640, 480), (90, 90, 90)).save(d / 'rgb_0000.png')
+
+
+def test_sheet_without_pxr(tmp_path):
+    """GPU session D1-1: `sheet` ran under Isaac's bare python.sh (no SimulationApp, so no pxr) and
+    died at the module-level pxr import. Only `build` needs pxr."""
+    import subprocess
+    _fake_render(tmp_path)
+    code = ("import sys; sys.modules['pxr'] = None; sys.argv = ['visual_check.py', 'sheet', '--out', sys.argv[1]]; "
+            f"sys.path.insert(0, {str(vc.HERE)!r}); import runpy; runpy.run_path({str(vc.HERE / 'visual_check.py')!r}, run_name='__main__')")
+    r = subprocess.run([sys.executable, '-c', code, str(tmp_path)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / 'side_by_side.png').exists()
+
+
+def test_sheet_without_gazebo_sheet(tmp_path, monkeypatch):
+    """The GPU host has no results/ (the upload excludes it): grey Gazebo tiles, no crash."""
+    _fake_render(tmp_path)
+    monkeypatch.setattr(vc, 'GAZEBO_SHEET', tmp_path / 'nope.png')
+    isaac, sbs, missing = vc.sheet(tmp_path)
+    assert missing == [] and sbs.exists()
