@@ -1,0 +1,17 @@
+{
+  "mode": "pick",
+  "stage": "/workspace/d1/stages/stage_flat_pick.usda",
+  "gyro": "api",
+  "app_start_s": 28.68,
+  "capture_every_s": 1.0,
+  "stage_open_s": 5.6,
+  "paths": {
+    "articulation_root": "/World/Robot/Geometry/base_link/base",
+    "body": "/World/Robot/Geometry/base_link/base/trunk",
+    "gripper": "/World/Robot/Geometry/base_link/base/trunk/arm_plate_link/arm_base_link/arm_shoulder_link/arm_upper_arm_link/arm_upper_forearm_link/arm_lower_forearm_link/arm_wrist_link/arm_gripper_link/arm_ee_arm_link/arm_gripper_bar_link"
+  },
+  "render_sync": "fabric",
+  "ok": false,
+  "exception": "Traceback (most recent call last):\n  File \"/workspace/beach/sim/isaac/run_d0.py\", line 238, in main\n    io.step(1)\n  File \"/workspace/beach/sim/isaac/run_d0.py\", line 162, in step\n    SimulationManager.step(steps=int(n), update_fabric=True)\n  File \"/isaac-sim/exts/isaacsim.core.simulation_manager/isaacsim/core/simulation_manager/impl/simulation_manager.py\", line 1014, in step\n    raise ValueError(\"PhysX support for fabric is not enabled. Call '.enable_fabric()' first\")\nValueError: PhysX support for fabric is not enabled. Call '.enable_fabric()' first\n",
+  "total_s": 41.87
+}

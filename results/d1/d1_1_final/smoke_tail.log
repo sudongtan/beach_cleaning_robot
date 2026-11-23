@@ -1,0 +1,5 @@
+     "cuda:0"   : "NVIDIA GeForce RTX 4090" (24 GiB, sm_89, mempool enabled)
+   Kernel cache:
+     /root/.cache/warp/1.17.0
+DEMO SMOKE TEST: PASS (joint1 reached 0.500, target 0.5)
+[32.045s] Simulation App Shutting Down

@@ -1,0 +1,8 @@
+date_utc: 2026-11-23T10:34:26Z
+name, driver_version, memory.total [MiB]
+NVIDIA GeForce RTX 4090, 595.99.02, 24564 MiB
+               total        used        free      shared  buff/cache   available
+Mem:             503          26          22           0         459         476
+Swap:              7           0           7
+48
+6.2.0-rc.14+release.52805.02189a84.glUbuntu 24.04.3 LTS

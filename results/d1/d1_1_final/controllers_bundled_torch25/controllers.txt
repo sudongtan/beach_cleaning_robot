@@ -1,0 +1,6 @@
+[INFO] [1795437071.744942504] [_ros2cli_40419]: waiting for service /controller_manager/list_controllers to become available...
+arm_controller          joint_trajectory_controller/JointTrajectoryController  inactive    
+isaac_pd_chain          sim_bridge_isaac/IsaacPdChain                          inactive    
+rl_robot_lab_controller rl_quadruped_controller/LeggedGymController            unconfigured
+imu_sensor_broadcaster  imu_sensor_broadcaster/IMUSensorBroadcaster            active      
+joint_state_broadcaster joint_state_broadcaster/JointStateBroadcaster          active      

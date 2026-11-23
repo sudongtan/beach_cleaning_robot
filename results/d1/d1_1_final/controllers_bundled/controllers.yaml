@@ -1,0 +1,196 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 1000
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    imu_sensor_broadcaster:
+      type: imu_sensor_broadcaster/IMUSensorBroadcaster
+    isaac_pd_chain:
+      type: sim_bridge_isaac/IsaacPdChain
+    rl_robot_lab_controller:
+      type: rl_quadruped_controller/LeggedGymController
+    arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    gripper_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+imu_sensor_broadcaster:
+  ros__parameters:
+    update_rate: 100
+    sensor_name: imu_sensor
+    frame_id: imu_link
+isaac_pd_chain:
+  ros__parameters:
+    joints:
+    - FR_hip_joint
+    - FR_thigh_joint
+    - FR_calf_joint
+    - FL_hip_joint
+    - FL_thigh_joint
+    - FL_calf_joint
+    - RR_hip_joint
+    - RR_thigh_joint
+    - RR_calf_joint
+    - RL_hip_joint
+    - RL_thigh_joint
+    - RL_calf_joint
+    - arm_waist
+    - arm_shoulder
+    - arm_elbow
+    - arm_forearm_roll
+    - arm_wrist_angle
+    - arm_wrist_rotate
+    - arm_left_finger
+    - arm_right_finger
+    kp_initial:
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 300.0
+    - 500.0
+    - 150.0
+    - 25.0
+    - 30.0
+    - 15.0
+    - 250.0
+    - 250.0
+    kd_initial:
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 10.0
+    - 17.0
+    - 5.0
+    - 0.85
+    - 0.9
+    - 0.25
+    - 8.0
+    - 8.0
+rl_robot_lab_controller:
+  ros__parameters:
+    update_rate: 200
+    robot_pkg: sim_bridge_gazebo
+    model_folder: robot_lab
+    joints:
+    - FR_hip_joint
+    - FR_thigh_joint
+    - FR_calf_joint
+    - FL_hip_joint
+    - FL_thigh_joint
+    - FL_calf_joint
+    - RR_hip_joint
+    - RR_thigh_joint
+    - RR_calf_joint
+    - RL_hip_joint
+    - RL_thigh_joint
+    - RL_calf_joint
+    stand_pos:
+    - 0.0
+    - 0.8
+    - -1.5
+    - 0.0
+    - 0.8
+    - -1.5
+    - 0.0
+    - 0.8
+    - -1.5
+    - 0.0
+    - 0.8
+    - -1.5
+    down_pos:
+    - -0.01
+    - 1.27
+    - -2.8
+    - 0.01
+    - 1.27
+    - -2.8
+    - -0.3
+    - 1.31
+    - -2.8
+    - 0.3
+    - 1.31
+    - -2.8
+    command_interfaces:
+    - effort
+    - position
+    - velocity
+    - kp
+    - kd
+    state_interfaces:
+    - effort
+    - position
+    - velocity
+    imu_name: imu_sensor
+    imu_interfaces:
+    - orientation.w
+    - orientation.x
+    - orientation.y
+    - orientation.z
+    - angular_velocity.x
+    - angular_velocity.y
+    - angular_velocity.z
+    - linear_acceleration.x
+    - linear_acceleration.y
+    - linear_acceleration.z
+    command_prefix: isaac_pd_chain
+arm_controller:
+  ros__parameters:
+    joints:
+    - arm_waist
+    - arm_shoulder
+    - arm_elbow
+    - arm_forearm_roll
+    - arm_wrist_angle
+    - arm_wrist_rotate
+    command_interfaces:
+    - position
+    - velocity
+    state_interfaces:
+    - position
+    - velocity
+    allow_nonzero_velocity_at_trajectory_end: false
+    constraints:
+      stopped_velocity_tolerance: 0.05
+      goal_time: 1.0
+    command_joints:
+    - isaac_pd_chain/arm_waist
+    - isaac_pd_chain/arm_shoulder
+    - isaac_pd_chain/arm_elbow
+    - isaac_pd_chain/arm_forearm_roll
+    - isaac_pd_chain/arm_wrist_angle
+    - isaac_pd_chain/arm_wrist_rotate
+gripper_controller:
+  ros__parameters:
+    joints:
+    - arm_left_finger
+    - arm_right_finger
+    command_interfaces:
+    - position
+    - velocity
+    state_interfaces:
+    - position
+    - velocity
+    allow_nonzero_velocity_at_trajectory_end: false
+    constraints:
+      stopped_velocity_tolerance: 0.02
+      goal_time: 1.0
+    command_joints:
+    - isaac_pd_chain/arm_left_finger
+    - isaac_pd_chain/arm_right_finger
