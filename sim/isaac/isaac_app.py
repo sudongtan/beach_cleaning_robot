@@ -185,6 +185,11 @@ def main():
         import omni.timeline                            # as render_check.py (D0a)
         omni.timeline.get_timeline_interface().pause()
         update(2)
+        # Isaac 6.2's URDF pruning cuts our fixed arm / finger mounts (D1-1): ours instead (urdf_prune.py)
+        import urdf_prune
+        from isaacsim.ros2.control import urdf_synth
+        urdf_prune.install(urdf_synth)
+        res['urdf_prune'] = 'sim/isaac/urdf_prune.py'
         rc = Ros2ControlManager.setup(robot, str(ctrl_path), urdf_path=str(overlay),
                                       publish_robot_description=False, use_sim_time=True)
         res['ros2_control_setup'] = rc

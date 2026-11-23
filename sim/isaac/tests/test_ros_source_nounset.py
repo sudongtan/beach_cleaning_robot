@@ -43,7 +43,7 @@ def test_jazzy_setup_needs_nounset_off():
 
 
 def test_controller_check_marks_only_with_output():
-    """D1-1: the failed step 8 still left its markers, so a rerun would have skipped it."""
+    """D1-1: the failed step 8 still left its markers (and controllers.txt can hold only the CLI's error), so a rerun would have skipped it."""
     body = (ISAAC / 'tools' / 'gpu_session_d1.sh').read_text().split('controller_check() {', 1)[1].split('\n}\n', 1)[0]
     marks = [line.strip() for line in body.splitlines() if 'mark "controllers_$env"' in line]
-    assert marks and all(m.startswith('[ -s "$dir/controllers.txt" ]') for m in marks), marks
+    assert marks and all(m.startswith('grep -qw "active" "$dir/controllers.txt"') for m in marks), marks

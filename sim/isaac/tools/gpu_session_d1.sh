@@ -155,7 +155,7 @@ controller_check() {   # controller_check ENV: the bridge on scene 101, controll
     stamp "controllers ($env):"; cat "$dir/controllers.txt"
     stamp "libraries the app loaded ($env): $(field "$dir/run/app/result.json" "['loaded_libs']")"
     grep -E 'Error|error|Traceback|failed' "$dir/launch.log" | head -20
-    [ -s "$dir/controllers.txt" ] && mark "controllers_$env" || stamp "step 8 ($env): no controller list, not marked (rerun redoes it)"
+    grep -qw "active" "$dir/controllers.txt" 2>/dev/null && mark "controllers_$env" || stamp "step 8 ($env): no active controller, not marked (rerun redoes it)"
 }
 controller_check bundled
 controller_check system
