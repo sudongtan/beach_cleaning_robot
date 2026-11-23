@@ -7,6 +7,9 @@ SEARCH -> APPROACH -> PICK -> CLASSIFY -> STORE (or PUT_BACK) -> SEARCH ...
           bin_standoff_m, since Nav2 won't start facing the bin) -> GO_TO_BIN (next bin) -> SEARCH
        -> DONE when the search is finished, no trash is left and the basket is empty.
        -> FELL (terminal) as soon as the body tilt exceeds fall_tilt_deg.
+With inspect.mode != off (C4): APPROACH (Nav2 done) -> INSPECT (turn to face the item, settle, /inspect; no arm
+motion) -> trash: APPROACH (final) with the close look's pose and size | distractor / none: SKIPPED.
+Items of class candidate (C3) are targets like trash; without candidates or inspect nothing changes.
 Before any Nav2 goal (nav_start: escape): unless the robot can turn on the spot without its footprint's
 outline touching a lethal map cell, the task first gets to such a pose (Escape), then sends the goal.
 
@@ -16,7 +19,8 @@ io interface (actions return handles with done() and result()):
   classify()                               result: (material, bin_id, confidence)
   place(target, item_id, bin_id, (x, y, z, yaw))  target: 'compartment' | 'bin' | 'ground'
                                            result: (success, message)
-  update(item_id, status, material='', bin_id='', skip_reason='') -> bool    (world model)
+  update(item_id, status, material='', bin_id='', skip_reason='', object_class='') -> bool    (world model)
+  inspect(item_id, (x, y, z, yaw), frame)  result: (object_class, (x, y, z, yaw), size, confidence, message)
   cmd_vel(vx, vy, wz)                      final approach / bin step / leaving a bin, through the safety supervisor
   log(record)                              event log (dict)
 
@@ -28,6 +32,7 @@ import math
 from dataclasses import dataclass, field
 
 SEEN, COLLECTED, PLACED, SKIPPED = 0, 1, 2, 3
+TARGET_CLASSES = ('trash', 'candidate')
 COMPARTMENTS = ('recyclable', 'residual')
 
 
@@ -180,6 +185,8 @@ class Task:
     best_since: float = 0.0                      # ... and since when
     trail: list = field(default_factory=list)    # own moves since the last Nav2 goal: robot poses
     bin_approach_fails: int = 0                  # bin final approaches without progress in a row
+    inspected: dict = field(default_factory=dict)  # item id -> (pose, size, frame) from the close look (C4)
+    inspect_since: float = 0.0
 
     # --- helpers ------------------------------------------------------------------------
     def go(self, state, snap, item=None, sub=''):
@@ -230,8 +237,14 @@ class Task:
         r, self.pending = self.pending.result(), None
         return r
 
-    def skip(self, snap, reason):
-        self.io.update(self.item, SKIPPED, skip_reason=reason)
+    def inspecting(self):
+        return self.cfg.get('inspect', {}).get('mode', 'off') != 'off'
+
+    def skip(self, snap, reason, object_class=''):
+        if object_class:
+            self.io.update(self.item, SKIPPED, skip_reason=reason, object_class=object_class)
+        else:
+            self.io.update(self.item, SKIPPED, skip_reason=reason)
         self.io.log({'t': round(snap.t, 2), 'event': 'skipped', 'item': self.item, 'reason': reason})
         self.stop()
         self.item = ''
@@ -370,6 +383,12 @@ class Task:
         """(robot pose, (x, y, z, yaw), frame) for the close-range work on item it: its latest
         detection in odom when close_range is `odom` and a fresh one exists (the map estimate may
         have moved since it was seen: B4), else the world model's map position (`map`, baseline)."""
+        if it.id in self.inspected:                      # the close look's pose (C4)
+            pose, _, frame = self.inspected[it.id]
+            if frame == 'map':
+                return snap.robot, pose, 'map'
+            if snap.local_robot is not None:
+                return snap.local_robot, pose, 'odom'
         if self.cfg['close_range'] == 'odom' and snap.local_robot is not None and it.id in snap.local_items:
             return snap.local_robot, snap.local_items[it.id], 'odom'
         return snap.robot, (it.x, it.y, it.z, it.yaw), 'map'
@@ -394,7 +413,7 @@ class Task:
 
     def nearest_trash(self, snap):
         rx, ry, _ = snap.robot
-        todo = [it for it in snap.items.values() if it.status == SEEN and it.object_class == 'trash'
+        todo = [it for it in snap.items.values() if it.status == SEEN and it.object_class in TARGET_CLASSES
                 and (self.allowed is None or self.allowed(it.x, it.y))]
         return min(todo, key=lambda it: math.hypot(it.x - rx, it.y - ry), default=None)
 
@@ -424,12 +443,12 @@ class Task:
             return self.escape_tick(snap)
         if not snap.safety_ok and self.pending is None:
             if (self.state, self.sub) in (('APPROACH', 'final'), ('GO_TO_BIN', 'final'), ('PLACE', 'leave'),
-                                          ('PLACE', 'step')):
+                                          ('PLACE', 'step'), ('INSPECT', 'face')):
                 self.stop()
                 self.best_since = snap.t                    # a safety pause is not "no progress"
 
             return                                      # pause: start nothing new
-        if self.item and self.state in ('APPROACH',) and snap.t - self.item_since > self.cfg['item_timeout_s']:
+        if self.item and self.state in ('APPROACH', 'INSPECT') and snap.t - self.item_since > self.cfg['item_timeout_s']:
             if self.pending is not None:
                 self.io.cancel_nav()
                 self.pending = None
@@ -475,8 +494,7 @@ class Task:
                 d = math.hypot(it.x - rx, it.y - ry)
                 yaw = math.atan2(it.y - ry, it.x - rx)
                 if d <= self.cfg['standoff_m'] + 0.3:   # already close: go straight to the final approach
-                    self.sub = 'final'
-                    return
+                    return self.to_final(snap)
                 return self.nav(snap, it.x - self.cfg['standoff_m'] * math.cos(yaw),
                                 it.y - self.cfg['standoff_m'] * math.sin(yaw), yaw)
             r = self.result()
@@ -484,7 +502,7 @@ class Task:
                 self.io.cancel_nav()
                 self.pending, r = None, False
             if r is True:
-                self.sub = 'final'
+                return self.to_final(snap)
             elif r is False:
                 self.nav_fails += 1
                 if self.nav_fails > self.cfg['nav_retries']:
@@ -514,13 +532,56 @@ class Task:
                   clip(fa['gain'] * y, fa['max_vy']),
                   clip(fa['gain'] * bearing, fa['max_wz']) if x > 0.2 else 0.0)
 
+    def to_final(self, snap):
+        """Nav2 is done: the final approach, after the close look when inspect is on (once per item)."""
+        if self.inspecting() and self.item not in self.inspected:
+            self.inspect_since = snap.t
+            return self.go('INSPECT', snap, self.item, 'face')
+        self.sub = 'final'
+
+    def state_inspect(self, snap):
+        """C4: turn to face the item (within face_tol_rad), stand still settle_s, ask /inspect. No arm motion."""
+        ic = self.cfg['inspect']
+        it = snap.items.get(self.item)
+        if it is None or it.status != SEEN:
+            return self.go('SEARCH', snap)
+        robot, pose, frame = self.item_target(snap, it)
+        if self.sub == 'face':
+            x, y = to_robot(robot, pose[0], pose[1])
+            bearing = math.atan2(y, x)
+            if abs(bearing) > ic['face_tol_rad']:
+                return self.move(snap, 0.0, 0.0, max(-ic['max_wz'], min(ic['max_wz'], ic['gain'] * bearing)))
+            self.stop()
+            self.sub, self.inspect_since = 'settle', snap.t
+            return
+        if self.sub == 'settle':
+            if snap.t - self.inspect_since >= ic['settle_s']:
+                self.pending, self.sub = self.io.inspect(self.item, pose, frame), 'look'
+            return
+        r = self.result()
+        if r is None:
+            return
+        cls, ipose, size, conf, msg = r
+        self.io.log({'t': round(snap.t, 2), 'event': 'inspect', 'item': self.item, 'class': cls,
+                     'pose': [round(v, 3) for v in ipose], 'size': [round(v, 3) for v in size],
+                     'confidence': round(conf, 3), 'message': msg, 'was': it.object_class})
+        if cls == 'trash':
+            if it.object_class != 'trash':
+                self.io.update(self.item, SEEN, object_class='trash')
+            self.inspected[self.item] = (tuple(ipose), tuple(size), frame)
+            return self.go('APPROACH', snap, self.item, 'final')
+        if cls == 'distractor':
+            return self.skip(snap, 'distractor', object_class='distractor')
+        self.skip(snap, 'not_found' if cls == 'none' else 'inspect_failed')
+
     def state_pick(self, snap):
         it = snap.items.get(self.item)
         if self.pending is None:
             if it is None or it.status != SEEN:
                 return self.go('SEARCH', snap)
             _, pose, frame = self.item_target(snap, it)
-            self.pending = self.io.pick(self.item, pose, it.size, frame=frame)
+            size = self.inspected[self.item][1] if self.item in self.inspected else it.size
+            self.pending = self.io.pick(self.item, pose, size, frame=frame)
             return
         r = self.result()
         if r is None:

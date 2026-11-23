@@ -15,6 +15,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/SimAttach.srv"
   "srv/UpdateItem.srv"
   "srv/ClassifyItem.srv"
+  "srv/InspectItem.srv"
   "action/PickObject.action"
   "action/PlaceObject.action"
   DEPENDENCIES builtin_interfaces geometry_msgs nav_msgs sensor_msgs std_msgs

@@ -4,6 +4,9 @@ Items come from detections already converted to the map frame. A detection of th
 same class within dedup_radius of an item still on the ground (SEEN or SKIPPED) is
 that item (pose averaged); otherwise it is a new item. Items in the basket or a bin
 (COLLECTED, PLACED) are no longer on the ground and never match.
+Candidates (C3/C4, notes/architecture.md "Far look proposes, close look decides"): a detection
+and an item also match when one of the two is `candidate`; a known class (trash / distractor)
+replaces `candidate` and is never replaced by it. Without candidate detections nothing changes.
 """
 
 import math
@@ -12,6 +15,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 SEEN, COLLECTED, PLACED, SKIPPED = 0, 1, 2, 3       # beach_interfaces/TrashItem constants
+CANDIDATE = 'candidate'
 COMPARTMENTS = ('recyclable', 'residual')
 TRANSITIONS = {SEEN: {COLLECTED, SKIPPED}, COLLECTED: {PLACED, SEEN}, SKIPPED: set(), PLACED: set()}
 
@@ -84,7 +88,7 @@ class WorldModel:
         items that look the same turned by 180 degrees)."""
         best, best_d = None, self.dedup_radius_m
         for it in self.items.values():
-            if it.status in (SEEN, SKIPPED) and it.object_class == object_class:
+            if it.status in (SEEN, SKIPPED) and same_object(it.object_class, object_class):
                 d = math.hypot(it.x - x, it.y - y)
                 if d <= best_d:
                     best, best_d = it, d
@@ -100,6 +104,8 @@ class WorldModel:
         best.confidence = max(best.confidence, confidence)
         best.times_seen, best.last_seen = n + 1, t
         best.scene_id = best.scene_id or scene_id
+        if best.object_class == CANDIDATE:
+            best.object_class = object_class
         return best.id
 
     # --- basket ---------------------------------------------------------------------
@@ -116,8 +122,9 @@ class WorldModel:
         return not any(self.can_store(c) for c in COMPARTMENTS)
 
     # --- task updates -----------------------------------------------------------------
-    def update(self, iid, status, material='', bin_id='', skip_reason=''):
-        """Apply a status change from the task. Returns (ok, message)."""
+    def update(self, iid, status, material='', bin_id='', skip_reason='', object_class=''):
+        """Apply a status change from the task (object_class: the close look's verdict, empty =
+        unchanged). Returns (ok, message)."""
         it = self.items.get(iid)
         if it is None:
             return False, f'unknown item {iid}'
@@ -130,14 +137,20 @@ class WorldModel:
         if it.status == COLLECTED and status != COLLECTED:
             self.compartments[it.bin_id].remove(iid)
         it.material = material or it.material
+        it.object_class = object_class or it.object_class
         it.status = status
         it.bin_id = bin_id if status in (COLLECTED, PLACED) else ''
         it.skip_reason = skip_reason if status == SKIPPED else ''
         return True, 'ok'
 
     def remaining(self):
-        """Trash items still to pick up."""
-        return [it for it in self.items.values() if it.status == SEEN and it.object_class == 'trash']
+        """Trash items (and candidates, which may be trash) still to pick up."""
+        return [it for it in self.items.values() if it.status == SEEN and it.object_class in ('trash', CANDIDATE)]
+
+
+def same_object(item_class, detection_class):
+    """May a detection of detection_class be the item: the same class, or one of the two a candidate."""
+    return item_class == detection_class or CANDIDATE in (item_class, detection_class)
 
 
 class Coverage:

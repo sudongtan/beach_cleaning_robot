@@ -135,6 +135,15 @@ task:
     # averaged map positions and the scene's bin poses (`map`, baseline A3-B3). With ground-truth
     # localization map = odom, so both give the same targets.
     close_range: odom
+    # C4 close look: `off` (today: trash is picked as detected) | anything else: after the Nav2 arrival (0.6-1.1 m)
+    # turn to face the item, stand still settle_s, call /inspect (the inspector's mode is the launch arg
+    # inspect:=ground_truth|...); trash -> final approach with its pose and size, distractor / none -> skipped
+    inspect:
+      mode: 'off'
+      face_tol_rad: 0.15         # the close views' heading tolerance (notes/logs/C3-C4.md, layout set)
+      gain: 1.5                  # turn rate per rad of bearing
+      max_wz: 0.5
+      settle_s: 1.0              # stand still before the look (the settling sway, B7)
     # C1: a bin's pose for its final approach, PLACE, the bin step and leaving: `freshest` = derived from the most
     # recently seen bin (the layout is known; odom drifts while the robot walks away and back: devband2 s0 stepped
     # to a residual seen ~470 s before, aimed 0.16 m into the bin row and caught the arm on the recyclable bin);

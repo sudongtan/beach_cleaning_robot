@@ -57,6 +57,7 @@ class FakeWorld:
         self.cmds = []                                              # (t, command) of every cmd_vel call
         self.target_item = None
         self.nav_from_bin = 0                                       # Nav2 goals sent while facing a bin up close
+        self.inspects, self.vanished, self.picks = [], set(), []      # C4: /inspect calls, items gone, pick goals
 
     def bin_dist(self, bin_id):
         bx, by, _, _ = BINS[bin_id]
@@ -84,6 +85,7 @@ class FakeWorld:
 
     def pick(self, iid, pose, size, frame='map'):
         self._call()
+        self.picks.append((iid, tuple(pose), tuple(size)))
         if self.pick_fail.get(iid, 0) > 0:
             self.pick_fail[iid] -= 1
             return Handle(self, 3, (False, 'attach_failed'))
@@ -114,8 +116,19 @@ class FakeWorld:
             self.held = None
         return Handle(self, 3, (True, 'ok'))
 
-    def update(self, iid, status, material='', bin_id='', skip_reason=''):
+    def inspect(self, iid, pose, frame='map'):
+        self._call()
+        self.inspects.append(iid)
+        v = self.truth.get(iid)
+        if v is None or iid in self.vanished:
+            return Handle(self, 2, ('none', tuple(pose), (0.0, 0.0, 0.0), 0.0, 'nothing'))
+        cls = 'distractor' if self.materials[iid] == 'distractor' else 'trash'
+        return Handle(self, 2, (cls, (v['x'], v['y'], 0.04, 0.3), (0.1, 0.06, 0.05), 1.0, iid))
+
+    def update(self, iid, status, material='', bin_id='', skip_reason='', object_class=''):
         it = self.known[iid]
+        if object_class:
+            it.object_class = object_class
         if status == COLLECTED:
             self.compartments[bin_id].append(iid)
             it.bin_id = bin_id
@@ -1141,3 +1154,61 @@ def test_an_item_no_compartment_takes_is_put_back_and_skipped():
     assert t.state == 'DONE'
     assert (w.known['a'].status, w.known['a'].skip_reason) == (SKIPPED, 'compartment_full')
     assert w.known['b'].status == PLACED and w.known['c'].status == PLACED
+
+
+# --- C4 close look (fsm.inspect) ------------------------------------------------------------------
+INSPECT_CFG = dict(CFG, inspect=dict(CFG['inspect'], mode='ground_truth'))
+CANDIDATES = {k: dict(v, cls='candidate') for k, v in ITEMS.items()}       # C3: class-agnostic detections
+
+
+def test_inspect_off_by_default():
+    assert CFG['inspect']['mode'] == 'off'
+    w = FakeWorld(ITEMS, MATS)
+    run(make(w, PATH), w)
+    assert w.inspects == []
+
+
+def test_inspected_candidates_are_sorted_and_distractors_skipped_unpicked():
+    w = FakeWorld(CANDIDATES, MATS)
+    t = run(make(w, PATH, cfg=INSPECT_CFG), w)
+    assert t.state == 'DONE'
+    s = statuses(w)
+    assert s['a'] == (PLACED, 'recyclable') and s['b'] == (PLACED, 'residual') and s['c'] == (PLACED, 'recyclable')
+    assert s['d'][0] == SKIPPED and w.known['d'].skip_reason == 'distractor'
+    assert w.known['d'].object_class == 'distractor' and w.known['a'].object_class == 'trash'
+    assert 'd' not in [p[0] for p in w.picks]
+    assert sorted(w.inspects) == ['a', 'b', 'c', 'd']
+    assert w.calls_while_unsafe == 0
+
+
+def test_inspect_finds_nothing_skips_not_found():
+    w = FakeWorld(CANDIDATES, MATS)
+    w.vanished.add('a')
+    run(make(w, PATH, cfg=INSPECT_CFG), w)
+    assert w.known['a'].status == SKIPPED and w.known['a'].skip_reason == 'not_found'
+    assert 'a' not in [p[0] for p in w.picks]
+
+
+def test_pick_uses_the_inspected_pose_and_size_and_retries_without_reinspecting():
+    w = FakeWorld(CANDIDATES, MATS, pick_fail={'a': 2})
+    run(make(w, PATH, cfg=INSPECT_CFG), w)
+    assert w.inspects.count('a') == 1
+    picks = [p for p in w.picks if p[0] == 'a']
+    assert len(picks) == 3 and all(p[2] == (0.1, 0.06, 0.05) for p in picks)
+    assert picks[0][1][2:] == (0.04, 0.3)                          # z and yaw of the close look
+    assert w.known['a'].status == PLACED
+
+
+def test_inspect_faces_the_item_first():
+    w = FakeWorld({'a': {'cls': 'candidate', 'x': 8.0, 'y': 14.5}}, {'a': 'pet'})
+    task = make(w, [(6.0, 14.0)], cfg=INSPECT_CFG)
+    yaw_at = []
+    orig = w.inspect
+
+    def spy(iid, pose, frame='map'):
+        x, y, yaw = w.robot
+        yaw_at.append(abs(math.remainder(math.atan2(pose[1] - y, pose[0] - x) - yaw, 2 * math.pi)))
+        return orig(iid, pose, frame)
+    w.inspect = spy
+    run(task, w)
+    assert yaw_at and yaw_at[0] <= CFG['inspect']['face_tol_rad'] + 0.02

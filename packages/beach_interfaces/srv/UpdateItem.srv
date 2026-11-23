@@ -4,6 +4,7 @@ uint8 status                        # TrashItem constants
 string material                     # empty = unchanged
 string bin_id                       # compartment (COLLECTED) or bin (PLACED); empty = unchanged
 string skip_reason
+string object_class                # trash | distractor (C4 close look); empty = unchanged
 ---
 bool success
 string message

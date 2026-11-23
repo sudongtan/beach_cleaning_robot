@@ -193,3 +193,26 @@ def test_queue_keeps_the_order():
     q, used = queue_with(1.0, 1.05), []
     q.process(1.1, lambda m: used.append(m) or True)
     assert used == ['m1.0', 'm1.05']
+
+
+def test_candidate_merges_with_a_known_class_and_never_replaces_it():
+    m = wm()
+    a = m.add_detection(0.0, 'candidate', 1.0, 1.0, 0.0, 0.3)
+    assert m.add_detection(0.1, 'trash', 1.1, 1.0, 0.0, 1.0) == a and m.items[a].object_class == 'trash'
+    assert m.add_detection(0.2, 'candidate', 1.0, 1.1, 0.0, 0.3) == a and m.items[a].object_class == 'trash'
+    b = m.add_detection(0.3, 'distractor', 3.0, 3.0, 0.0, 1.0)
+    assert m.add_detection(0.4, 'candidate', 3.1, 3.0, 0.0, 0.3) == b and m.items[b].object_class == 'distractor'
+    t = m.add_detection(0.5, 'trash', 3.0, 3.1, 0.0, 1.0)
+    assert t != b                                                       # known classes still don't merge
+    assert {it.id for it in m.remaining()} == {a, t}
+
+
+def test_candidates_are_remaining_and_the_close_look_sets_the_class():
+    m = wm()
+    c = m.add_detection(0.0, 'candidate', 1.0, 1.0, 0.0, 0.3)
+    assert [it.id for it in m.remaining()] == [c]
+    assert m.update(c, SKIPPED, skip_reason='distractor', object_class='distractor') == (True, 'ok')
+    assert m.items[c].object_class == 'distractor' and m.remaining() == []
+    d = m.add_detection(1.0, 'candidate', 5.0, 5.0, 0.0, 0.3)
+    assert m.update(d, SEEN, object_class='trash')[0] and m.items[d].object_class == 'trash'
+    assert m.update(d, SEEN)[0] and m.items[d].object_class == 'trash'          # empty = unchanged

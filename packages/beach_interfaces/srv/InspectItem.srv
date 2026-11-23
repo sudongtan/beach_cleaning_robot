@@ -1,0 +1,10 @@
+# Close look at a candidate before PICK (task → close detection, C4; notes/architecture.md "Far look proposes,
+# close look decides"). No arm motion.
+string id                           # world-model id
+geometry_msgs/PoseStamped pose      # rough item pose (odom): where to look
+---
+string object_class                 # trash | distractor | none (nothing there)
+geometry_msgs/PoseStamped pose      # odom; bbox centre, orientation = item yaw (trash / distractor)
+geometry_msgs/Vector3 size          # bbox in the item frame (z = height); all zero = unknown
+float32 confidence
+string message

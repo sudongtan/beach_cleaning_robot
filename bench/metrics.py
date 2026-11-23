@@ -136,6 +136,35 @@ def event_metrics(events, wm_ids, scene):
     }
 
 
+def inspect_metrics(events, wm_ids, scene):
+    """C4 close looks (task event `inspect`), None without any: candidates visited, the verdicts, how many were
+    rejected (distractor / none) and the sim time spent on them, and verdicts the scene contradicts. Time on a
+    candidate: from it becoming the target (`target` event) to its verdict (look) or to its skip (rejected)."""
+    looks = [e for e in events if e.get('event') == 'inspect']
+    if not looks:
+        return None
+    trash, dis = {t['id'] for t in scene['trash']}, {d['id'] for d in scene['distractors']}
+    since, look_s, rejected_s = {}, [], 0.0
+    verdict = {}
+    for e in events:
+        ev, item = e.get('event'), e.get('item')
+        if ev == 'target':
+            since[item] = e['t']
+        elif ev == 'inspect':
+            verdict[item] = e['class']
+            if item in since:
+                look_s.append(e['t'] - since[item])
+        elif ev == 'skipped' and verdict.get(item) in ('distractor', 'none') and item in since:
+            rejected_s += e['t'] - since.pop(item)
+    v = Counter(verdict.values())
+    wrong = sorted(i for i, c in verdict.items()
+                   if (c == 'trash' and wm_ids.get(i) in dis) or (c != 'trash' and wm_ids.get(i) in trash))
+    return {'candidates_visited': len(verdict), 'looks': len(looks), 'verdicts': dict(v),
+            'rejected_distractor': v.get('distractor', 0), 'rejected_none': v.get('none', 0),
+            'rejected_s': round(rejected_s, 2), 'target_to_verdict_s_mean': round(sum(look_s) / len(look_s), 2)
+            if look_s else None, 'verdicts_wrong': wrong}
+
+
 def safety(rec, lead_s):
     """Violations (notes/benchmark.md "Safety") before the fall cut-off (first tilt > fall limit minus
     `lead_s`); events after it are the fall's effects and are listed apart."""
@@ -170,7 +199,8 @@ def run_metrics(events, rec, scene, rules, cfg, end_reason):
     dis_pickups = sorted(set(s['distractors_binned_or_basket']) | set(ev['picked_distractors']))
     sim_s = (rec['sim_t'] - rec['sim_t0']) if rec.get('sim_t') is not None else None
     wm = rec.get('world_model') or {}
-    return {
+    ins = inspect_metrics(events, rec.get('wm_ids') or {}, scene)
+    out = {
         **{k: v for k, v in s.items() if k != 'distractors_binned_or_basket'},
         'false_pickups': len(dis_pickups), 'false_pickup_ids': dis_pickups,
         'grasp_success_rate': ev['grasp_success_rate'], 'grasp_mode': 'simulated attach',
@@ -194,3 +224,6 @@ def run_metrics(events, rec, scene, rules, cfg, end_reason):
             'localization_drift_m': rec.get('drift'),
         },
     }
+    if ins is not None:                    # C4 (inspect:= on); without close looks the run JSON is as before
+        out['inspect'] = ins
+    return out

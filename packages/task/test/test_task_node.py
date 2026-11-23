@@ -2,6 +2,7 @@
 the first waypoints to a fake /nav/goal server only while safety is ok, and writes the event
 log. Needs a sourced ROS environment (skipped otherwise)."""
 
+import dataclasses
 import json
 import os
 import threading
@@ -131,3 +132,6 @@ def test_detection_matched_to_world_model_item():
     assert match_item(items, {}, 'trash', 1.03, 1.0, '', 0.3) == 'wm_000'
     assert match_item(items, {}, 'distractor', 1.0, 1.0, '', 0.3) == 'wm_002'
     assert match_item(items, {}, 'trash', 3.0, 3.0, '', 0.3) is None
+    cand = {'wm_009': dataclasses.replace(items['wm_000'], id='wm_009', object_class='candidate')}
+    assert match_item(cand, {}, 'trash', 1.03, 1.0, '', 0.3) == 'wm_009'           # C3/C4: candidate matches any
+    assert match_item(cand, {}, 'distractor', 1.03, 1.0, '', 0.3) == 'wm_009'

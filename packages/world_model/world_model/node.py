@@ -154,7 +154,8 @@ class WorldModelNode(Node):
         return True
 
     def on_update(self, req, res):
-        res.success, res.message = self.wm.update(req.id, req.status, req.material, req.bin_id, req.skip_reason)
+        res.success, res.message = self.wm.update(req.id, req.status, req.material, req.bin_id, req.skip_reason,
+                                                   req.object_class)
         if not res.success:
             self.get_logger().warn(f'update rejected: {res.message}')
         self.publish()
