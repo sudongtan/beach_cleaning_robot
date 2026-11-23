@@ -19,13 +19,16 @@ from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDesc
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node, SetRemap
 
-# component -> {implementation: (package, executable)}, or (package, 'launch/<file>') for several nodes
+# component -> {implementation: (package, executable[, extra parameters[, 'venv']])},
+# or (package, 'launch/<file>') for several nodes
 IMPLEMENTATIONS = {
     'localization': {'ground_truth': ('localization', 'ground_truth'),
                      'ekf': ('localization', 'launch/ekf.launch.py'),
                      'own_ekf': ('localization', 'launch/own_ekf.launch.py')},
     'mapping': {'ground_truth': ('mapping', 'ground_truth')},
-    'perception': {'ground_truth': ('perception', 'ground_truth_detector')},
+    'perception': {'ground_truth': ('perception', 'ground_truth_detector'),
+                   # C3: camera detector in the perception venv (ultralytics, openvino)
+                   'yoloe': ('perception', 'yoloe_detector', {'mode': 'yoloe'}, 'venv')},
     'classifier': {'ground_truth': ('perception', 'ground_truth_classifier')},
 }
 NAVIGATION = ('nav2',)
@@ -49,14 +52,21 @@ def launch_setup(context):
         choice = cfg[comp]
         if choice not in impls:
             raise RuntimeError(f'{comp}:={choice} unknown (available: {", ".join(impls)})')
-        pkg, exe = impls[choice]
+        entry = impls[choice]
+        pkg, exe = entry[:2]
         if exe.startswith('launch/'):
             nodes.append(IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(os.path.join(get_package_share_directory(pkg), exe)),
                 launch_arguments={'repo': repo, 'seed': str(seed)}.items()))
             continue
+        extra, env = (entry[2] if len(entry) > 2 else {}), (entry[3] if len(entry) > 3 else '')
         params = scene if comp != 'localization' else common
-        nodes.append(Node(package=pkg, executable=exe, name=comp, output='screen', parameters=[params]))
+        prefix = None
+        if env == 'venv':        # a Python with the perception dependencies (VERSIONS.md, C3)
+            prefix = os.environ.get('BEACH_PERCEPTION_PYTHON',
+                                    os.path.expanduser('~/venvs/beach_perception/bin/python'))
+        nodes.append(Node(package=pkg, executable=exe, name=comp, output='screen', parameters=[{**params, **extra}],
+                          prefix=prefix))
     if cfg['navigation'] not in NAVIGATION:
         raise RuntimeError(f"navigation:={cfg['navigation']} unknown (available: {', '.join(NAVIGATION)})")
     if cfg['grasp_mode'] not in GRASP_MODES:

@@ -9,3 +9,34 @@ perception:
     # if within this radius. Attach hovers 1-2 cm above the item and the TCP is 3 cm behind
     # the jaw tips, so the item centre is up to ~8 cm away (7.5 cm tall food tin).
     match_radius_m: 0.15
+  # B6: perception:=yoloe | classical. YOLOE-26 (Ultralytics) prompted with text; the prompts are baked
+  # into an OpenVINO export (perception/tools/export_yoloe.py; models/ is git-ignored). Each phrase maps to
+  # a /detections class; material is not the detector's job (that's the classifier, B7).
+  yoloe:
+    model: yoloe-26s-seg.pt       # n / s / m: chosen by the B6 latency + detection checks
+    export_dir: models            # under the repository root
+    imgsz: 640
+    prompts:                      # phrase -> class
+      plastic bottle: trash
+      aluminum can: trash
+      tin can: trash
+      glass bottle: trash
+      glass jar: trash
+      plastic cup: trash
+      cigarette pack: trash
+      food container: trash
+      seashell: distractor
+      rock: distractor
+      seaweed: distractor
+      driftwood: distractor
+      blue trash bin: bin_recyclable
+      grey trash bin: bin_residual
+    min_confidence: 0.25          # starting value; calibrated on the recorded set (B6 check 1)
+    rate_hz: 2.0                  # newest frame only, at most this often (sim time)
+    mask_erode_px: 2
+    min_depth_points: 15
+  classical:                      # perception:=classical: YOLOE boxes + sand plane (RANSAC) + blob
+    ring_px: 6
+    min_height_m: 0.015           # flattest item ~2 cm (cigarette pack), depth noise 1 cm: calibrate on data
+    ransac_iterations: 100
+    ransac_tol_m: 0.01

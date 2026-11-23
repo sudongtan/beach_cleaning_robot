@@ -78,3 +78,22 @@ from `sim/isaac/requirements-mac.txt` (`notes/briefs/D0_prep.md` §1).
 | vastai CLI | 1.11.0 (in the Mac venv) | destroy the instance from the command line (`echo y \| vastai destroy instance ID`) |
 | ffmpeg | 9.0.1 (Homebrew, Mac) | `sim/isaac/tools/make_video.sh` |
 | Blender | 5.3.0 (hash 02f0899d78e3, 2026-11-10; `brew install --cask blender`, the cask listed 5.2.3) | `sim/isaac/tools/blender_preview.py`: Cycles on Metal (Apple M1 Pro GPU) |
+
+## Perception venv (B6, 2026-11-05)
+
+`~/venvs/beach_perception`, created with `python3 -m venv --system-site-packages --without-pip` + PyPA's
+`get-pip.py` (this machine has no `ensurepip`); pinned in `requirements-perception.txt`. The YOLOE
+detector node runs with this interpreter (launch prefix `BEACH_PERCEPTION_PYTHON`). numpy and OpenCV
+come from the system (1.26.4, 4.6.0): the versions `ultralytics` pulls in (numpy 2.5, opencv-python 5.0)
+break cv_bridge and scipy and are removed from the venv.
+
+| Package | Version | Why |
+|---|---|---|
+| torch / torchvision (CPU wheels, download.pytorch.org/whl/cpu) | 2.15.0+cpu / 0.29.2+cpu | YOLOE export (Ultralytics) |
+| ultralytics | 8.4.202 | YOLOE-26 (>= 8.4.0 needed); **AGPL-3.0** |
+| openvino | 2026.4.1 | CPU inference of the exported model |
+| clip (ultralytics/CLIP), ftfy, regex | installed by Ultralytics on the first `set_classes` | text encoder tokenizer |
+
+Runtime downloads (into `models/`, git-ignored; `perception/tools/export_yoloe.py`): `yoloe-26s-seg.pt`,
+`mobileclip2_b.ts` (242 MB, MobileCLIP2 text encoder), from the Ultralytics assets releases.
+Dockerfile: not present in the repo yet (the brief's note); these steps are the recipe for one.
