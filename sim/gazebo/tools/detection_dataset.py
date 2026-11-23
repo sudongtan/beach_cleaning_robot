@@ -16,6 +16,19 @@ data.yaml (class names = the prompt phrases of config/perception.yaml, in the mo
 manifest.json (per image: camera pose, per box: object, model, group, distance). --closeup: each trash model
 alone in the air at the CLASSIFY show pose in front of the head camera, random yaw and a little position jitter
 (the arm is not rendered); manifest adds `material`. Run it with no other simulation on the machine.
+
+C3/C4 shared layout set (notes/briefs/C3-C4.md Phase 1; all three flags off = the sets above, unchanged):
+  python3 sim/gazebo/tools/detection_dataset.py --layout-seeds 2000-2003 --depth --close --out /data/xd/c3c4/tune
+--layout-seeds A-B: one layout per seed (seeded_layout: every trash model and distractor model twice, buriable
+trash half-buried as the scene generator does, ~30 % of the objects placed 0.55 m or closer to another one, no
+bins), each rendered far (--views cameras at 1-6 m, as before) and, with --close, from the INSPECT pose in front
+of every object (--close-views per object: base_link at a distance drawn from the row's recorded Nav2 arrivals,
+approach_poses.py, facing the object within +-CLOSE_BEARING; the camera 0.327 m ahead of base_link).
+--depth: the robot's rgbd_camera block (config/sensors.yaml: clip, depth range, RGB noise) instead of a plain
+camera, frames taken from gz-transport in this process; depth/<stem>.npz holds `depth` (float32 m, aligned
+with the RGB). Labels: far images as before (YOLO + manifest boxes); close images: manifest `target` (the
+object's true pose: world bbox centre of the collision box, yaw, size, bury fraction, visible top, class) and
+`boxes` (every object in view), the camera and base_link poses.
 """
 import argparse
 import json
@@ -37,6 +50,9 @@ sys.path.insert(0, str(REPO / 'sim' / 'gazebo'))
 import load_scene as ls  # noqa: E402
 
 CAM_H, PITCH = 0.33, math.radians(20)   # config/robot_limits.yaml walking height + camera_joint z
+CAM_FWD = 0.32715                        # camera_joint x in base_link (beach_robot.urdf.xacro)
+CLOSE_BEARING = 0.15                     # rad: INSPECT turns to face the candidate within this (brief's yaw jitter)
+PARTITION = 'detection_dataset'
 # Held item against the camera at the CLASSIFY show pose (config/grasping.yaml, forward kinematics of
 # the custom variant): TCP in base_link minus the camera position; the attach holds it ~4.5 cm under the TCP.
 SHOW_DX, SHOW_DY, SHOW_DZ_TOP = 0.291, 0.008, -0.156
@@ -92,6 +108,207 @@ def closeup_scene(batch, objects, views_per_item, per_batch):
         cams.append((0.0, y, 0.0))
         info.append(v)
     return objs, cams, z0, info, len(shots)
+
+
+def seeded_layout(seed, objects, pair_p=0.3, pair_max_m=0.55, half=3.5):
+    """[dict(name, model, section, x, y, yaw, bury)] for one C3/C4 layout, deterministic from its seed.
+    Every trash and distractor model twice; buriable trash half-buried with the scene generator's
+    probability and fraction (sim/common/scene_params.yaml); with probability pair_p an object goes
+    pair_max_m or closer to one already placed (the dedup_radius_m weak spot, roadmap C4), else >= 0.5 m
+    from all; footprints never overlap."""
+    rng = np.random.default_rng(seed)
+    pl = yaml.safe_load(open(REPO / 'sim' / 'common' / 'scene_params.yaml'))['placement']
+    models = [(m, 'trash') for m in objects['trash']] * 2 + [(m, 'distractors') for m in objects['distractors']] * 2
+    order = rng.permutation(len(models))
+    placed = []
+    for k in order:
+        model, section = models[k]
+        spec = objects[section][model]
+        r = spec['footprint_radius']
+        bury = 0.0
+        if section == 'trash' and spec['buriable'] and rng.random() < pl['half_buried_probability']:
+            bury = float(rng.uniform(*pl['bury_fraction']))
+        near = placed and rng.random() < pair_p
+        for _ in range(1000):
+            if near:
+                o = placed[rng.integers(len(placed))]
+                lo = r + o['r'] + 0.02
+                if lo >= pair_max_m:
+                    near = False
+                    continue
+                d, a = rng.uniform(lo, pair_max_m), rng.uniform(-math.pi, math.pi)
+                x, y = o['x'] + d * math.cos(a), o['y'] + d * math.sin(a)
+                ok = abs(x) <= half and abs(y) <= half and all(
+                    math.hypot(x - q['x'], y - q['y']) >= r + q['r'] + 0.02 for q in placed)
+            else:
+                x, y = rng.uniform(-half, half, 2)
+                ok = all(math.hypot(x - q['x'], y - q['y']) >= max(0.5, r + q['r'] + 0.02) for q in placed)
+            if ok:
+                break
+        placed.append({'name': f'{model}_{len(placed)}', 'model': model, 'section': section, 'x': float(x),
+                       'y': float(y), 'yaw': float(rng.uniform(-math.pi, math.pi)), 'bury': round(bury, 3), 'r': r})
+    return placed
+
+
+def close_views(seed, objs, n, arrivals):
+    """n INSPECT camera poses per object: [(object name, camera (x, y, yaw), base (x, y, yaw))]. The base
+    stands at a distance drawn from the recorded Nav2 arrivals (0.6-1.1 m), on a random side, facing the
+    object within +-CLOSE_BEARING."""
+    rng = np.random.default_rng([seed, 2])
+    dists = [a['distance_m'] for a in arrivals if 0.6 <= a['distance_m'] <= 1.1]
+    out = []
+    for o in objs:
+        for _ in range(n):
+            d, phi, b = rng.choice(dists), rng.uniform(-math.pi, math.pi), rng.uniform(-CLOSE_BEARING, CLOSE_BEARING)
+            bx, by = o['x'] - d * math.cos(phi), o['y'] - d * math.sin(phi)
+            yaw = phi - b
+            out.append((o['name'], (bx + CAM_FWD * math.cos(yaw), by + CAM_FWD * math.sin(yaw), yaw), (bx, by, yaw)))
+    return out
+
+
+def object_boxes(objs, cam, objects, prompts, K, w, h):
+    """Projected, filtered boxes of every object in a camera's view (the far rule: >= 40 % inside, >= 4 px)."""
+    boxes = []
+    for o in objs:
+        spec = objects[o['section']][o['model']]
+        size = ls.bbox(spec)
+        z0 = -o['bury'] * size[2]
+        b = project(corners(o['model'], size, o['x'], o['y'], o['yaw'], z0), cam, K, w, h)
+        if b is None or b[4] < 0.4 or b[2] - b[0] < 4 or b[3] - b[1] < 4:
+            continue
+        u0, v0, u1, v1, _ = b
+        boxes.append({'object': o['name'], 'model': o['model'], 'phrase': PHRASE[o['model']],
+                      'group': prompts[PHRASE[o['model']]], 'box': [round(u0, 1), round(v0, 1), round(u1, 1), round(v1, 1)],
+                      'distance_m': round(math.hypot(o['x'] - cam[0], o['y'] - cam[1]), 2), 'bury': o['bury']})
+    return drop_occluded(boxes)
+
+
+def target_label(o, objects, cam, base):
+    """The close view's target: true pose (world; bbox centre of the collision box on flat sand), size,
+    visible top (a half-buried item's visual is sunk, its collision stays on the surface, load_scene)."""
+    spec = objects[o['section']][o['model']]
+    size = ls.bbox(spec)
+    c, s = math.cos(base[2]), math.sin(base[2])
+    dx, dy = o['x'] - base[0], o['y'] - base[1]
+    rel_yaw = math.atan2(math.sin(o['yaw'] - base[2]), math.cos(o['yaw'] - base[2]))
+    return {'object': o['name'], 'model': o['model'], 'section': o['section'],
+            'class': 'trash' if o['section'] == 'trash' else 'distractor',
+            'centre': [round(o['x'], 4), round(o['y'], 4), round(size[2] / 2, 4)], 'yaw': round(o['yaw'], 4),
+            'size': size, 'bury': o['bury'], 'visible_top_z': round(size[2] * (1 - o['bury']), 4),
+            'in_base': [round(c * dx + s * dy, 4), round(-s * dx + c * dy, 4), round(rel_yaw, 4)]}
+
+
+def add_rgbd_sensor(link, topic, cam_cfg):
+    """The robot's head camera block (sim_bridge_gazebo beach_robot_gazebo.urdf.xacro), at 1 Hz."""
+    s = ls.sub(link, 'sensor', name='rgbd', type='rgbd_camera')
+    ls.sub(s, 'always_on', '1')
+    ls.sub(s, 'update_rate', '1')
+    ls.sub(s, 'topic', topic)
+    cam = ls.sub(s, 'camera')
+    ls.sub(cam, 'horizontal_fov', ls.fmt(cam_cfg['horizontal_fov_rad']))
+    img = ls.sub(cam, 'image')
+    ls.sub(img, 'width', str(cam_cfg['width']))
+    ls.sub(img, 'height', str(cam_cfg['height']))
+    ls.sub(img, 'format', 'R8G8B8')
+    clip = ls.sub(cam, 'clip')
+    ls.sub(clip, 'near', ls.fmt(cam_cfg['clip_near_m']))
+    ls.sub(clip, 'far', ls.fmt(cam_cfg['clip_far_m']))
+    dclip = ls.sub(ls.sub(cam, 'depth_camera'), 'clip')
+    ls.sub(dclip, 'near', ls.fmt(cam_cfg['depth_min_m']))
+    ls.sub(dclip, 'far', ls.fmt(cam_cfg['depth_max_m']))
+    noise = ls.sub(cam, 'noise')
+    ls.sub(noise, 'type', 'gaussian')
+    ls.sub(noise, 'mean', '0.0')
+    ls.sub(noise, 'stddev', ls.fmt(cam_cfg['rgb_noise_stddev']))
+
+
+def render_capture(world, topics, timeout, log, min_sim_s=3.0):
+    """Run the world headless and take one RGB and one depth frame per rgbd camera (stamped >= min_sim_s,
+    so every mesh and texture has loaded) from gz-transport. {topic: (rgb uint8 HxWx3, depth float32 HxW)}."""
+    os.environ.update(GZ_PARTITION=PARTITION, GZ_IP='127.0.0.1')
+    from gz.msgs10.image_pb2 import Image
+    from gz.transport13 import Node
+    gz = subprocess.Popen(['gz', 'sim', '-s', '-r', '--headless-rendering', str(world)], env=dict(os.environ),
+                          stdout=open(log, 'w'), stderr=subprocess.STDOUT, start_new_session=True)
+    got = {}
+
+    def cb(key):
+        def f(msg):
+            if key in got or msg.header.stamp.sec + msg.header.stamp.nsec * 1e-9 < min_sim_s:
+                return
+            if msg.pixel_format_type == 13:          # R_FLOAT32
+                got[key] = np.frombuffer(msg.data, np.float32).reshape(msg.height, msg.width).copy()
+            else:
+                got[key] = np.frombuffer(msg.data, np.uint8).reshape(msg.height, msg.width, 3).copy()
+        return f
+    node = Node()
+    for t in topics:
+        node.subscribe(Image, f'/{t}/image', cb((t, 'rgb')))
+        node.subscribe(Image, f'/{t}/depth_image', cb((t, 'depth')))
+    t0 = time.time()
+    try:
+        while len(got) < 2 * len(topics) and time.time() - t0 < timeout:
+            time.sleep(1.0)
+    finally:
+        for sig in (signal.SIGINT, signal.SIGKILL):
+            try:
+                os.killpg(gz.pid, sig)
+            except ProcessLookupError:
+                pass
+            time.sleep(2)
+    print(f'  {world.name}: {len(got)}/{2 * len(topics)} frames in {time.time() - t0:.0f} s', flush=True)
+    return {t: (got[(t, 'rgb')], got[(t, 'depth')]) for t in topics if (t, 'rgb') in got and (t, 'depth') in got}
+
+
+def seeded_set(a, out, objects, cam_cfg, prompts, K, w, h):
+    """The C3/C4 shared layout set (module docstring)."""
+    import cv2
+    lo, hi = (int(v) for v in a.layout_seeds.split('-'))
+    arrivals = json.loads(Path(a.arrivals).read_text())['arrivals'] if a.close else []
+    (out / 'depth').mkdir(exist_ok=True)
+    manifest = []
+    for seed in range(lo, hi + 1):
+        objs = seeded_layout(seed, objects)
+        rng = np.random.default_rng([seed, 1])
+        far = []
+        for _ in range(a.views):
+            o = objs[rng.integers(len(objs))]
+            d, ang = rng.uniform(1.0, 6.0), rng.uniform(-math.pi, math.pi)
+            far.append((o['x'] - d * math.cos(ang), o['y'] - d * math.sin(ang), ang))
+        close = close_views(seed, objs, a.close_views, arrivals) if a.close else []
+        cams = far + [c for _, c, _ in close]
+        world = out / 'worlds' / f'layout_{seed}.sdf'
+        sdf_objs = [(o['name'], o['model'], o['section'], o['x'], o['y'], o['yaw']) for o in objs]
+        z0, vdz = {}, {}
+        for o in objs:
+            hgt = ls.bbox(objects[o['section']][o['model']])[2]
+            vdz[o['name']] = -o['bury'] * hgt
+        topics = build_world(world, sdf_objs, cams, objects, cam_cfg, out / 'frames', z0, rgbd=True, visual_dz=vdz)
+        frames = render_capture(world, topics, a.seconds, out / 'worlds' / f'layout_{seed}.log')
+        for k, cam in enumerate(cams):
+            t = topics[k]
+            if t not in frames:
+                continue
+            kind = 'far' if k < len(far) else 'close'
+            stem = f'l{seed}_{kind}_{k:03d}'
+            rgb, depth = frames[t]
+            cv2.imwrite(str(out / 'images' / f'{stem}.png'), cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
+            np.savez_compressed(out / 'depth' / f'{stem}.npz', depth=depth)
+            entry = {'image': f'images/{stem}.png', 'depth': f'depth/{stem}.npz', 'kind': kind, 'layout': seed,
+                     'camera': [round(v, 4) for v in cam] + [CAM_H, round(PITCH, 4)],
+                     'boxes': object_boxes(objs, cam, objects, prompts, K, w, h)}
+            if kind == 'close':
+                name, _, base = close[k - len(far)]
+                o = next(q for q in objs if q['name'] == name)
+                entry['base'] = [round(v, 4) for v in base]
+                entry['target'] = target_label(o, objects, cam, base)
+                tb = [b for b in entry['boxes'] if b['object'] == name]
+                entry['target']['box'] = tb[0]['box'] if tb else None
+            manifest.append(entry)
+        (out / 'layouts').mkdir(exist_ok=True)
+        (out / 'layouts' / f'layout_{seed}.json').write_text(json.dumps(objs, indent=1))
+    write_labels(out, [m for m in manifest if m['kind'] == 'far'], list(prompts), w, h)
+    return manifest
 
 
 def corners(model, spec_bbox, x, y, yaw, z0=0.0):
@@ -159,7 +376,7 @@ def write_labels(out, manifest, names, w, h):
         (out / 'labels' / f'{stem}.txt').write_text('\n'.join(rows) + ('\n' if rows else ''))
 
 
-def build_world(path, objs, cams, objects, cam_cfg, frames, z0=None, plane=120):
+def build_world(path, objs, cams, objects, cam_cfg, frames, z0=None, plane=120, rgbd=False, visual_dz=None):
     sdf = ET.Element('sdf', version='1.9')
     world = ls.sub(sdf, 'world', name='detection_dataset')
     ls.plugin(world, 'gz-sim-scene-broadcaster-system', 'gz::sim::systems::SceneBroadcaster')
@@ -181,15 +398,19 @@ def build_world(path, objs, cams, objects, cam_cfg, frames, z0=None, plane=120):
     mat = ls.material(v, [1, 1, 1, 1])
     ls.sub(ls.sub(ls.sub(mat, 'pbr'), 'metal'), 'albedo_map', (ls.COMMON / 'textures' / 'sand_albedo.png').as_uri())
     for name, model, section, x, y, yaw in objs:
-        ls.object_model(world, name, objects[section][model], (x, y, yaw), (z0 or {}).get(name, 0.0), 1, static=True)
+        ls.object_model(world, name, objects[section][model], (x, y, yaw), (z0 or {}).get(name, 0.0), 1, static=True,
+                        visual_dz=(visual_dz or {}).get(name, 0.0))
     topics = []
     for k, (x, y, yaw) in enumerate(cams):
         m = ls.sub(world, 'model', name=f'cam_{k:03d}')
         ls.sub(m, 'static', 'true')
         ls.sub(m, 'pose', ls.fmt(x, y, CAM_H, 0.0, PITCH, yaw))
-        s = ls.sub(ls.sub(m, 'link', name='link'), 'sensor', name='rgb', type='camera')
         topic = f'dataset/cam_{k:03d}'
         topics.append(topic)
+        if rgbd:
+            add_rgbd_sensor(ls.sub(m, 'link', name='link'), topic, cam_cfg)
+            continue
+        s = ls.sub(ls.sub(m, 'link', name='link'), 'sensor', name='rgb', type='camera')
         ls.sub(s, 'topic', topic)
         ls.sub(s, 'update_rate', '1')
         ls.sub(s, 'always_on', '1')
@@ -236,7 +457,16 @@ def main():
     ap.add_argument('--closeup', action='store_true', help='the CLASSIFY show-pose set (C3 close-up, C4 crops)')
     ap.add_argument('--closeup-views', type=int, default=12)
     ap.add_argument('--closeup-batch', type=int, default=48, help='cameras per rendered world')
+    ap.add_argument('--layout-seeds', help='A-B: the C3/C4 shared layout set, one layout per seed')
+    ap.add_argument('--depth', action='store_true', help='rgbd camera, aligned depth (needs --layout-seeds)')
+    ap.add_argument('--close', action='store_true', help='INSPECT views of every object (needs --layout-seeds)')
+    ap.add_argument('--close-views', type=int, default=2)
+    ap.add_argument('--arrivals', default=str(REPO / 'sim' / 'gazebo' / 'tools' / 'data' / 'approach_poses_b6_moveit.json'))
     a = ap.parse_args()
+    if (a.depth or a.close) and not a.layout_seeds:
+        ap.error('--depth and --close need --layout-seeds')
+    if a.layout_seeds and not a.depth:
+        ap.error('--layout-seeds renders with --depth only')
     out = Path(a.out if not (a.closeup and a.out == ap.get_default('out')) else REPO / 'results' / 'b6' / 'closeup')
     if a.relabel:
         cam_cfg = yaml.safe_load(open(REPO / 'config' / 'sensors.yaml'))['camera']
@@ -260,6 +490,13 @@ def main():
     f = w / (2 * math.tan(cam_cfg['horizontal_fov_rad'] / 2))
     K = (f, f, (w - 1) / 2, (h - 1) / 2)
     manifest = []
+    if a.layout_seeds:
+        manifest = seeded_set(a, out, objects, cam_cfg, prompts, K, w, h)
+        (out / 'data.yaml').write_text(yaml.safe_dump({'path': str(out), 'train': 'images', 'val': 'images',
+                                                       'names': dict(enumerate(names))}, sort_keys=False))
+        (out / 'manifest.json').write_text(json.dumps(manifest, indent=1))
+        print(f"{len(manifest)} images ({sum(m['kind'] == 'close' for m in manifest)} close) -> {out}")
+        return
     if a.closeup:
         batch = total = 0
         while batch == 0 or batch * a.closeup_batch < total:
