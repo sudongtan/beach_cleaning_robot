@@ -66,3 +66,47 @@ def frame_odometry(body_xyz, body_wxyz, body_lin_world, body_ang_world, body_to_
 def yaw_of(wxyz):
     w, x, y, z = wxyz
     return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+
+
+def rpy_matrix(r, p, y):
+    cr, sr, cp, sp, cy, sy = math.cos(r), math.sin(r), math.cos(p), math.sin(p), math.cos(y), math.sin(y)
+    return np.array([[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+                     [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+                     [-sp, cp * sr, cp * cr]])
+
+
+def urdf_fixed_transform(urdf_xml, frm, to):
+    """4x4 transform of link `to` in link `frm` from a URDF string; every joint between them must be
+    fixed (the launch uses it for base_link -> gnss_link)."""
+    import xml.etree.ElementTree as ET
+    root = ET.fromstring(urdf_xml)
+    parent = {}
+    for j in root.iter('joint'):
+        o = j.find('origin')
+        xyz = [float(v) for v in (o.get('xyz', '0 0 0') if o is not None else '0 0 0').split()]
+        rpy = [float(v) for v in (o.get('rpy', '0 0 0') if o is not None else '0 0 0').split()]
+        t = np.eye(4)
+        t[:3, :3], t[:3, 3] = rpy_matrix(*rpy), xyz
+        parent[j.find('child').get('link')] = (j.find('parent').get('link'), j.get('type'), t, j.get('name'))
+
+    def chain(link):
+        out = []
+        while link in parent:
+            out.append(link)
+            link = parent[link][0]
+        return [link] + out[::-1]          # root first
+
+    ca, cb = chain(frm), chain(to)
+    k = 0
+    while k < min(len(ca), len(cb)) and ca[k] == cb[k]:
+        k += 1
+
+    def below(c):
+        t = np.eye(4)
+        for link in c[k:]:
+            _, typ, tj, name = parent[link]
+            if typ != 'fixed':
+                raise ValueError(f'{name} between {frm} and {to} is {typ}, not fixed')
+            t = t @ tj
+        return t
+    return np.linalg.inv(below(ca)) @ below(cb)

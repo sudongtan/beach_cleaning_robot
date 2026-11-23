@@ -69,6 +69,8 @@ def main():
     ap = argparse.ArgumentParser()
     for k in ('manifest', 'bridge', 'sensors', 'attach_log'):
         ap.add_argument('--' + k.replace('_', '-'), required=True)
+    ap.add_argument('--follow-z', type=float, default=0.5,
+                    help="the held item's z in the fake world; < 0 skips the check (stub Isaac: nothing moves)")
     a = ap.parse_args()
     bridge, sensors = yaml.safe_load(open(a.bridge)), yaml.safe_load(open(a.sensors))
     manifest = yaml.safe_load(open(a.manifest))
@@ -134,8 +136,9 @@ def main():
     check('attach again', r.success and r.message == f'{item} already attached', r.message)
     n.spin_for(1.0)
     after = obj_pos(item)
-    check('held item follows the robot', abs(after.z - 0.5) < 1e-6 and (after.x, after.y) != (before.x, before.y),
-          f'{after.x:.2f} {after.y:.2f} {after.z:.2f}')
+    if a.follow_z >= 0:
+        check('held item follows the robot', abs(after.z - a.follow_z) < 1e-6 and (after.x, after.y) != (before.x, before.y),
+              f'{after.x:.2f} {after.y:.2f} {after.z:.2f}')
     r = n.call(n.detach, item)
     check('detach', r.success and r.message == f'{item} detached', r.message)
     r = n.call(n.attach, 'not_an_item')

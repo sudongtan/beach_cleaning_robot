@@ -12,8 +12,10 @@ RigidPrim get/set_world_poses / get/set_velocities, omni.timeline pause.
     python3 app_stub_runner.py <isaac_app.py args>       (calls go to <--out>/stub_calls.json)
 """
 import json
+import os
 import runpy
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -66,6 +68,13 @@ class SimulationManager:
     @staticmethod
     def step(steps=1, update_fabric=False):
         STATE['steps'] += steps
+        rtf = float(os.environ.get('STUB_RTF', '0'))      # > 0: pace sim time to this real-time factor
+        if rtf > 0:
+            if 'w0' not in STATE:
+                STATE['w0'] = time.monotonic()
+            ahead = STATE['steps'] * 1e-3 / rtf - (time.monotonic() - STATE['w0'])
+            if ahead > 0.002:
+                time.sleep(ahead)
 
 
 class Ros2ControlManager:

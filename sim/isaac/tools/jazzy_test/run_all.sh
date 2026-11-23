@@ -3,17 +3,18 @@
 #   docker build -t beach-jazzy-test sim/isaac/tools/jazzy_test
 #   docker run --rm -v "$PWD":/src:ro -v ~/d0_from_laptop:/laptop:ro beach-jazzy-test \
 #     bash /src/sim/isaac/tools/jazzy_test/run_all.sh
-set -eo pipefail
+# Each test runs in its own ROS domain: `ros2 run` leaves its child nodes behind when killed.
+set -o pipefail
 D=/src/sim/isaac/tools/jazzy_test
 bash $D/build.sh > /tmp/build.log 2>&1 || { tail -30 /tmp/build.log; exit 1; }
 source /ws/install/setup.bash
-(cd /ws && colcon test --packages-select sim_bridge_isaac > /dev/null 2>&1; colcon test-result --verbose | tail -3)
-bash $D/run_chain_test.sh | grep -E 'TEST|FAIL'
-bash $D/run_bridge_test.sh | grep -E 'TEST|FAIL'
-# the app on stub Isaac (needs ~/d0_from_laptop mounted at /laptop: -v ~/d0_from_laptop:/laptop:ro)
+(cd /ws && colcon test --packages-select sim_bridge_isaac > /dev/null 2>&1; colcon test-result --verbose | tail -1)
+ROS_DOMAIN_ID=11 bash $D/run_chain_test.sh | grep -E 'TEST|FAIL'
+ROS_DOMAIN_ID=12 bash $D/run_bridge_test.sh | grep -E 'TEST|FAIL'
 if [ -d /laptop ]; then
   rm -rf /tmp/repo && cp -r /src /tmp/repo
-  (cd /tmp/repo && python3 sim/isaac/tools/jazzy_test/check_app_stub.py --laptop /laptop | grep -E 'TEST|FAIL')
+  (cd /tmp/repo && ROS_DOMAIN_ID=13 python3 sim/isaac/tools/jazzy_test/check_app_stub.py --laptop /laptop | grep -E 'TEST|FAIL')
+  ROS_DOMAIN_ID=14 bash /ws/src/beach/sim/isaac/tools/jazzy_test/run_launch_test.sh | grep -E 'TEST|FAIL'
 else
-  echo 'APP STUB TEST: SKIPPED (mount ~/d0_from_laptop at /laptop)'
+  echo 'APP STUB TEST, LAUNCH TEST: SKIPPED (mount ~/d0_from_laptop at /laptop)'
 fi

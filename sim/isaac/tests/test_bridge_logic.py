@@ -182,3 +182,18 @@ def test_item_states():
     act, rep = s.decide('detach', 'a')
     s.applied(act)
     assert rep == ['a detached'] and s.held == {'b'}
+
+
+def test_urdf_fixed_transform_matches_robot_model():
+    sys.path.insert(0, str(REPO / 'sim' / 'isaac'))
+    import robot_model
+    p = robot_model.laptop_dir() / robot_model.load_robot_cfg()['urdf_import']['urdf']
+    if not p.is_file():
+        pytest.skip('needs ~/d0_from_laptop')
+    u = robot_model.Urdf(p)
+    xml = p.read_text()
+    for frm, to in [('base_link', 'gnss_link'), ('base_link', 'imu_link'), ('trunk', 'base_link'),
+                    ('arm_gripper_bar_link', 'arm_ee_gripper_link'), ('base_link', 'camera_optical_frame')]:
+        assert kin.urdf_fixed_transform(xml, frm, to) == pytest.approx(u.fixed_transform(frm, to), abs=1e-12), (frm, to)
+    with pytest.raises(ValueError):
+        kin.urdf_fixed_transform(xml, 'base_link', 'arm_gripper_bar_link')    # movable joints between
