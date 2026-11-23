@@ -78,3 +78,12 @@ from `sim/isaac/requirements-mac.txt` (`notes/briefs/D0_prep.md` §1).
 | vastai CLI | 1.11.0 (in the Mac venv) | destroy the instance from the command line (`echo y \| vastai destroy instance ID`) |
 | ffmpeg | 9.0.1 (Homebrew, Mac) | `sim/isaac/tools/make_video.sh` |
 | Blender | 5.3.0 (hash 02f0899d78e3, 2026-11-10; `brew install --cask blender`, the cask listed 5.2.3) | `sim/isaac/tools/blender_preview.py`: Cycles on Metal (Apple M1 Pro GPU) |
+
+## D1: Isaac bridge (Mac side, 2026-11-23)
+
+| Component | Version | Why |
+|---|---|---|
+| `ros2-apt-source` | 1.2.0 (noble) | `sim/isaac/tools/setup_ros_host.sh`: the ROS 2 apt repository on the GPU host (docs.ros.org Jazzy method; the version in the `ros:jazzy` image) |
+| Jazzy test container | `ros:jazzy-ros-base` (arm64) + ros2_control / controller_manager 4.50.0, joint_trajectory_controller 4.43.1, rviz2, usd-core 26.11 (no aarch64 wheel of 25.11), Pillow; legubiao `4dfc15e` and Interbotix `01c557d` cloned in | `sim/isaac/tools/jazzy_test/`: the bridge's ROS-side tests on the Mac (not the GPU image) |
+| `isaac_pd_chain` | ours (`packages/sim_bridge_isaac`) | chainable joint PD for Isaac's in-process `ros2_control` (decisions 2026-11-23) |
+| Isaac `isaacsim.ros2.control` | 0.1.6 in Isaac Sim 6.2.0, linked against NVIDIA's `nv_ros2` Jazzy build of 2026-08-31 (tag v6.2.0 `deps/isaac-sim.packman.xml`) | the in-process controller manager |
