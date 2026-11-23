@@ -20,6 +20,10 @@ ROS_APT_SOURCE_VERSION=${ROS_APT_SOURCE_VERSION:-1.2.0}
 TORCH_URL='https://download.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.5.0%2Bcpu.zip'
 TORCH_SHA256=848ae52a422bf0bf94fd2ba2b048bb6c3e416f385cef390640760bd0baf7a40e
 TORCH_DIR=${TORCH_DIR:-/workspace/libtorch}
+# Torch for the build: `isaac` = Isaac's bundled torch through sim/isaac/tools/isaac_torch (the controllers
+# run in Isaac's process, which has that torch loaded: D1-1), `libtorch` = $TORCH_DIR; auto = isaac if present
+ISAAC_TORCH=${ISAAC_TORCH:-/isaac-sim/extsDeprecated/omni.isaac.ml_archive/pip_prebundle/torch}
+TORCH_CMAKE=${TORCH_CMAKE:-auto}
 # Optional Ubuntu mirror (D1-1: archive.ubuntu.com gave 15-45 kB/s from the vast.ai host, 220 MB of debs;
 # http://mirrors.edge.kernel.org/ubuntu/ gave ~470 kB/s). Empty = the image's sources unchanged.
 APT_MIRROR=${APT_MIRROR:-}
@@ -102,7 +106,12 @@ build() {
   # shellcheck disable=SC1091
   source /opt/ros/jazzy/setup.bash
   cd "$WS"
-  Torch_DIR="$TORCH_DIR" colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release \
+  local torch_dir=$TORCH_DIR
+  if [ "$TORCH_CMAKE" = isaac ] || { [ "$TORCH_CMAKE" = auto ] && [ -e "$ISAAC_TORCH/lib/libtorch_cpu.so" ]; }; then
+    torch_dir=$REPO/sim/isaac/tools/isaac_torch
+  fi
+  echo "torch for the build: $torch_dir"
+  ISAAC_TORCH="$ISAAC_TORCH" Torch_DIR="$torch_dir" colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release \
     --event-handlers console_cohesion+ 2>&1 | tail -40
   [ -e "$WS/install/sim_bridge_isaac/share/sim_bridge_isaac/package.xml" ] || { echo "ERROR: sim_bridge_isaac not built"; exit 1; }
 }

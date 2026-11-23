@@ -45,5 +45,25 @@ def test_jazzy_setup_needs_nounset_off():
 def test_controller_check_marks_only_with_output():
     """D1-1: the failed step 8 still left its markers (and controllers.txt can hold only the CLI's error), so a rerun would have skipped it."""
     body = (ISAAC / 'tools' / 'gpu_session_d1.sh').read_text().split('controller_check() {', 1)[1].split('\n}\n', 1)[0]
+    import subprocess
     marks = [line.strip() for line in body.splitlines() if 'mark "controllers_$env"' in line]
-    assert marks and all(m.startswith('grep -qw "active" "$dir/controllers.txt"') for m in marks), marks
+    assert len(marks) == 1
+    i = body.index("grep -qE '^[a-z_]+ +[A-Za-z_/]+ +active'")
+    rule = body[i:body.index('&& mark "controllers_$env"', i)] + '&& echo MARK'
+    rule = rule.replace('\\\n', ' ')
+
+    def marked(text, tmp):
+        f = tmp / 'controllers.txt'
+        f.write_text(text)
+        return subprocess.run(['bash', '-c', rule.replace('"$dir/controllers.txt"', str(f))],
+                              capture_output=True, text=True).stdout.strip() == 'MARK'
+
+    import tempfile
+    from pathlib import Path
+    tmp = Path(tempfile.mkdtemp())
+    ok = 'arm_controller  joint_trajectory_controller/JointTrajectoryController  active\nisaac_pd_chain  sim_bridge_isaac/IsaacPdChain  active\n'
+    part = ('joint_state_broadcaster joint_state_broadcaster/JointStateBroadcaster active\n'
+            'rl_robot_lab_controller rl_quadruped_controller/LeggedGymController unconfigured\n')
+    assert marked(ok, tmp)
+    assert not marked(part, tmp)                                  # D1-1 12:28: two broadcasters active
+    assert not marked('waiting for service /controller_manager/list_controllers\n', tmp)
