@@ -7,7 +7,7 @@
 
 Starts the simulator bridge (world, robot, controllers) and the locomotion adapter
 (/cmd_vel -> controller, controller odometry -> /leg_odom; the leg_odometry node for a
-controller without odometry). Only sim:=gazebo exists so far.
+controller without odometry). sim:=gazebo | isaac (sim_bridge_isaac, D1: needs scene:=).
 """
 import os
 
@@ -19,8 +19,9 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, Opaq
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
 
-SIMS = ('gazebo',)
-LOCOMOTION = {'gazebo': ('legubiao', 'legubiao_rl', 'legubiao_robot_lab', 'legubiao_tuned')}   # *_rl / *_robot_lab: learned policies
+SIMS = ('gazebo', 'isaac')
+LOCOMOTION = {'gazebo': ('legubiao', 'legubiao_rl', 'legubiao_robot_lab', 'legubiao_tuned'),   # *_rl / *_robot_lab: learned policies
+              'isaac': ('legubiao_robot_lab',)}   # D1: the row's controller only
 SKELETON_COMPONENTS = ('localization', 'perception', 'classifier')   # passed on to skeleton.launch.py (C1)
 CLOCK = '/sim/clock_throttled'   # 100 Hz sim-time clock for our nodes (sim_bridge_gazebo clock_throttle)
 
@@ -29,13 +30,13 @@ def launch_setup(context):
     cfg = context.launch_configurations
     sim, loco = cfg['sim'], cfg['locomotion']
     if sim not in SIMS:
-        raise RuntimeError(f"sim:={sim} is not supported (available: {', '.join(SIMS)}; isaac comes in B0)")
+        raise RuntimeError(f"sim:={sim} is not supported (available: {', '.join(SIMS)})")
     if loco not in LOCOMOTION[sim]:
         raise RuntimeError(f"locomotion:={loco} is not available for sim:={sim} ({', '.join(LOCOMOTION[sim])})")
 
     bridge = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            os.path.join(get_package_share_directory('sim_bridge_gazebo'), 'launch', 'gazebo.launch.py')),
+            os.path.join(get_package_share_directory(f'sim_bridge_{sim}'), 'launch', f'{sim}.launch.py')),
         launch_arguments={k: cfg[k] for k in ('world', 'scene', 'headless', 'basket_load_kg', 'variant',
                                               'locomotion')}.items())
 
@@ -75,7 +76,7 @@ def launch_setup(context):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument('sim', default_value='gazebo', description='gazebo (isaac: B0)'),
+        DeclareLaunchArgument('sim', default_value='gazebo', description='gazebo | isaac (D1)'),
         DeclareLaunchArgument('world', default_value='empty'),
         DeclareLaunchArgument('scene', default_value='',
                               description='scene manifest (sim/gazebo/load_scene.py); overrides world'),

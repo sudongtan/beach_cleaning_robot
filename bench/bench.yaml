@@ -10,6 +10,9 @@ bench:
     stall_move_m: 0.5
     startup_s: 300              # wall s from launch to "stand-up done"
     dead_after_s: 120           # wall s without a ground-truth pose (or recorder heartbeat) = dead stack
+    # per-seed sim cap {seed: s}, replaces sim_s for those seeds (D1: isaac_b5_single ends where b5_single's
+    # wall-capped seeds ended in sim time); empty = sim_s for every seed
+    sim_s_per_seed: {}
   infra_retries: 1              # reruns of a seed after a startup failure / dead stack (never after a fall or stall)
   poll_s: 5                     # runner check interval (wall)
   min_free_gb: 2.0              # stop cleanly below this much free disk

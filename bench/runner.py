@@ -27,7 +27,9 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import metrics  # noqa: E402
 
-STOP_SIM = REPO / 'sim' / 'gazebo' / 'tools' / 'stop_sim.sh'
+STOP_SIM = {'gazebo': REPO / 'sim' / 'gazebo' / 'tools' / 'stop_sim.sh',   # same contract: `remaining: N`
+            'isaac': REPO / 'sim' / 'isaac' / 'tools' / 'stop_sim.sh'}
+SIMS = tuple(STOP_SIM)
 ROS_SETUP = '/opt/ros/jazzy/setup.bash'
 # the Makefile exports WS_SETUP (an overlay install, e.g. a worktree's)
 WS_SETUP = os.environ.get('WS_SETUP') or str(Path.home() / 'ros2_ws' / 'install' / 'setup.bash')
@@ -115,9 +117,13 @@ class Runner:
     def __init__(self, args):
         self.bench_cfg = yaml.safe_load(open(REPO / 'bench' / 'bench.yaml'))
         self.cfg = self.bench_cfg['bench']
-        self.lim = dict(self.cfg['limits'])
+        self.sim = args.sim
+        self.base_lim = dict(self.cfg['limits'])
+        self.per_seed_sim_s = {int(k): float(v) for k, v in (self.base_lim.pop('sim_s_per_seed', None) or {}).items()}
         if args.sim_cap:
-            self.lim['sim_s'] = args.sim_cap
+            self.base_lim['sim_s'] = args.sim_cap
+            self.per_seed_sim_s = {}
+        self.lim = dict(self.base_lim)
         if args.ac_path:
             self.cfg['ac_path'] = args.ac_path
         self.cfg['components'] = parse_components(args.components, self.cfg['components'])
@@ -147,7 +153,7 @@ class Runner:
     def stop_sim(self, tries=3):
         """stop_sim.sh until it reports `remaining: 0` (a slow process can survive one call)."""
         for k in range(tries):
-            out = subprocess.run([str(STOP_SIM)], capture_output=True, text=True).stdout.strip()
+            out = subprocess.run([str(STOP_SIM[self.sim])], capture_output=True, text=True).stdout.strip()
             if out.endswith('remaining: 0'):
                 return True, out
             time.sleep(5)
@@ -220,7 +226,16 @@ class Runner:
                 except ProcessLookupError:
                     pass
 
+    def limits_for(self, seed):
+        """bench.yaml limits, with a per-seed sim cap if `sim_s_per_seed` names this seed (D1: Isaac's row
+        ends where the Gazebo row it is compared with ended on the wall cap)."""
+        lim = dict(self.base_lim)
+        if seed in self.per_seed_sim_s:
+            lim['sim_s'] = self.per_seed_sim_s[seed]
+        return lim
+
     def run_once(self, seed, run_id, attempt):
+        self.lim = self.limits_for(seed)
         self.kill_stale_recorders()
         ok, out = self.stop_sim()
         work = self.dir / f'{run_id}_{datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")}'
@@ -230,7 +245,7 @@ class Runner:
         if events_path.exists():                    # the task appends: keep an earlier attempt's log apart
             shutil.move(str(events_path), work / f'previous_{run_id}.jsonl')
         t_start = time.time()
-        base = {'run_id': run_id, 'row': self.row, 'seed': seed, 'sim': 'gazebo', 'attempt': attempt,
+        base = {'run_id': run_id, 'row': self.row, 'seed': seed, 'sim': self.sim, 'attempt': attempt,
                 'commit': self.commit, 'dirty': self.dirty, 'components': self.cfg['components'],
                 'limits': self.lim, 'started': utc(), 'log_dir': str(work.relative_to(REPO))}
         self.write_status(current={'seed': seed, 'run_id': run_id, 'attempt': attempt, 'started': base['started'],
@@ -240,7 +255,7 @@ class Runner:
             return self.finish(base, t_start, 'startup_failed', f'stop_sim.sh: {out}', None, events_path)
         self.log(f'{run_id}: launching (attempt {attempt}), logs in {work}')
         launch = subprocess.Popen(
-            ['make', 'run', f'SEED={seed}', 'HEADLESS=true', f'GZ_PARTITION={self.env["GZ_PARTITION"]}',
+            ['make', 'run', f'SIM={self.sim}', f'SEED={seed}', 'HEADLESS=true', f'GZ_PARTITION={self.env["GZ_PARTITION"]}',
              f'RUN_ID={run_id}', *make_vars(self.cfg['components'])],
             cwd=REPO, env=self.env, stdout=open(launch_log, 'w'), stderr=subprocess.STDOUT, start_new_session=True)
         tail = Tail(launch_log)
@@ -370,8 +385,8 @@ def main():
     ap.add_argument('--ac-path', default='', help='override the AC "online" file (failure-path tests only)')
     ap.add_argument('--components', default='', help="override bench.yaml components, e.g. 'localization=ekf'")
     args = ap.parse_args()
-    if args.sim != 'gazebo':
-        sys.exit(f'--sim {args.sim}: only gazebo exists so far (isaac comes in B0)')
+    if args.sim not in SIMS:
+        sys.exit(f'--sim {args.sim}: not one of {", ".join(SIMS)}')
     r = Runner(args)
     code = r.run()
     if code == 0 and not args.no_report:

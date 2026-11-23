@@ -5,7 +5,7 @@
 #                                  VARIANT=custom (default) | stock robot
 #                                  HEADLESS=true: server only; RVIZ=true: RViz with camera images;
 #                                  needs `colcon build` first
-#   make run SEED=3                scene 3 + the A2 skeleton (the robot cleans the beach);
+#   make run SEED=3                scene 3 + the A2 skeleton (the robot cleans the beach); SIM=isaac: in Isaac Sim (D1);
 #                                  HEADLESS / RVIZ as for scene; RUN_ID names the event log
 #                                  LOCO=legubiao | legubiao_rl (HIMLoco policy) |
 #                                  legubiao_robot_lab (robot_lab policy, default) for
@@ -67,12 +67,12 @@ $(WORLD): FORCE
 	$(PYTHON) sim/gazebo/load_scene.py --seed $(SEED) --variant $(VARIANT)
 
 scene: $(WORLD)
-	@[ "$(SIM)" = gazebo ] || { echo "SIM=$(SIM): only gazebo exists so far (isaac comes in B0)"; exit 1; }
+	@[ "$(SIM)" = gazebo ] || [ "$(SIM)" = isaac ] || { echo "SIM=$(SIM): gazebo | isaac"; exit 1; }
 	source $(ROS_SETUP) && source $(WS_SETUP) && $(GZ_ENV) ros2 launch bringup sim.launch.py sim:=$(SIM) \
 	  scene:=$(MANIFEST) headless:=$(HEADLESS) rviz:=$(RVIZ) locomotion:=$(LOCO)
 
 run: $(WORLD)
-	@[ "$(SIM)" = gazebo ] || { echo "SIM=$(SIM): only gazebo exists so far (isaac comes in B0)"; exit 1; }
+	@[ "$(SIM)" = gazebo ] || [ "$(SIM)" = isaac ] || { echo "SIM=$(SIM): gazebo | isaac"; exit 1; }
 	source $(ROS_SETUP) && source $(WS_SETUP) && $(GZ_ENV) ros2 launch bringup sim.launch.py sim:=$(SIM) \
 	  scene:=$(MANIFEST) headless:=$(HEADLESS) rviz:=$(RVIZ) locomotion:=$(LOCO) skeleton:=true run_id:=$(RUN_ID) \
 	  localization:=$(LOC) perception:=$(PERC) classifier:=$(CLS) planner:=$(PLANNER)
