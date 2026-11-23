@@ -81,11 +81,13 @@ if ! done_ pick_frames; then
     stamp "step 4: pick frames, case 0, one run per render-sync mode (D0 'Open'); LOOK at them before 4b"
     timeout 600 "$PY" "$REPO/sim/isaac/compose.py" --scene flat --robot "$ROBOT_USD" --out "$STAGES/stage_flat_pick.usda" --pick \
         || stamp "compose failed"
+    pids=()
     for m in usd fabric both; do
         timeout 2400 "$PY" "$REPO/sim/isaac/run_d0.py" --stage "$STAGES/stage_flat_pick.usda" --mode pick \
             --out "$OUT/pick_frames_$m" --frames --cases 0 --capture-every 1.0 --render-sync "$m" > "$OUT/pick_frames_$m.log" 2>&1 &
+        pids+=($!)
     done
-    wait
+    wait "${pids[@]}"   # a bare wait also waits for the tee above (bash >= 5.1) and never returns (D1-1)
     for m in usd fabric both; do
         stamp "pick_frames_$m: ok=$(field "$OUT/pick_frames_$m/result.json" "['ok']") sync=$(field "$OUT/pick_frames_$m/result.json" "['render_sync']") errors=$(field "$OUT/pick_frames_$m/result.json" "['render_sync_errors']") frames=$(find "$OUT/pick_frames_$m/frames" -name '*.png' 2>/dev/null | wc -l)"
     done
