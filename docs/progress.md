@@ -13,7 +13,7 @@ In this project a *baseline* reads the simulator's ground truth. Each baseline i
 | Locomotion | [legubiao/quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control) (pinned, two small patches) running the pretrained `robot_lab` policy (B4, see [B4](#b4-walking-controller-done-row-b4_robot_lab_flip)); fall detection makes the legs go passive. The basic model-based controller stays selectable (`locomotion:=legubiao`) | Later: an own Isaac Lab RL policy, trained with slow commands and the arm's weight |
 | Robot | Go2 + Interbotix WidowX 250 6DOF + custom wide jaws (2–15 cm) + 34 × 30 cm basket, own xacro | — |
 | World | 10 seeded scenes (25 × 20 m, 8–15 trash items, 6–12 distractors, a walking person in 5 of them), textured procedural meshes (A1 add-on) | — |
-| Localization | Ground-truth pose published as `/odom`, `/odom/global` and TFs | C1: dual EKF + `navsat_transform` over noisy GNSS, leg odometry and IMU |
+| Localization | Ground-truth pose published as `/odom`, `/odom/global` and TFs (default). C1's dual EKF + `navsat_transform` over noisy GNSS, leg odometry and IMU (`localization:=ekf`, own EKF `localization:=own_ekf`) is on `main`; its latest fixes and row are on branch [`c1-b5`](https://github.com/sudongtan/beach_cleaning_robot/tree/c1-b5) | Diagnose the two causes of C1's failed row before the final all-real row |
 | Mapping | Static traversability grid from the terrain (steep slopes and water are blocked) | — |
 | Perception | Ground-truth detections from the simulator | C3: a pretrained open-vocabulary model prompted with text (YOLOE), with no training, plus depth for 3D position; compared with a classical segmentation of our own |
 | Classifier | Ground-truth material + sorting rules from config | C5: zero-shot classifier on close-up crops; confusion matrix and contamination rate |
@@ -149,7 +149,7 @@ MoveIt 2 against our own collision-checked planner, same ground-truth inputs, ju
 
 Each step swaps one ground-truth baseline for a real component. A row is expected to be equal or worse than the ground-truth row: it reports what making that component real costs, judged by a component check with a pass rule, by safety, and by the gap to the row before.
 
-### C1 Localization (implemented, paused, resumes on top of B5)
+### C1 Localization (done, row `c1_b5_ekf`, failed; on branch [`c1-b5`](https://github.com/sudongtan/beach_cleaning_robot/tree/c1-b5))
 
 Dual EKF (`robot_localization` + `navsat_transform`) over noisy GNSS, leg odometry and IMU, plus an own EKF for comparison that also estimates the leg odometry's scale online. Tuned offline on a recorded run: map error RMS 0.22 m (`robot_localization`) and 0.17 m (own EKF). Findings on the way:
 
@@ -158,7 +158,36 @@ Dual EKF (`robot_localization` + `navsat_transform`) over noisy GNSS, leg odomet
 - `navsat_transform`'s very first output was in UTM coordinates instead of local ones, a 190 km jump that took minutes to decay. Fixed with a Mahalanobis rejection gate.
 - The geofence margin was widened from 0.3 to 0.5 m to cover the localization error.
 
-First benchmark row, `c1_ekf`: 7 runs finished, 3 stalled, no falls, 87 of 110 items collected, mean localization error 0.157 m (max 0.611 m). It also broke the arm safety rule 5 times, so it does not count as clean. Part of the cause was the supervisor reading the robot's speed from the corrected map pose, which jumps with GNSS fixes. The speed now comes from leg odometry, and the benchmark is being re-run.
+First benchmark row, `c1_ekf`: 7 runs finished, 3 stalled, no falls, 87 of 110 items collected, mean localization error 0.157 m (max 0.611 m). It also broke the arm safety rule 5 times, so it does not count as clean. Part of the cause was the supervisor reading the robot's speed from the corrected map pose, which jumps with GNSS fixes. The speed now comes from leg odometry. Re-runs each stopped at their first violation, and every remaining cause was an arm contact the planner never checked, which led to B5 (see the [README](../README.md#progress) for the list).
+
+**C1 on top of B5.** Before the new row, an offline bug hunt (no simulator) went through every code path B5 and B6 had changed since the last EKF run. Fixes, each behind a config switch whose off value is the old behaviour:
+- leg odometry is scaled by 1.075, its under-read measured on recorded runs (`leg_odom_scale`);
+- leg odometry reports zero speed when no foot is loaded, which removed a drift right after the robot is spawned;
+- the world model ignores detections for the first 8 s after the first position estimate, which removed "ghost" items from the start-up pose (`startup_hold_s`);
+- the task waits until the robot has stopped turning before it judges its final position at a bin;
+- bin goals in the map frame take the bin's rim into account under planar localization;
+- launch and TF tests for `localization:=ekf` and `own_ekf`.
+
+Variant choice: the recorded sensor data of the B6 row (10 scenes) was played through both filters offline. Both passed the drift limits, so the off-the-shelf `robot_localization` filter was chosen (`localization:=ekf`).
+
+**Row `c1_b5_ekf`** (2026-11-23, 10 scenes, against `b5_single` on the same seeds; [per-seed results](https://github.com/sudongtan/beach_cleaning_robot/blob/c1-b5/results/results.md#row-c1_b5_ekf-per-seed)):
+
+| | `c1_b5_ekf` (EKF) | `b5_single` (ground truth) |
+|---|---|---|
+| Ends | 4 done, 2 sim cap, 3 wall-clock cap, 1 stuck | 5 done, 5 wall-clock cap |
+| Collected | 88/110, all in the right bin | 89/110, all in the right bin |
+| Falls | 0 | 0 |
+| Safety violations | 1 (arm rule) | 0 |
+| Successful picks | 138/338 (0.41) | 143/166 (0.86) |
+| Duplicate world-model entries | 98 | 20 |
+| Localization error | mean 0.139 m, 95th percentile 0.288 m, max 0.553 m | – |
+
+What it shows:
+- **The filter itself holds.** The 95th-percentile error (0.29 m) is inside the 0.45 m limit set before the row, successful picks landed 3–9 cm from the item, and places at the bins landed within their window as often as with ground truth.
+- **The violation and the stuck run share one cause.** Under the EKF, an escape from the residual bin can end 0.62–0.74 m from it, inside the 0.84 m where the folded arm clears the rim. On one scene the rim then pushed the arm (the violation); on another the robot kept escaping and got stuck. Ground-truth rows haven't shown this since B5.
+- **Wasted picks.** 107 picks found no item at the target: the world model held entries 0.2–1 m from any real item, while the filter's own error at those moments was only 0.10–0.19 m, so the entries were made off rather than drifting later. About half sit next to items already picked. Each such pick costs a few seconds, so the collected count barely moved. Cause not traced; the first suspect is detections transformed with a pose from a slightly different time while the robot turns.
+
+**Why it stays on its branch.** C1 is closed with this row (an upgrade counts once its row is recorded). `main` keeps ground-truth localization as the default, so C3–C6 are each measured with only their own component real. The EKF joins again in the final row with every passed component, after the two causes above are diagnosed. Code, tests and run files: branch [`c1-b5`](https://github.com/sudongtan/beach_cleaning_robot/tree/c1-b5).
 
 ### C3 Far detection (built, failing its checks)
 
