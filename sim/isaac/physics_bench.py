@@ -23,6 +23,9 @@ VARIANTS = {
     'cpu_iters4': {'gpu_dynamics': False, 'iterations': (4, 0)},
     'no_terrain': {'terrain_collision': False},           # lower bound: the 131k-triangle terrain mesh off
     'hz200': {'hz': 200},                                 # bridge.yaml's documented fallback rate
+    'cpu_no_terrain': {'gpu_dynamics': False, 'terrain_collision': False},
+    'cpu_hz500': {'gpu_dynamics': False, 'hz': 500},
+    'cpu_hz200': {'gpu_dynamics': False, 'hz': 200},
 }
 TERRAIN = '/World/Environment/terrain/mesh'
 
