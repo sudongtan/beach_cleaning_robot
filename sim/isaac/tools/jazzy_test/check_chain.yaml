@@ -1,4 +1,4 @@
-# chain_test.py: isaac_pd_chain + a legubiao stand-in (five prefixed interfaces) + a chained JTC
+# check_chain.py: isaac_pd_chain + a legubiao stand-in (five prefixed interfaces) + a chained JTC
 controller_manager:
   ros__parameters:
     update_rate: 1000

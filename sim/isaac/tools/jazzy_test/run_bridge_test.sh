@@ -16,7 +16,7 @@ ros2 run sim_bridge_isaac isaac_attach_server.py --ros-args -p manifest:=$M > /t
 ros2 run sim_bridge_isaac isaac_gnss.py --ros-args -p sensors_file:=$SEN -p scenes_file:=$S/bench/scenes.yaml \
   -p seed:=3 -p "gnss_offset_xyz:=[0.0,0.0,0.1]" > /tmp/gnss.log 2>&1 & P4=$!
 sleep 4
-timeout 120 python3 $D/bridge_test.py --manifest $M --bridge $B --sensors $SEN --attach-log /tmp/attach.log; rc=$?
+timeout 120 python3 $D/check_bridge.py --manifest $M --bridge $B --sensors $SEN --attach-log /tmp/attach.log; rc=$?
 if [ $rc -ne 0 ]; then for f in fake gt attach gnss; do echo "--- $f.log"; tail -15 /tmp/$f.log; done; fi
 kill $P1 $P2 $P3 $P4 2>/dev/null || true
 exit $rc

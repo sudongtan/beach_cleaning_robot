@@ -5,7 +5,7 @@ The reference is what the stack gets from sim_bridge_gazebo (notes/architecture.
 Gazebo's ground_truth.py / attach_server.py / gnss_relay.py): topic names, types, frames, QoS, sim-time
 rates, the objects and people, and the attach services. Exit 0 = pass.
 
-    python3 bridge_test.py --manifest M --bridge bridge.yaml --sensors sensors.yaml --attach-log LOG
+    python3 check_bridge.py --manifest M --bridge bridge.yaml --sensors sensors.yaml --attach-log LOG
 """
 import argparse
 import sys

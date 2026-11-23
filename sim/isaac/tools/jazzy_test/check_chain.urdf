@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- chain_test.py: two joints on mock hardware exporting only <joint>/effort commands (as Isaac's
+<!-- check_chain.py: two joints on mock hardware exporting only <joint>/effort commands (as Isaac's
      IsaacSimSystem in effort mode) and position / velocity / effort states. -->
 <robot name="chain_test">
   <link name="base"/>

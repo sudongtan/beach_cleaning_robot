@@ -1,5 +1,5 @@
 // isaac_pd_chain: the torque formula equals Gazebo's (gz_quadruped_hardware gz_system.cpp write()).
-// Chaining with the real controller manager is tested in sim/isaac/tools/jazzy_test/chain_test.py.
+// Chaining with the real controller manager is tested in sim/isaac/tools/jazzy_test/check_chain.py.
 #include <gtest/gtest.h>
 
 #include <cmath>
