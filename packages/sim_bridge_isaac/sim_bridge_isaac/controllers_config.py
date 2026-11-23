@@ -37,8 +37,9 @@ def arm_gains(gains_yaml, variant):
     return g
 
 
-def build(gazebo_yaml, arm_yaml, gains_yaml, bridge, locomotion='legubiao_robot_lab', variant='custom'):
-    """The controllers YAML for Isaac (a dict). Inputs are the loaded YAML files."""
+def build(gazebo_yaml, arm_yaml, gains_yaml, bridge, locomotion='legubiao_robot_lab', variant='custom', joint_model=None):
+    """The controllers YAML for Isaac (a dict). Inputs are the loaded YAML files. joint_model {joint: {effort,
+    damping, friction}} (from the URDF) gives the chain Gazebo's joint model (D1-2); None = off."""
     if locomotion not in LEG_CONTROLLERS:
         raise ValueError(f'locomotion:={locomotion} not available in Isaac ({", ".join(LEG_CONTROLLERS)})')
     mode = bridge['controllers']['mode']
@@ -85,6 +86,13 @@ def build(gazebo_yaml, arm_yaml, gains_yaml, bridge, locomotion='legubiao_robot_
            'imu_sensor_broadcaster': copy.deepcopy(gazebo_yaml['imu_sensor_broadcaster']),
            chain: {'ros__parameters': {'joints': chained_joints, 'kp_initial': kp, 'kd_initial': kd}},
            leg_name: leg}
+    if joint_model is not None:     # Gazebo (gz-physics 7 + DART 6.13): effort clip, damping, Coulomb friction
+        jm = lambda j, k, d: float(joint_model.get(j, {}).get(k) if joint_model.get(j, {}).get(k) is not None else d)  # noqa: E731
+        out[chain]['ros__parameters'].update(
+            effort_limits=[jm(j, 'effort', -1.0) for j in chained_joints],
+            damping=[jm(j, 'damping', 0.0) for j in chained_joints],
+            friction=[jm(j, 'friction', 0.0) for j in chained_joints],
+            friction_eps=float(bridge['controllers'].get('friction_eps', 0.01)))
     out.update(arm_blocks)
     return out
 

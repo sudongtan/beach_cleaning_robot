@@ -56,6 +56,8 @@ person:
   height_m: 1.75
 
 controllers:
+  gazebo_joint_model: true               # chain applies Gazebo's joint model from the URDF: effort clip, damping, Coulomb friction (D1-2; false = off)
+  friction_eps: 0.01                      # rad/s: explicit Coulomb friction smoothed below this speed (DART: a stopping constraint)
   # chain: legs + arm + fingers through isaac_pd_chain (Gazebo's hybrid PD at 1 kHz; decisions 2026-11-23)
   # drive: the arm and fingers on USD position drives with position-only JTCs (fallback); legs chained
   mode: chain

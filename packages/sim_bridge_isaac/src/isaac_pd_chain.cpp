@@ -1,5 +1,6 @@
 #include "sim_bridge_isaac/isaac_pd_chain.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -14,12 +15,28 @@ double hybrid_torque(double effort, double kp, double kd, double q_ref, double d
   return effort + kp * (q_ref - q) + kd * (dq_ref - dq);
 }
 
+double gazebo_joint_torque(double tau, double dq, double effort_limit, double damping, double friction,
+                           double friction_eps)
+{
+  if (effort_limit >= 0.0) tau = std::clamp(tau, -effort_limit, effort_limit);   // gz-physics infIfNeg
+  tau -= damping * dq;
+  if (friction > 0.0 && dq != 0.0) {
+    const double s = friction_eps > 0.0 ? std::clamp(dq / friction_eps, -1.0, 1.0) : (dq > 0.0 ? 1.0 : -1.0);
+    tau -= friction * s;
+  }
+  return tau;
+}
+
 controller_interface::CallbackReturn IsaacPdChain::on_init()
 {
   try {
     auto_declare<std::vector<std::string>>("joints", {});
     auto_declare<std::vector<double>>("kp_initial", {});
     auto_declare<std::vector<double>>("kd_initial", {});
+    auto_declare<std::vector<double>>("effort_limits", {});   // Gazebo's joint model (D1-2); empty = off
+    auto_declare<std::vector<double>>("damping", {});
+    auto_declare<std::vector<double>>("friction", {});
+    auto_declare<double>("friction_eps", 0.01);
   } catch (const std::exception & e) {
     RCLCPP_ERROR(get_node()->get_logger(), "on_init: %s", e.what());
     return controller_interface::CallbackReturn::ERROR;
@@ -40,6 +57,19 @@ controller_interface::CallbackReturn IsaacPdChain::on_configure(const rclcpp_lif
   if (kd_initial_.empty()) kd_initial_.assign(joints_.size(), 0.0);
   if (kp_initial_.size() != joints_.size() || kd_initial_.size() != joints_.size()) {
     RCLCPP_ERROR(get_node()->get_logger(), "kp_initial / kd_initial must have one value per joint (%zu)",
+                 joints_.size());
+    return controller_interface::CallbackReturn::ERROR;
+  }
+  effort_limits_ = get_node()->get_parameter("effort_limits").as_double_array();
+  damping_ = get_node()->get_parameter("damping").as_double_array();
+  friction_ = get_node()->get_parameter("friction").as_double_array();
+  friction_eps_ = get_node()->get_parameter("friction_eps").as_double();
+  if (effort_limits_.empty()) effort_limits_.assign(joints_.size(), -1.0);
+  if (damping_.empty()) damping_.assign(joints_.size(), 0.0);
+  if (friction_.empty()) friction_.assign(joints_.size(), 0.0);
+  if (effort_limits_.size() != joints_.size() || damping_.size() != joints_.size() ||
+      friction_.size() != joints_.size()) {
+    RCLCPP_ERROR(get_node()->get_logger(), "effort_limits / damping / friction must have one value per joint (%zu)",
                  joints_.size());
     return controller_interface::CallbackReturn::ERROR;
   }
@@ -119,6 +149,7 @@ controller_interface::return_type IsaacPdChain::update_and_write_commands(
     const double dq = state_interfaces_[2 * i + 1].get_value();
     if (std::isnan(ref(i, kPos))) ref(i, kPos) = q;   // first cycle without an upstream: hold here
     double tau = hybrid_torque(ref(i, kEff), ref(i, kKp), ref(i, kKd), ref(i, kPos), ref(i, kVel), q, dq);
+    tau = gazebo_joint_torque(tau, dq, effort_limits_[i], damping_[i], friction_[i], friction_eps_);
     if (!std::isfinite(tau)) tau = 0.0;
     (void)command_interfaces_[i].set_value(tau);
   }

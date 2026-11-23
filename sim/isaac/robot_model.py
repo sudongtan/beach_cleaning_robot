@@ -74,6 +74,7 @@ class Urdf:
             o = j.find('origin')
             lim = j.find('limit')
             ax = j.find('axis')
+            dyn = j.find('dynamics')
             self.joints[j.get('name')] = {
                 'type': j.get('type'), 'parent': j.find('parent').get('link'), 'child': j.find('child').get('link'),
                 'xyz': _floats(o.get('xyz') if o is not None else None),
@@ -82,6 +83,8 @@ class Urdf:
                 'lower': float(lim.get('lower')) if lim is not None and lim.get('lower') else None,
                 'upper': float(lim.get('upper')) if lim is not None and lim.get('upper') else None,
                 'effort': float(lim.get('effort')) if lim is not None and lim.get('effort') else None,
+                'damping': float(dyn.get('damping')) if dyn is not None and dyn.get('damping') else None,
+                'friction': float(dyn.get('friction')) if dyn is not None and dyn.get('friction') else None,
             }
         self.parent_joint = {j['child']: name for name, j in self.joints.items()}
         roots = [n for n in self.links if n not in self.parent_joint]

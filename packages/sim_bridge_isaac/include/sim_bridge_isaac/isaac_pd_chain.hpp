@@ -27,6 +27,11 @@ namespace sim_bridge_isaac
 
 // One joint's torque (testable without ros2_control).
 double hybrid_torque(double effort, double kp, double kd, double q_ref, double dq_ref, double q, double dq);
+// What Gazebo's physics does with that torque (D1-2, gz-physics 7 dartsim + DART 6.13 source): clip to
+// +-effort_limit (none if negative), then add joint damping -damping*dq and Coulomb friction (DART: a
+// constraint of at most `friction` against the motion; here explicit, smoothed over |dq| < friction_eps).
+double gazebo_joint_torque(double tau, double dq, double effort_limit, double damping, double friction,
+                           double friction_eps);
 
 class IsaacPdChain : public controller_interface::ChainableControllerInterface
 {
@@ -55,6 +60,8 @@ private:
 
   std::vector<std::string> joints_;
   std::vector<double> kp_initial_, kd_initial_;
+  std::vector<double> effort_limits_, damping_, friction_;   // empty = off (D1-2)
+  double friction_eps_ = 0.01;
 };
 
 }  // namespace sim_bridge_isaac

@@ -38,12 +38,24 @@ from sim_bridge_isaac import controllers_config as cc  # noqa: E402
 BRIDGE_YAML = REPO / 'packages' / 'sim_bridge_isaac' / 'config' / 'bridge.yaml'
 
 
-def controller_config(bridge, variant='custom'):
+def joint_model(urdf):
+    """{joint: {effort, damping, friction}} from the URDF: Gazebo's joint model for the chain (D1-2)."""
+    return {n: {k: j.get(k) for k in ('effort', 'damping', 'friction')} for n, j in urdf.joints.items()
+            if j['type'] in ('revolute', 'prismatic', 'continuous')}
+
+
+def controller_config(bridge, variant='custom', urdf=None):
     load = lambda p: yaml.safe_load(Path(p).read_text())  # noqa: E731
+    model = None
+    if bridge['controllers'].get('gazebo_joint_model'):
+        if urdf is None:
+            rc = robot_model.load_robot_cfg()
+            urdf = robot_model.Urdf(robot_model.laptop_dir(rc) / rc['urdf_import']['urdf'])
+        model = joint_model(urdf)
     return cc.build(load(REPO / 'packages' / 'sim_bridge_gazebo' / 'config' / 'gazebo_controllers.yaml'),
                     load(REPO / 'packages' / 'beach_description' / 'config' / 'arm_controllers.yaml'),
                     load(REPO / 'packages' / 'beach_description' / 'config' / 'arm_gains.yaml'),
-                    bridge, variant=variant)
+                    bridge, variant=variant, joint_model=model)
 
 
 def find_root(stage, robot_prim):
@@ -70,7 +82,7 @@ def build(seed, robot_usd, manifest_path, out, bridge=None, mode=None, urdf=None
 
     stage = Usd.Stage.Open(str(out))
     compose.set_physics_backend(stage, bridge.get('physics', {}).get('gpu_dynamics', True))
-    ctrl = controller_config(bridge, manifest.get('variant', 'custom'))
+    ctrl = controller_config(bridge, manifest.get('variant', 'custom'), urdf)
     chained = ctrl[bridge['controllers']['chain_name']]['ros__parameters']['joints']
     drives = bridge_stage.chain_drives(stage, urdf, chained)
     arm_drives = []

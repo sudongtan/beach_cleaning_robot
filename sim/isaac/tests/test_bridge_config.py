@@ -157,3 +157,26 @@ def test_physics_backend_settings(bridge):
         '/physics/updateToUsd': False, '/physics/updateVelocitiesToUsd': False,
         '/physics/updateParticlesToUsd': False, '/physics/updateForceSensorsToUsd': False}
     assert isaac_settings.carb_settings(dict(ph, usd_writeback=True)) == {}
+
+
+def test_gazebo_joint_model_from_urdf(inputs, bridge):
+    """D1-2: the chain gets Gazebo's joint model (effort clip, damping, Coulomb friction) per chained joint,
+    from the URDF (gz-physics 7 / DART 6.13 apply all three; PhysX got none: the importer wrote newton:*)."""
+    model = {'FL_thigh_joint': {'effort': 23.7, 'damping': 0.1, 'friction': 0.2},
+             'FL_calf_joint': {'effort': 35.55, 'damping': 0.1, 'friction': 0.2}}
+    out = cc.build(*inputs, bridge, joint_model=model)
+    p = out[bridge['controllers']['chain_name']]['ros__parameters']
+    j = p['joints']
+    i = j.index('FL_thigh_joint')
+    assert (p['effort_limits'][i], p['damping'][i], p['friction'][i]) == (23.7, 0.1, 0.2)
+    k = j.index('arm_waist') if 'arm_waist' in j else None
+    if k is not None:                                     # not in the model: no limit, no damping, no friction
+        assert (p['effort_limits'][k], p['damping'][k], p['friction'][k]) == (-1.0, 0.0, 0.0)
+    assert len(p['effort_limits']) == len(p['damping']) == len(p['friction']) == len(j)
+    assert p['friction_eps'] == bridge['controllers']['friction_eps']
+    off = cc.build(*inputs, bridge)                       # no model: parameters absent, controller unchanged
+    assert 'effort_limits' not in off[bridge['controllers']['chain_name']]['ros__parameters']
+
+
+def test_bridge_switches_gazebo_joint_model_on(bridge):
+    assert bridge['controllers']['gazebo_joint_model'] is True and 0.0 < bridge['controllers']['friction_eps'] <= 0.05

@@ -91,3 +91,12 @@ def test_wrong_seed(tmp_path, urdf):
         pytest.skip('no manifest')
     with pytest.raises(ValueError):
         d1_stage.build(4, standin_robot(tmp_path / 'r.usda', urdf), MANIFEST, tmp_path / 'x.usda', urdf=urdf)
+
+
+@pytest.mark.skipif(not (Path.home() / 'd0_from_laptop').exists(), reason='needs the laptop URDF')
+def test_controller_config_has_urdf_joint_model():
+    """d1_stage.controller_config fills the chain's joint model from the robot URDF (D1-2)."""
+    bridge = yaml.safe_load(d1_stage.BRIDGE_YAML.read_text())
+    p = d1_stage.controller_config(bridge)[bridge['controllers']['chain_name']]['ros__parameters']
+    i = p['joints'].index('RR_calf_joint')
+    assert (p['effort_limits'][i], p['damping'][i], p['friction'][i]) == (35.55, 0.1, 0.2)
