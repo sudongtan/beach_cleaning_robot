@@ -180,3 +180,25 @@ def test_gazebo_joint_model_from_urdf(inputs, bridge):
 
 def test_bridge_switches_gazebo_joint_model_on(bridge):
     assert bridge['controllers']['gazebo_joint_model'] is True and 0.0 < bridge['controllers']['friction_eps'] <= 0.05
+
+
+def test_bridge_overrides_from_env(monkeypatch):
+    """D1-2: one GPU session walks several physics variants; BEACH_BRIDGE_OVERRIDES (JSON) is deep-merged into
+    bridge.yaml by the one loader that the launch, d1_stage and the app use."""
+    monkeypatch.setenv('BEACH_BRIDGE_OVERRIDES', '{"physics": {"gpu_dynamics": true}, "controllers": {"gazebo_joint_model": false}}')
+    b = cc.load_bridge(PKG / 'config' / 'bridge.yaml')
+    assert b['physics'] == {'gpu_dynamics': True, 'usd_writeback': False}       # merged, not replaced
+    assert b['controllers']['gazebo_joint_model'] is False and b['controllers']['chain_name']
+    assert b['overrides'] == {'physics': {'gpu_dynamics': True}, 'controllers': {'gazebo_joint_model': False}}
+    monkeypatch.setenv('BEACH_BRIDGE_OVERRIDES', '{"nope": 1}')
+    with pytest.raises(KeyError):
+        cc.load_bridge(PKG / 'config' / 'bridge.yaml')
+    monkeypatch.delenv('BEACH_BRIDGE_OVERRIDES')
+    assert 'overrides' not in cc.load_bridge(PKG / 'config' / 'bridge.yaml')
+
+
+def test_every_reader_uses_load_bridge():
+    for f in (REPO / 'sim' / 'isaac' / 'd1_stage.py', REPO / 'sim' / 'isaac' / 'isaac_app.py',
+              PKG / 'launch' / 'isaac.launch.py'):
+        t = f.read_text()
+        assert 'load_bridge(' in t and 'safe_load(BRIDGE_YAML' not in t and 'safe_load(d1_stage.BRIDGE_YAML' not in t, f.name

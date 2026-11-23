@@ -66,7 +66,7 @@ def find_root(stage, robot_prim):
 
 
 def build(seed, robot_usd, manifest_path, out, bridge=None, mode=None, urdf=None, robot_cfg=None):
-    bridge = bridge or yaml.safe_load(BRIDGE_YAML.read_text())
+    bridge = bridge or cc.load_bridge(BRIDGE_YAML)
     mode = mode or bridge['controllers']['mode']
     bridge = dict(bridge, controllers=dict(bridge['controllers'], mode=mode))
     robot_cfg = robot_cfg or robot_model.load_robot_cfg()

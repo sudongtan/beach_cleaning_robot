@@ -30,6 +30,30 @@ def load(path):
         return yaml.safe_load(f)
 
 
+def _merge(base, over, where=''):
+    for k, v in over.items():
+        if k not in base:
+            raise KeyError(f'BEACH_BRIDGE_OVERRIDES: unknown key {where}{k}')
+        if isinstance(v, dict) and isinstance(base[k], dict):
+            _merge(base[k], v, f'{where}{k}.')
+        else:
+            base[k] = v
+
+
+def load_bridge(path):
+    """bridge.yaml, with BEACH_BRIDGE_OVERRIDES (JSON) deep-merged in: one GPU session can run several
+    variants (D1-2). Unknown keys raise. The overrides are kept under 'overrides' for the run's records."""
+    import json
+    import os
+    b = load(path)
+    raw = os.environ.get('BEACH_BRIDGE_OVERRIDES', '').strip()
+    if raw:
+        over = json.loads(raw)
+        _merge(b, over)
+        b['overrides'] = over
+    return b
+
+
 def arm_gains(gains_yaml, variant):
     g = copy.deepcopy(gains_yaml['gains'])
     for joint, v in (gains_yaml.get('variants', {}).get(variant) or {}).items():

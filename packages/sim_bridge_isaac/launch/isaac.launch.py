@@ -67,8 +67,7 @@ def launch_setup(context):
     loco = cfg['locomotion']
     if loco not in cc.LEG_CONTROLLERS:
         raise RuntimeError(f'locomotion:={loco} not available in Isaac ({", ".join(cc.LEG_CONTROLLERS)})')
-    with open(os.path.join(SHARE, 'config', 'bridge.yaml')) as f:
-        bridge = yaml.safe_load(f)
+    bridge = cc.load_bridge(os.path.join(SHARE, 'config', 'bridge.yaml'))   # + BEACH_BRIDGE_OVERRIDES (D1-2)
     if cfg['mode']:
         bridge['controllers']['mode'] = cfg['mode']
     seed = int(manifest['seed'])

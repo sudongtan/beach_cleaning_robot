@@ -117,7 +117,8 @@ def main():
     w0 = time.time()
     try:
         meta = json.loads(Path(a.stage + '.json').read_text())
-        bridge = yaml.safe_load(d1_stage.BRIDGE_YAML.read_text())
+        bridge = d1_stage.cc.load_bridge(d1_stage.BRIDGE_YAML)
+        res['bridge_overrides'] = bridge.get('overrides')
         bridge['controllers']['mode'] = meta['mode']
         manifest = yaml.safe_load(Path(meta['manifest']).read_text())
         sensors = yaml.safe_load((REPO / 'config' / 'sensors.yaml').read_text())
