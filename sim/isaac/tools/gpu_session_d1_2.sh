@@ -1,0 +1,93 @@
+#!/bin/bash
+# REQUIRES_GPU
+# GPU session D1-2 (notes/briefs/D1.md §8): the robot stands and walks the D0b / C.7 command sequence through
+# /cmd_vel_nav -> safety supervisor -> locomotion adapter -> controller in Isaac, like Gazebo's
+# d0_from_laptop/tools/c7_walk.sh (same stack, same bag topics, same summary script), plus the app's loop
+# timing (RTF 0.051 in D1-1). Restartable: markers in OUT/.done, log OUT/session.log.
+#
+#   cd /workspace/beach && BEACH_D0_LAPTOP_DIR=/workspace/d0_from_laptop bash sim/isaac/tools/gpu_session_d1_2.sh /workspace/d1_2
+#
+# Needs D1-1's host state: ROS + workspace (setup_ros_host.sh), the imported robot at /workspace/d1/robot_usd.
+set -uo pipefail
+OUT=${1:-/workspace/d1_2}
+REPO=${REPO:-/workspace/beach}
+WS=${WS:-/workspace/ros2_ws}
+L=${BEACH_D0_LAPTOP_DIR:-/workspace/d0_from_laptop}
+ROBOT_USD=${ROBOT_USD:-/workspace/d1/robot_usd}
+SEED=${SEED:-3}
+STEPS=${STEPS:-"0,0,0;0.2,0,0;0,0,0.3;0,0,0"}   # C.7: stand, 0.2 m/s, 0.3 rad/s, stop (5 s each)
+mkdir -p "$OUT/.done"
+exec > >(tee -a "$OUT/session.log") 2>&1
+
+stamp() { echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) $*"; }
+done_() { [ -f "$OUT/.done/$1" ]; }
+mark() { date -u +%Y-%m-%dT%H:%M:%SZ > "$OUT/.done/$1"; }
+ros() { set +u; source /opt/ros/jazzy/setup.bash && source "$WS/install/setup.bash"; set -u; }   # D1-1: setup.bash under -u
+
+stamp "D1-2 session start; repo $REPO; out $OUT; seed $SEED"
+
+if ! done_ build; then
+    stamp "step 1: rebuild the workspace (setup_ros_host.sh: finished steps skipped, build always runs)"
+    STATE=${SETUP_STATE:-/workspace/d1/setup_state} bash "$REPO/sim/isaac/tools/setup_ros_host.sh" "$REPO" "$WS" \
+        > "$OUT/build.log" 2>&1 && { tail -3 "$OUT/build.log"; mark build; } || { stamp "FAILED: build (see build.log)"; exit 1; }
+fi
+
+walk() {   # walk NAME: the C.7 stack on seed $SEED, bag, velocity steps, summary
+    local name=$1 d="$OUT/$1"
+    done_ "$name" && return 0
+    stamp "step: $name (seed $SEED, steps $STEPS)"
+    rm -rf "$d"; mkdir -p "$d"
+    ( ros
+      export ROS_DOMAIN_ID=72 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+      bash "$REPO/sim/isaac/tools/stop_sim.sh" > /dev/null 2>&1
+      cd "$REPO" && python3 sim/gazebo/load_scene.py --seed "$SEED" > "$d/scene.log" 2>&1
+      M="$REPO/sim/gazebo/worlds/generated/scene_${SEED}.manifest.yaml"
+      SAFETY=$(ros2 pkg prefix safety)/share/safety/config/safety.yaml
+      setsid bash -c "
+        ros2 launch bringup sim.launch.py sim:=isaac scene:=$M headless:=true publish_odom_tf:=false \
+            locomotion:=legubiao_robot_lab robot_usd:=$ROBOT_USD run_dir:=$d/run &
+        ros2 run localization ground_truth --ros-args -p use_sim_time:=true &
+        ros2 run mapping ground_truth --ros-args -p repo:=$REPO -p seed:=$SEED -p use_sim_time:=true &
+        ros2 run safety supervisor --ros-args --params-file $SAFETY -p use_sim_time:=true &
+        wait" > "$d/launch.log" 2>&1 &
+      t0=$SECONDS
+      for _ in $(seq 300); do grep -q "stand-up done" "$d/launch.log" && break; sleep 2; done
+      if ! grep -q "stand-up done" "$d/launch.log"; then
+          echo "no stand-up after $((SECONDS - t0)) s (see launch.log)"
+      else
+          echo "stand-up done after $((SECONDS - t0)) s wall"
+          CI=$(ros2 topic list | grep -m1 'control_input$' || echo /locomotion/control_input)
+          ros2 topic list > "$d/topics.txt"
+          setsid ros2 bag record -s mcap -o "$d/bag" --use-sim-time /clock /joint_states /imu /cmd_vel /cmd_vel_nav \
+              "$CI" /safety/state /sim/ground_truth/pose /tf /tf_static > "$d/bag.log" 2>&1 &
+          BAG=$!
+          sleep 4
+          timeout 3600 python3 "$REPO/sim/gazebo/tools/velocity_track_test.py" --steps "$STEPS" --step-s 5 \
+              > "$d/test.log" 2>&1
+          sleep 1
+          kill -INT -$BAG 2>/dev/null; for _ in $(seq 30); do kill -0 $BAG 2>/dev/null || break; sleep 1; done
+          kill -TERM -$BAG 2>/dev/null
+      fi
+      grep -h "FALL" "$d/launch.log" | head -3
+      bash "$REPO/sim/isaac/tools/stop_sim.sh" > "$d/stop.txt" 2>&1
+      [ -f "$d/bag/metadata.yaml" ] || ros2 bag reindex "$d/bag" > /dev/null 2>&1
+      [ -d "$d/bag" ] && python3 "$L/tools/c7_summary.py" "$REPO" "" "$SEED" "$d/bag" "$d/summary.yaml" > "$d/summary.log" 2>&1 )
+    tail -8 "$d/test.log" 2>/dev/null
+    python3 - "$d" <<'EOF'
+import json, sys
+d = sys.argv[1]
+try:
+    r = json.load(open(f'{d}/run/app/result.json'))
+    print('app: ok', r.get('ok'), 'sim_s', r.get('sim_s'), 'rtf', r.get('rtf'), 'loop_ms', r.get('loop_ms'))
+except Exception as e:
+    print('app result: none', e)
+EOF
+    [ -f "$d/summary.yaml" ] && { stamp "$name summary:"; grep -A4 -E "^(standing|walk_0.2|turn_0.3|stop):" "$d/summary.yaml"; mark "$name"; } \
+        || stamp "$name: no summary (not marked; see $d/launch.log, summary.log)"
+}
+walk "walk_seed${SEED}"
+
+stamp "tarball (download and look before any destroy)"
+tar -czf "$OUT.tgz" --exclude='*.usd' --exclude='*.usda' --exclude='bag' -C "$(dirname "$OUT")" "$(basename "$OUT")"
+ls -la "$OUT.tgz"
+stamp "done"

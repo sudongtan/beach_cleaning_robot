@@ -219,17 +219,27 @@ def main():
 
         w0 = time.time()
         last_status, steps = w0, 0
+        spent = {'spin': 0.0, 'physics': 0.0, 'bridge': 0.0}   # wall s per part of the loop (D1-1: RTF 0.051)
+        pc = time.perf_counter
         while STOP['signal'] is None and (a.max_sim_s is None or t_sim < a.max_sim_s):
+            t0 = pc()
             rclpy.spin_once(node, timeout_sec=0.0)
-            SimulationManager.step(steps=1)
+            t1 = pc()
+            SimulationManager.step(steps=1)        # physics + the in-process controller manager
+            t2 = pc()
             steps += 1
             t_sim = steps * dt
             loop.step(t_sim)
+            t3 = pc()
+            spent['spin'] += t1 - t0
+            spent['physics'] += t2 - t1
+            spent['bridge'] += t3 - t2
+            res['loop_ms'] = {k: round(1000.0 * v / steps, 3) for k, v in spent.items()}
             now = time.time()
             if now - last_status >= a.status_every_s:
                 rtf = t_sim / max(now - w0, 1e-9)
                 st = {'sim_t': round(t_sim, 3), 'wall_s': round(now - w0, 1), 'rtf': round(rtf, 4),
-                      'counts': loop.counts, 'held': sorted(world.held)}
+                      'loop_ms': res['loop_ms'], 'counts': loop.counts, 'held': sorted(world.held)}
                 (out / 'status.json').write_text(json.dumps(st))
                 log(f"sim {t_sim:.1f} s, RTF {rtf:.3f}, held {st['held']}")
                 last_status = now
