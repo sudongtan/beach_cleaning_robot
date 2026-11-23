@@ -191,3 +191,19 @@ then prefix the session command with `APT_MIRROR=http://mirrors.edge.kernel.org/
 f=ubuntu/pool/main/a/adwaita-icon-theme/adwaita-icon-theme_46.0-1_all.deb
 for m in http://archive.ubuntu.com http://mirrors.edge.kernel.org; do curl -s -o /dev/null -m 20 -w "$m %{speed_download}\n" $m/$f; done
 ```
+
+**The rest of D1 in one GPU session** (the user, 2026-11-23: all Mac work first; `notes/briefs/D1_questions.md` 13).
+Mac first: `pytest sim/isaac` and both container suites pass (`run_all.sh` in `beach-jazzy-test` incl. the host
+rehearsal; `run_full_rehearsal.sh` in `beach-jazzy-full`, built by `make_full_image.sh`). Upload as above (plus
+the rebuilt `results/d1/visual_check/visual_check.usda`), then on the host, in tmux, one after the other:
+```bash
+cd /workspace/beach
+# measure the Ubuntu mirror first (see above); set APT_MIRROR if archive.ubuntu.com is slow
+SKIP=pick_frames,pick_video,controllers_system BEACH_D0_LAPTOP_DIR=/workspace/d0_from_laptop \
+  bash sim/isaac/tools/gpu_session_d1.sh /workspace/d1        # setup, import, smoke, visual re-render, controllers (~25 min)
+BEACH_D0_LAPTOP_DIR=/workspace/d0_from_laptop bash sim/isaac/tools/gpu_session_d1_2.sh /workspace/d1_2   # walks x3 + attach (~1 h)
+bash sim/isaac/tools/gpu_session_d1_3.sh /workspace/d1_3       # full stack 101 + 3, parallel RTF 1-3 (~1.5-2 h)
+```
+Download `/workspace/d1.tgz`, `/workspace/d1_2.tgz`, `/workspace/d1_3.tgz`; look at the visual sheet; then the
+user decides about the instance. Each script is restartable (markers); a failed step is debugged on the Mac, not
+on the running instance, unless it takes minutes.

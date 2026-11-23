@@ -28,6 +28,7 @@ done
 
 if [ $# -lt 1 ]; then echo "usage: $0 OUT" >&2; exit 2; fi
 OUT=$(realpath -m "$1")
+SKIP=${SKIP:-}                                         # see "skipped by SKIP" below
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 ISAAC=${ISAAC_ROOT:-/isaac-sim}
 PY="$ISAAC/python.sh"
@@ -48,6 +49,9 @@ ok() { "$PY" -c "import json,sys; sys.exit(0 if json.load(open('$1')).get('ok') 
 field() { "$PY" -c "import json; d=json.load(open('$1')); print(d$2)" 2>/dev/null; }
 
 stamp "D1-1 session start; repo $REPO; laptop files $L; out $OUT"
+# SKIP: steps already settled, marked done up front (comma list of marker names), e.g. on a fresh instance
+# after D1-1: SKIP=pick_frames,pick_video,controllers_system (video recorded, system env known to fail)
+for s_ in ${SKIP//,/ }; do done_ "$s_" || { mark "$s_"; stamp "skipped by SKIP: $s_"; }; done
 
 if ! done_ host; then
     stamp "step 1: host facts"
