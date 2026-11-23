@@ -1,0 +1,137 @@
+"""sim_bridge_isaac config: bridge.yaml parses and matches Gazebo's rates and topics; the generated Isaac
+controller config keeps Gazebo's controllers and adds only the chain (D1 brief §7, decisions 2026-11-23)."""
+
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+import yaml
+
+REPO = Path(__file__).resolve().parents[3]
+PKG = REPO / 'packages' / 'sim_bridge_isaac'
+sys.path.insert(0, str(PKG))
+from sim_bridge_isaac import controllers_config as cc  # noqa: E402
+
+GZ = REPO / 'packages' / 'sim_bridge_gazebo'
+GAINS = REPO / 'packages' / 'beach_description' / 'config' / 'arm_gains.yaml'
+ARM = REPO / 'packages' / 'beach_description' / 'config' / 'arm_controllers.yaml'
+
+
+@pytest.fixture(scope='module')
+def bridge():
+    return cc.load(PKG / 'config' / 'bridge.yaml')
+
+
+@pytest.fixture(scope='module')
+def inputs():
+    return cc.load(GZ / 'config' / 'gazebo_controllers.yaml'), cc.load(ARM), cc.load(GAINS)
+
+
+def build(inputs, bridge, mode='chain', variant='custom'):
+    b = dict(bridge, controllers=dict(bridge['controllers'], mode=mode))
+    return cc.build(*inputs, b, variant=variant)
+
+
+def test_bridge_matches_gazebo(bridge):
+    xacro = (GZ / 'urdf' / 'beach_robot_gazebo.urdf.xacro').read_text()
+    assert f"<odom_publish_frequency>{bridge['ground_truth']['pose_hz']}</odom_publish_frequency>" in xacro
+    assert f"<odom_frame>{bridge['ground_truth']['pose_frame']}</odom_frame>" in xacro
+    assert f"<robot_base_frame>{bridge['ground_truth']['pose_child_frame']}</robot_base_frame>" in xacro
+    gz_cm = cc.load(GZ / 'config' / 'gazebo_controllers.yaml')['controller_manager']['ros__parameters']
+    assert bridge['controllers']['manager_update_hz'] == gz_cm['update_rate'] == bridge['physics_hz']
+    gt = (GZ / 'scripts' / 'ground_truth.py').read_text()
+    assert f"'objects_rate_hz', {float(bridge['ground_truth']['objects_hz'])}" in gt
+    assert f"'people_rate_hz', {float(bridge['ground_truth']['people_hz'])}" in gt
+    assert bridge['ground_truth']['item_poses_hz'] >= max(bridge['ground_truth']['objects_hz'],
+                                                          bridge['ground_truth']['people_hz'])
+    bench = cc.load(REPO / 'bench' / 'bench.yaml')['bench']
+    assert bridge['log']['startup_ok'] == bench['startup_ok']
+    assert bridge['log']['still_attached'] in bench['startup_fail']
+    assert bridge['physics_hz'] % bridge['clock']['throttled_hz'] == 0
+    assert bridge['camera']['enabled'] is False          # the ground-truth row (brief §3)
+
+
+def test_leg_controller_unchanged_but_prefix(inputs, bridge):
+    gz = inputs[0]
+    out = build(inputs, bridge)
+    leg, ref = out['rl_robot_lab_controller']['ros__parameters'], gz['rl_robot_lab_controller']['ros__parameters']
+    assert leg.pop('command_prefix') == bridge['controllers']['chain_name']
+    assert leg == ref
+    assert out['controller_manager']['ros__parameters']['rl_robot_lab_controller'] == \
+        gz['controller_manager']['ros__parameters']['rl_robot_lab_controller']
+    assert out['imu_sensor_broadcaster'] == gz['imu_sensor_broadcaster']
+
+
+@pytest.mark.parametrize('mode', ['chain', 'drive'])
+def test_arm_controllers(inputs, bridge, mode):
+    arm = inputs[1]
+    out = build(inputs, bridge, mode)
+    chain = bridge['controllers']['chain_name']
+    for name in ('arm_controller', 'gripper_controller'):
+        p, ref = dict(out[name]['ros__parameters']), arm[name]['ros__parameters']
+        if mode == 'chain':
+            assert p.pop('command_joints') == [f'{chain}/{j}' for j in ref['joints']]
+            assert p == ref                                    # JTC otherwise as Gazebo's
+        else:
+            assert p.pop('command_interfaces') == ['position']   # Isaac: one interface per joint
+            ref = dict(ref)
+            ref.pop('command_interfaces')
+            assert p == ref
+
+
+def test_chain_joints_and_gains(inputs, bridge):
+    gz, arm, gains = inputs
+    out = build(inputs, bridge, 'chain', 'custom')
+    p = out[bridge['controllers']['chain_name']]['ros__parameters']
+    legs = gz['rl_robot_lab_controller']['ros__parameters']['joints']
+    arm_j = arm['arm_controller']['ros__parameters']['joints'] + arm['gripper_controller']['ros__parameters']['joints']
+    assert p['joints'] == legs + arm_j
+    g = cc.arm_gains(gains, 'custom')
+    assert g['arm_wrist_angle'] == {'kp': 30.0, 'kd': 0.9}            # custom override
+    assert g['arm_waist'] == {'kp': 300.0, 'kd': 10.0}                # base value
+    for j, kp, kd in zip(p['joints'], p['kp_initial'], p['kd_initial']):
+        if j in legs:
+            assert (kp, kd) == (0.0, 0.0)          # Gazebo: legs' kp/kd have no initial_value
+        else:
+            assert (kp, kd) == (g[j]['kp'], g[j]['kd'])
+    stock = build(inputs, bridge, 'chain', 'stock')[bridge['controllers']['chain_name']]['ros__parameters']
+    assert stock['kp_initial'][p['joints'].index('arm_wrist_angle')] == 10.0
+
+
+def test_gazebo_urdf_arm_initial_values_are_arm_gains():
+    """The Gazebo hardware's arm kp/kd come from arm_gains.yaml (xacro initial_value): the chain's do too."""
+    xacro = (GZ / 'urdf' / 'beach_robot_gazebo.urdf.xacro').read_text()
+    assert "${arm_gains[name]['kp']}" in xacro and "${arm_gains[name]['kd']}" in xacro
+
+
+def test_spawn_order(bridge):
+    order = cc.spawn_order(bridge)
+    flat = [c for g in order for c in g]
+    assert flat.index(bridge['controllers']['chain_name']) < flat.index('rl_robot_lab_controller')
+    assert flat.index(bridge['controllers']['chain_name']) < flat.index('arm_controller')
+
+
+def test_unknown_locomotion_and_mode(inputs, bridge):
+    with pytest.raises(ValueError):
+        cc.build(*inputs, bridge, locomotion='legubiao')
+    with pytest.raises(ValueError):
+        build(inputs, bridge, mode='topic')
+
+
+def test_imu_overlay(inputs):
+    gz = inputs[0]
+    name = gz['imu_sensor_broadcaster']['ros__parameters']['sensor_name']
+    root = ET.fromstring(cc.imu_overlay_urdf('beach_robot', name))
+    sensor = root.find('ros2_control/sensor')
+    assert sensor.get('name') == name == gz['rl_robot_lab_controller']['ros__parameters']['imu_name']
+    names = [s.get('name') for s in sensor.findall('state_interface')]
+    assert sorted(names) == sorted(cc.IMU_INTERFACES)
+    assert set(gz['rl_robot_lab_controller']['ros__parameters']['imu_interfaces']) == set(names)
+
+
+def test_generated_yaml_round_trips(inputs, bridge, tmp_path):
+    out = build(inputs, bridge)
+    p = tmp_path / 'c.yaml'
+    p.write_text(yaml.safe_dump(out))
+    assert yaml.safe_load(p.read_text()) == out
