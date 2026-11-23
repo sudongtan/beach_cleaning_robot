@@ -57,3 +57,14 @@ def test_arrivals_takes_first_slow_sample_near_the_target():
              [4.0, 1.3, 0.0, 0.0, 0, 0, 'APPROACH a']]
     (r,) = approach_poses.arrivals(events, poses)
     assert r['t'] == 3.0 and math.isclose(r['forward_m'], 0.8) and r['left_m'] == 0.0
+
+
+def test_near_clip_keeps_a_box_reaching_behind_the_camera():
+    K = (467.2, 467.2, 319.5, 239.5)
+    # a 1 m long log from 0.5 m behind to 0.5 m in front of a camera at the origin facing +x
+    pts = dd.corners('driftwood', (1.0, 0.1, 0.1), 0.0, 0.0, 0.0)
+    assert dd.project(pts, (0.0, 0.0, 0.0), K, 640, 480) is None
+    b = dd.project(pts, (0.0, 0.0, 0.0), K, 640, 480, near_clip=True)
+    assert b is not None and b[3] == 479                          # runs off the lower edge
+    far = dd.corners('can_330', (0.07, 0.07, 0.12), 3.0, 0.0, 0.0)
+    assert dd.project(far, (0.0, 0.0, 0.0), K, 640, 480) == dd.project(far, (0.0, 0.0, 0.0), K, 640, 480, near_clip=True)

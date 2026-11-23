@@ -71,3 +71,6 @@ results/d0/dbg/
 results/d0/s[0-9]/
 results/d0/*/session.log
 results/c4/crops/
+
+# C3/C4 renders (symlink to /data/xd/c3c4; eval numbers go to results/c3c4_eval/)
+results/c3c4

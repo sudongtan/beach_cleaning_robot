@@ -166,21 +166,23 @@ def close_views(seed, objs, n, arrivals):
     return out
 
 
-def object_boxes(objs, cam, objects, prompts, K, w, h):
-    """Projected, filtered boxes of every object in a camera's view (the far rule: >= 40 % inside, >= 4 px)."""
+def object_boxes(objs, cam, objects, prompts, K, w, h, keep_all=False):
+    """Projected, filtered boxes of every object in a camera's view (the far rule: >= 40 % inside, >= 4 px,
+    not mostly covered by a nearer one). keep_all: every object with any part in the image, unfiltered
+    (what a candidate may legitimately sit on: far_eval's bare-sand test)."""
     boxes = []
     for o in objs:
         spec = objects[o['section']][o['model']]
-        size = ls.bbox(spec)
-        z0 = -o['bury'] * size[2]
-        b = project(corners(o['model'], size, o['x'], o['y'], o['yaw'], z0), cam, K, w, h)
-        if b is None or b[4] < 0.4 or b[2] - b[0] < 4 or b[3] - b[1] < 4:
+        sx, sy, sz = ls.bbox(spec)
+        visible = (sx, sy, sz * (1 - o['bury']))       # a half-buried item's box: the part above the sand
+        b = project(corners(o['model'], visible, o['x'], o['y'], o['yaw']), cam, K, w, h, near_clip=True)
+        if b is None or (not keep_all and (b[4] < 0.4 or b[2] - b[0] < 4 or b[3] - b[1] < 4)):
             continue
         u0, v0, u1, v1, _ = b
         boxes.append({'object': o['name'], 'model': o['model'], 'phrase': PHRASE[o['model']],
                       'group': prompts[PHRASE[o['model']]], 'box': [round(u0, 1), round(v0, 1), round(u1, 1), round(v1, 1)],
                       'distance_m': round(math.hypot(o['x'] - cam[0], o['y'] - cam[1]), 2), 'bury': o['bury']})
-    return drop_occluded(boxes)
+    return boxes if keep_all else drop_occluded(boxes)
 
 
 def target_label(o, objects, cam, base):
@@ -296,7 +298,8 @@ def seeded_set(a, out, objects, cam_cfg, prompts, K, w, h):
             np.savez_compressed(out / 'depth' / f'{stem}.npz', depth=depth)
             entry = {'image': f'images/{stem}.png', 'depth': f'depth/{stem}.npz', 'kind': kind, 'layout': seed,
                      'camera': [round(v, 4) for v in cam] + [CAM_H, round(PITCH, 4)],
-                     'boxes': object_boxes(objs, cam, objects, prompts, K, w, h)}
+                     'boxes': object_boxes(objs, cam, objects, prompts, K, w, h),
+                     'boxes_all': object_boxes(objs, cam, objects, prompts, K, w, h, keep_all=True)}
             if kind == 'close':
                 name, _, base = close[k - len(far)]
                 o = next(q for q in objs if q['name'] == name)
@@ -322,8 +325,24 @@ def corners(model, spec_bbox, x, y, yaw, z0=0.0):
     return np.array(pts)
 
 
-def project(pts, cam, K, w, h):
-    """World points -> pixel box (u0, v0, u1, v1, inside fraction) for a camera (x, y, yaw) at CAM_H."""
+def box_edges(pts, n=12):
+    """Points along the 12 edges of a box given by its 8 corners (corners() order)."""
+    t = np.linspace(0.0, 1.0, n)[:, None]
+    out = [pts]
+    for i in range(8):
+        for bit in (1, 2, 4):
+            j = i ^ bit
+            if j > i:
+                out.append(pts[i] + t * (pts[j] - pts[i]))
+    return np.concatenate(out)
+
+
+def project(pts, cam, K, w, h, near_clip=False):
+    """World points -> pixel box (u0, v0, u1, v1, inside fraction) for a camera (x, y, yaw) at CAM_H.
+    near_clip: a box reaching behind the camera keeps its part in front (corners() points are densified
+    along the edges first); off = such a box is dropped (the older sets)."""
+    if near_clip:
+        pts = box_edges(pts)
     cx, cy, cyaw = cam
     c, s = math.cos(cyaw), math.sin(cyaw)
     d = pts - np.array([cx, cy, CAM_H])
@@ -331,7 +350,12 @@ def project(pts, cam, K, w, h):
     cp, sp = math.cos(PITCH), math.sin(PITCH)
     xf = cp * fwd[:, 0] - sp * fwd[:, 2]                                                      # pitched down
     zf = sp * fwd[:, 0] + cp * fwd[:, 2]
-    if (xf < 0.1).any():
+    if near_clip:
+        front = xf >= 0.1
+        if front.sum() < 2:
+            return None
+        fwd, xf, zf = fwd[front], xf[front], zf[front]
+    elif (xf < 0.1).any():
         return None
     fx, fy, ppx, ppy = K
     u = ppx - fx * fwd[:, 1] / xf
