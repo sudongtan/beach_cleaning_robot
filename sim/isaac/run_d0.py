@@ -46,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / 'common'))
 import d0_runner  # noqa: E402
+import render_sync  # noqa: E402
 import robot_model  # noqa: E402
 import walk  # noqa: E402
 
@@ -55,7 +56,8 @@ def np_(a):
 
 
 class IsaacIO:
-    def __init__(self, stage, robot_root, body, links, items, physics_dt, frames_dir=None, camera=None):
+    def __init__(self, stage, robot_root, body, links, items, physics_dt, frames_dir=None, camera=None,
+                 render_sync_mode='none'):
         self.stage = stage
         self.art = Articulation(robot_root)
         self.body = RigidPrim(body)
@@ -66,6 +68,8 @@ class IsaacIO:
         self.n_steps = 0
         self.dof_names = list(self.art.dof_names)
         self.frames = None
+        self.sync = render_sync_mode if frames_dir else 'none'   # judged runs: D0's behaviour
+        self.sync_errors = 0
         if frames_dir and camera:
             self._frames_setup(frames_dir, camera)
 
@@ -119,6 +123,12 @@ class IsaacIO:
 
     def hold_item(self, name, xyz, wxyz):
         self.place_item(name, xyz, wxyz)
+        if self.sync in ('usd', 'both'):
+            try:                                   # the stage the renderer reads (render_sync.py)
+                render_sync.author_world_pose(self.stage, self.item_paths[name], xyz, wxyz)
+            except Exception:
+                self.sync_errors += 1
+                self.sync_error = traceback.format_exc()
 
     def set_item_collision(self, name, on):
         root = self.stage.GetPrimAtPath(self.item_paths[name])
@@ -148,7 +158,10 @@ class IsaacIO:
         UsdPhysics.RigidBodyAPI(prim).CreateKinematicEnabledAttr().Set(bool(on))
 
     def step(self, n):
-        SimulationManager.step(steps=int(n))
+        if self.sync in ('fabric', 'both'):
+            SimulationManager.step(steps=int(n), update_fabric=True)
+        else:
+            SimulationManager.step(steps=int(n))
         self.n_steps += int(n)
 
     def time(self):
@@ -183,6 +196,8 @@ def main():
     ap.add_argument('--cases', default='all', help='pick: all or comma-separated indices')
     ap.add_argument('--legs', choices=['policy', 'hold'], default='policy', help='pick: legs on the policy, or PD hold (diagnostic)')
     ap.add_argument('--held-collision', choices=['config', 'on', 'off'], default='config')
+    ap.add_argument('--render-sync', choices=render_sync.MODES, default=None,
+                    help='frames runs: how the held item reaches the renderer (default robot.yaml)')
     a, _ = ap.parse_known_args()
     out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -217,7 +232,9 @@ def main():
         app_utils.play()
         io = IsaacIO(stage, robot_root, body, {r['gripper_link']: grip}, items, dt,
                      out / 'frames' if a.frames else None,
-                     '/World/Cameras/view_' + ('pick' if a.mode == 'pick' else 'walk'))
+                     '/World/Cameras/view_' + ('pick' if a.mode == 'pick' else 'walk'),
+                     render_sync_mode=a.render_sync or cfg['capture'].get('render_sync', 'none'))
+        res['render_sync'] = io.sync
         io.step(1)
         res['dof_names'] = io.dof_names
         try:
@@ -265,6 +282,8 @@ def main():
         res['sim_s'] = round(io.time(), 3)
         if a.frames:
             res['frames'] = 'ok' if io.frames is not None else getattr(io, 'frames_error', 'stopped after errors')
+            res['render_sync_errors'] = io.sync_errors
+            res['render_sync_last_error'] = getattr(io, 'sync_error', None)
             try:
                 io.frames.orchestrator.wait_until_complete()
             except Exception:

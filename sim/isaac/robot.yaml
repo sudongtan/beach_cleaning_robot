@@ -87,4 +87,7 @@ pick:
 
 capture:
   every_s: 0.5                   # frame interval for the walk / pick image sequences
+  # frames runs only: how a teleported kinematic held item reaches the renderer (render_sync.py,
+  # D0 "Open"): usd | fabric | both | none (D0's behaviour: the item wasn't drawn in the jaws)
+  render_sync: both
   resolution: [640, 480]
