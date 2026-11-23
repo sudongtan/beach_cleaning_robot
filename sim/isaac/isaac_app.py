@@ -164,6 +164,8 @@ def main():
 
         dt = 1.0 / float(bridge['physics_hz'])
         SimulationManager.set_physics_dt(dt)            # before play (6.2 raises while playing; D0)
+        import isaac_settings                           # D1-2: no PhysX -> USD write-back (bridge.yaml physics)
+        res['carb_physics'] = isaac_settings.apply(bridge.get('physics', {}))
         if not rclpy.ok():
             try:   # rclpy's own SIGINT handler would shut the context down before result.json is written
                 from rclpy.signals import SignalHandlerOptions

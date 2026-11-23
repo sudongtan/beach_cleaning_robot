@@ -144,3 +144,16 @@ def test_attach_startup_timeout_covers_isaac_startup(bridge):
     assert float(bridge['attach']['startup_timeout_s']) >= 180.0
     launch = (PKG / 'launch' / 'isaac.launch.py').read_text()
     assert "'timeout_s': float(att['startup_timeout_s'])" in launch
+
+
+def test_physics_backend_settings(bridge):
+    """D1-2 physics_bench.py on seed 3 (ms per step at 1 kHz): as is 18.6, CPU 6.9, no USD write-back 8.9,
+    both 3.0. bridge.yaml picks CPU dynamics without write-back; the app turns the carb flags off."""
+    ph = bridge['physics']
+    assert ph['gpu_dynamics'] is False and ph['usd_writeback'] is False
+    sys.path.insert(0, str(REPO / 'sim' / 'isaac'))
+    import isaac_settings
+    assert isaac_settings.carb_settings(ph) == {
+        '/physics/updateToUsd': False, '/physics/updateVelocitiesToUsd': False,
+        '/physics/updateParticlesToUsd': False, '/physics/updateForceSensorsToUsd': False}
+    assert isaac_settings.carb_settings(dict(ph, usd_writeback=True)) == {}

@@ -61,6 +61,9 @@ def test_build(tmp_path, urdf, mode):
     # physics rate = bridge.yaml
     ps = stage.GetPrimAtPath('/World/PhysicsScene')
     assert ps.GetAttribute('physxScene:timeStepsPerSecond').Get() == meta['physics_hz'] == 1000
+    # D1-2: CPU dynamics + MBP (GPU dynamics cost ~12 ms per step on this small scene: physics_bench.py)
+    assert ps.GetAttribute('physxScene:enableGPUDynamics').Get() is False
+    assert ps.GetAttribute('physxScene:broadphaseType').Get() == 'MBP'
     # drives: zero gains on every chained joint; mode drive: arm + fingers keep position gains
     for n in meta['chained_joints']:
         p = stage.GetPrimAtPath(f'/World/Robot/Physics/{n}')

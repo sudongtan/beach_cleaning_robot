@@ -45,6 +45,10 @@ def standin_robot(path, urdf):
     stage.GetRootLayer().Save()
 
 
+def order_of(calls, name):
+    return [c[0] for c in calls['calls']].index(name)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--laptop', required=True)
@@ -101,6 +105,9 @@ def main():
     check('loop timing per part', set(res.get('loop_ms') or {}) == {'spin', 'physics', 'bridge'}, str(res.get('loop_ms')))
     check('sim time 2 s', abs(res.get('sim_s', 0) - 2.0) < 1e-6, str(res.get('sim_s')))
     calls = json.loads((out / 'stub_calls.json').read_text())
+    sets = {c[1]: c[2] for c in calls['calls'] if c[0] == 'carb.set'}
+    check('no PhysX -> USD write-back (D1-2)', sets.get('/physics/updateToUsd') is False, str(sets))
+    check('carb set before play', order_of(calls, 'carb.set') < order_of(calls, 'play'))
     setup = [c for c in calls['calls'] if c[0] == 'Ros2ControlManager.setup']
     check('controller manager set up once', len(setup) == 1, str(setup))
     if setup:

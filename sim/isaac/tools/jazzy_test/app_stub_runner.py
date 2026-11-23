@@ -131,8 +131,17 @@ class Timeline:
         CALLS.append(['timeline.pause'])
 
 
+class _Settings:                       # carb.settings: records what the app sets (isaac_settings, D1-2)
+    def set(self, key, value):
+        CALLS.append(['carb.set', key, value])
+
+    def get(self, key):
+        return None
+
+
 def install():
     mod('isaacsim', SimulationApp=SimulationApp)
+    mod('carb', settings=mod('carb.settings', get_settings=lambda s=_Settings(): s))
     mod('isaacsim.core')
     mod('isaacsim.core.experimental')
     mod('isaacsim.core.experimental.utils')

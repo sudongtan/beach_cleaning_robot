@@ -3,6 +3,9 @@
 # "Gazebo:" = what sim_bridge_gazebo does; Isaac must produce the same topics, types and frames.
 
 physics_hz: 1000                 # Gazebo: max_step_size 0.001. Fallback if too slow: 200 x substeps (log it)
+physics:                         # D1-2 (sim/isaac/physics_bench.py: ms per step 18.6 as is -> 3.0 with both)
+  gpu_dynamics: false            # CPU dynamics + MBP broadphase (GPU dynamics: ~12 ms fixed cost per step here)
+  usd_writeback: false           # no PhysX -> USD transform / velocity write-back (the app reads tensors)
 
 clock:
   topic: /clock                  # every physics step (Gazebo: 1 kHz, ros_gz_bridge)

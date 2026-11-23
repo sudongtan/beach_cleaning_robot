@@ -81,6 +81,15 @@ def set_physics_rate(stage, hz):
     prim.CreateAttribute('physxScene:timeStepsPerSecond', Sdf.ValueTypeNames.UInt).Set(int(hz))
 
 
+def set_physics_backend(stage, gpu_dynamics):
+    """GPU or CPU dynamics on /World/PhysicsScene (GPU broadphase with GPU dynamics, MBP without). D1-2: for
+    one small robot CPU dynamics is ~3x cheaper per step (physics_bench.py)."""
+    prim = stage.GetPrimAtPath('/World/PhysicsScene')
+    prim.AddAppliedSchema('PhysxSceneAPI')
+    prim.CreateAttribute('physxScene:enableGPUDynamics', Sdf.ValueTypeNames.Bool).Set(bool(gpu_dynamics))
+    prim.CreateAttribute('physxScene:broadphaseType', Sdf.ValueTypeNames.Token).Set('GPU' if gpu_dynamics else 'MBP')
+
+
 def compose(scene_usda, robot_usd, out, spawn, physics_hz, pick_items=(), objects=None, view=None, terrain=None):
     out = Path(out)
     # the robot's real file: a link without an extension can't be opened, and its relative payloads

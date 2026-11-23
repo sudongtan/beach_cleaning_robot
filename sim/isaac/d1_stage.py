@@ -69,6 +69,7 @@ def build(seed, robot_usd, manifest_path, out, bridge=None, mode=None, urdf=None
     compose.compose(scene_usda, robot_usd, out, (sp['x'], sp['y'], sp['z'], sp['yaw']), bridge['physics_hz'])
 
     stage = Usd.Stage.Open(str(out))
+    compose.set_physics_backend(stage, bridge.get('physics', {}).get('gpu_dynamics', True))
     ctrl = controller_config(bridge, manifest.get('variant', 'custom'))
     chained = ctrl[bridge['controllers']['chain_name']]['ros__parameters']['joints']
     drives = bridge_stage.chain_drives(stage, urdf, chained)
