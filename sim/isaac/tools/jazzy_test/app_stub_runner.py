@@ -143,6 +143,8 @@ def install():
     mod('isaacsim.core.simulation_manager', SimulationManager=SimulationManager)
     mod('isaacsim.ros2')
     mod('isaacsim.ros2.control', Ros2ControlManager=Ros2ControlManager)
+    sys.modules['isaacsim.ros2.control'].urdf_synth = mod(   # 6.2's module that isaac_app patches (urdf_prune, D1-1)
+        'isaacsim.ros2.control.urdf_synth', _prune_to_control_tree=lambda root, names: None)
     mod('isaacsim.ros2.control.bindings')
     mod('isaacsim.ros2.control.bindings._isaacsim_ros2_control', is_ready=lambda: True)
     mod('isaacsim.sensors')

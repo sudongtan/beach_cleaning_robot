@@ -29,6 +29,7 @@ attach:
   command_topic: /sim/isaac/attach_cmd    # std_msgs/String "attach <id>" | "detach <id>"
   state_topic: /sim/isaac/attach_state    # std_msgs/String "<id> attached" | "<id> detached", latched
   confirm_timeout_s: 3.0                  # Gazebo attach_server CONFIRM_TIMEOUT_S
+  startup_timeout_s: 240.0                # startup handshake (Gazebo 60 s); Isaac needs ~55-60 s for its two Kit launches (D1-1), more on a cold host
   held_collides: false                    # D0c: a kinematic held item with colliders shoves the robot over
 
 imu:

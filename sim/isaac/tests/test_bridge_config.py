@@ -135,3 +135,12 @@ def test_generated_yaml_round_trips(inputs, bridge, tmp_path):
     p = tmp_path / 'c.yaml'
     p.write_text(yaml.safe_dump(out))
     assert yaml.safe_load(p.read_text()) == out
+
+
+def test_attach_startup_timeout_covers_isaac_startup(bridge):
+    """GPU D1-1: the attach server gave up after Gazebo's 60 s one second before the Isaac app was ready
+    (stage build + app start: two Kit launches, ~55-60 s on a warm host), so physics never stepped and
+    every controller activation timed out. The limit is Isaac's, in bridge.yaml, and the launch passes it."""
+    assert float(bridge['attach']['startup_timeout_s']) >= 180.0
+    launch = (PKG / 'launch' / 'isaac.launch.py').read_text()
+    assert "'timeout_s': float(att['startup_timeout_s'])" in launch

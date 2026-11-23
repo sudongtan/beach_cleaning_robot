@@ -97,6 +97,7 @@ def main():
     check('app exited', app.poll() is not None, f'rc {app.poll()}')
     res = json.loads((out / 'result.json').read_text()) if (out / 'result.json').is_file() else {}
     check('result ok', res.get('ok') is True, res.get('exception', '')[-400:] if res else 'no result.json')
+    check('our URDF pruning installed (D1-1)', res.get('urdf_prune') == 'sim/isaac/urdf_prune.py', str(res.get('urdf_prune')))
     check('sim time 2 s', abs(res.get('sim_s', 0) - 2.0) < 1e-6, str(res.get('sim_s')))
     calls = json.loads((out / 'stub_calls.json').read_text())
     setup = [c for c in calls['calls'] if c[0] == 'Ros2ControlManager.setup']
