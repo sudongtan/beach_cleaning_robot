@@ -1,0 +1,6 @@
+<library path="isaac_pd_chain">
+  <class name="sim_bridge_isaac/IsaacPdChain" type="sim_bridge_isaac::IsaacPdChain"
+         base_class_type="controller_interface::ChainableControllerInterface">
+    <description>Chainable joint PD (Gazebo's hybrid effort+kp+kd formula) on Isaac Sim's effort interfaces.</description>
+  </class>
+</library>

@@ -1,0 +1,25 @@
+# chain_test.py: isaac_pd_chain + a legubiao stand-in (five prefixed interfaces) + a chained JTC
+controller_manager:
+  ros__parameters:
+    update_rate: 1000
+    joint_state_broadcaster: {type: joint_state_broadcaster/JointStateBroadcaster}
+    isaac_pd_chain: {type: sim_bridge_isaac/IsaacPdChain}
+    leg_standin: {type: forward_command_controller/MultiInterfaceForwardCommandController}
+    arm_controller: {type: joint_trajectory_controller/JointTrajectoryController}
+isaac_pd_chain:
+  ros__parameters:
+    joints: [FR_hip_joint, arm_waist]
+    kp_initial: [0.0, 300.0]
+    kd_initial: [0.0, 10.0]
+leg_standin:
+  ros__parameters:
+    # what legubiao claims with command_prefix: isaac_pd_chain (<prefix>/<joint>/<type>)
+    joint: isaac_pd_chain/FR_hip_joint
+    interface_names: [effort, position, velocity, kp, kd]
+arm_controller:
+  ros__parameters:
+    joints: [arm_waist]
+    command_joints: [isaac_pd_chain/arm_waist]
+    command_interfaces: [position, velocity]
+    state_interfaces: [position, velocity]
+    allow_nonzero_velocity_at_trajectory_end: false

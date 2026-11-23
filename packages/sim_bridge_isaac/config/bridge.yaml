@@ -1,0 +1,61 @@
+# sim_bridge_isaac settings (D1, notes/briefs/D1.md §3). Read by the Isaac app (sim/isaac/isaac_app.py),
+# the ROS-side nodes and the tests (sim_bridge_isaac/bridge_config.py validates it). Never hard-code these.
+# "Gazebo:" = what sim_bridge_gazebo does; Isaac must produce the same topics, types and frames.
+
+physics_hz: 1000                 # Gazebo: max_step_size 0.001. Fallback if too slow: 200 x substeps (log it)
+
+clock:
+  topic: /clock                  # every physics step (Gazebo: 1 kHz, ros_gz_bridge)
+  throttled_topic: /sim/clock_throttled   # all our nodes and Nav2 (Gazebo: clock_throttle, 100 Hz)
+  throttled_hz: 100
+
+ground_truth:
+  pose_topic: /sim/ground_truth/pose      # nav_msgs/Odometry (Gazebo: OdometryPublisher)
+  pose_hz: 50                             # Gazebo: odom_publish_frequency 50
+  pose_frame: map                         # header.frame_id (the scene frame = map)
+  pose_child_frame: base_link             # child_frame_id; twist in this frame, as Gazebo's
+  objects_hz: 10                          # /sim/ground_truth/objects (Gazebo ground_truth.py default)
+  people_hz: 20                           # /people, /sim/ground_truth/people (same)
+  # Isaac app -> ROS side: every item's world pose, as tf2_msgs/TFMessage (child_frame_id = object id,
+  # header.frame_id = map, stamp = sim time). Raw topic under /sim/isaac/, read only by isaac_ground_truth.
+  item_poses_topic: /sim/isaac/item_poses
+  item_poses_hz: 20                       # >= objects_hz and people_hz
+
+attach:
+  # Isaac app <-> isaac_attach_server (Gazebo: one gz topic per item for attach / detach / state)
+  command_topic: /sim/isaac/attach_cmd    # std_msgs/String "attach <id>" | "detach <id>"
+  state_topic: /sim/isaac/attach_state    # std_msgs/String "<id> attached" | "<id> detached", latched
+  confirm_timeout_s: 3.0                  # Gazebo attach_server CONFIRM_TIMEOUT_S
+  held_collides: false                    # D0c: a kinematic held item with colliders shoves the robot over
+
+imu:
+  topic: /imu                             # localization (Gazebo: nav_imu, noise from config/sensors.yaml)
+  frame: imu_link
+  prim_name: imu_sensor                   # IsaacImuSensor under imu_link; = the controller's sensor name
+gnss:
+  raw_topic: /gnss/fix                    # isaac_gnss: ground truth + sensors.yaml noise, covariance filled
+  frame: gnss_link
+
+camera:
+  enabled: false                          # the ground-truth row: camera:=off (brief §3); D2 turns it on
+  rgb_topic: /camera/rgb
+  depth_topic: /camera/depth
+  info_topic: /camera/info
+  frame: camera_optical_frame
+
+person:
+  prim: /World/People/person              # kinematic capsule, no collisions (Gazebo: the actor has none)
+  radius_m: 0.25
+  height_m: 1.75
+
+controllers:
+  # chain: legs + arm + fingers through isaac_pd_chain (Gazebo's hybrid PD at 1 kHz; decisions 2026-11-23)
+  # drive: the arm and fingers on USD position drives with position-only JTCs (fallback); legs chained
+  mode: chain
+  manager_update_hz: 1000                 # Gazebo: update_rate 1000; capped at physics_hz by Isaac
+  chain_name: isaac_pd_chain
+
+log:
+  # lines the bench reads in the launch log (bench.yaml startup_ok / startup_fail); keep them
+  startup_ok: stand-up done               # printed by the locomotion adapter, not the bridge
+  still_attached: still attached          # isaac_attach_server prints it if a startup detach fails
