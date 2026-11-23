@@ -5,6 +5,7 @@ import os
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 rclpy = pytest.importorskip('rclpy')
@@ -17,11 +18,15 @@ from nav_msgs.msg import Odometry  # noqa: E402
 from rclpy.executors import SingleThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
 from tf2_ros import StaticTransformBroadcaster  # noqa: E402
+from sensor_msgs.msg import Image  # noqa: E402
 from vision_msgs.msg import Detection3D, Detection3DArray, ObjectHypothesisWithPose  # noqa: E402
 
 from beach_interfaces.srv import ClassifyItem  # noqa: E402
 from perception.ground_truth_classifier import GroundTruthClassifier  # noqa: E402
 from perception.ground_truth_detector import GroundTruthDetector  # noqa: E402
+from perception import config as perception_config  # noqa: E402
+from perception.material_classifier import MaterialClassifier  # noqa: E402
+from perception.material_logic import NearestCentroids, color_features  # noqa: E402
 
 REPO = str(Path(__file__).resolve().parents[3])
 
@@ -135,3 +140,46 @@ def test_classifier_uses_the_object_at_the_gripper(ros):
     assert (r.bin_id, r.confidence) == ('residual', 0.0)
     r = classify(gt([('distractor_02', 'shell', (1.0, 1.05, 0.25))]))
     assert (r.material, r.bin_id) == ('distractor', '')
+
+
+def rgb_image(rgb):
+    msg = Image(width=8, height=8, encoding='rgb8', step=24)
+    msg.data = bytes(rgb) * 64
+    return msg
+
+
+def test_own_material_classifier_sorts_the_camera_image(ros, tmp_path, monkeypatch):
+    colours = {'pet': (40, 90, 230), 'metal': (230, 40, 40), 'glass': (40, 230, 60), 'residual': (90, 80, 70)}
+    X, y = [], []
+    for m, c in colours.items():
+        for shift in (-8, 0, 8):
+            X.append(color_features(np.full((8, 8, 3), np.clip(np.array(c) + shift, 0, 255), np.uint8)))
+            y.append(m)
+    path = tmp_path / 'own.npz'
+    NearestCentroids.fit(X, y, sorted(colours)).save(path)
+    real_load = perception_config.load
+
+    def load(repo):
+        cfg = real_load(repo)
+        cfg['perception']['material_classifier']['own']['model'] = str(path)
+        return cfg
+    monkeypatch.setattr(perception_config, 'load', load)
+    cls = MaterialClassifier(parameter_overrides=[Parameter('repo', value=REPO), Parameter('mode', value='own')])
+    fake = rclpy.create_node('fake')
+    client = fake.create_client(ClassifyItem, '/classify')
+    ex = SingleThreadedExecutor()
+    ex.add_node(cls)
+    ex.add_node(fake)
+    assert client.wait_for_service(timeout_sec=3.0)
+
+    def classify(image):
+        fut = client.call_async(ClassifyItem.Request(image=image))
+        assert spin_until(ex, fut.done)
+        return fut.result()
+
+    r = classify(rgb_image(colours['metal']))
+    assert (r.material, r.recyclable, r.bin_id) == ('metal', True, 'recyclable') and r.confidence > 0.6
+    r = classify(rgb_image(colours['residual']))
+    assert (r.material, r.recyclable, r.bin_id) == ('residual', False, 'residual')
+    r = classify(Image())                                                  # no camera image yet
+    assert (r.material, r.bin_id, r.confidence) == ('', 'residual', 0.0)

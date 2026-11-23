@@ -40,3 +40,18 @@ perception:
     min_height_m: 0.015           # flattest item ~2 cm (cigarette pack), depth noise 1 cm: calibrate on data
     ransac_iterations: 100
     ransac_tol_m: 0.01
+  material_classifier:            # classifier:=clip | own (C5, was C4): close-up of the held item, one of 4 materials
+    # Image fractions around the item in the show pose: every item box of the C4 crop set is inside (u 128-500, v 243-479 px).
+    crop: {u: [0.18, 0.80], v: [0.48, 1.0]}
+    contamination_limit: 0.10     # offline check of training/material_eval.py (brief C4)
+    clip:
+      model: MobileCLIP-S2        # OpenCLIP names; licence and candidates: notes/logs/C1-C4.md, C4
+      pretrained: datacompdr
+      threads: 2
+      prompts:                    # a mean over each list (first guesses, to compare on the crop set)
+        pet: ['a photo of a clear plastic bottle', 'a photo of a plastic drink bottle']
+        metal: ['a photo of an aluminium drink can', 'a photo of a metal food tin']
+        glass: ['a photo of a glass bottle', 'a photo of a glass jar']
+        residual: ['a photo of a cigarette pack', 'a photo of a food wrapper', 'a photo of dirty waste']
+    own:
+      model: models/material_own.npz  # training/material_eval.py --save (not in git, like the other weights)

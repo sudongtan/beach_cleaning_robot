@@ -22,6 +22,7 @@ setup(
             'ground_truth_detector = perception.ground_truth_detector:main',
             'ground_truth_classifier = perception.ground_truth_classifier:main',
             'yoloe_detector = perception.yoloe_detector:main',
+            'material_classifier = perception.material_classifier:main',
         ],
     },
 )

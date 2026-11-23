@@ -9,6 +9,7 @@ log/
 training/runs/
 *.pt
 *.onnx
+models/
 results/plots/*.tmp
 
 notes/
@@ -69,3 +70,4 @@ results/d0/video_check/
 results/d0/dbg/
 results/d0/s[0-9]/
 results/d0/*/session.log
+results/c4/crops/

@@ -97,3 +97,7 @@ break cv_bridge and scipy and are removed from the venv.
 Runtime downloads (into `models/`, git-ignored; `perception/tools/export_yoloe.py`): `yoloe-26s-seg.pt`,
 `mobileclip2_b.ts` (242 MB, MobileCLIP2 text encoder), from the Ultralytics assets releases.
 Dockerfile: not present in the repo yet (the brief's note); these steps are the recipe for one.
+
+## Perception venv additions (C5, was C4)
+
+- `open_clip_torch` 4.2.1 (MIT), pulls `timm` 1.0.31 (Apache-2.0), in `~/venvs/beach_perception`; the Dockerfile doesn't exist yet. Model `MobileCLIP-S2`, tag `datacompdr`: weights under Apple's `apple-ascl` licence (see `docs/` when C5 is merged).

@@ -29,7 +29,10 @@ IMPLEMENTATIONS = {
     'perception': {'ground_truth': ('perception', 'ground_truth_detector'),
                    # C3: camera detector in the perception venv (ultralytics, openvino)
                    'yoloe': ('perception', 'yoloe_detector', {'mode': 'yoloe'}, 'venv')},
-    'classifier': {'ground_truth': ('perception', 'ground_truth_classifier')},
+    'classifier': {'ground_truth': ('perception', 'ground_truth_classifier'),
+                   # C5 (was C4): camera classifiers (clip needs open_clip from the perception venv)
+                   'clip': ('perception', 'material_classifier', {'mode': 'clip'}, 'venv'),
+                   'own': ('perception', 'material_classifier', {'mode': 'own'})},
 }
 NAVIGATION = ('nav2',)
 GRASP_MODES = ('attach',)          # physics: not implemented yet (decisions 2026-10-30)
