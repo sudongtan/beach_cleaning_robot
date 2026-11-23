@@ -70,7 +70,8 @@ class BridgeLoop:
         self.pub_state = node.create_publisher(String, bridge['attach']['state_topic'], latched)
         node.create_subscription(String, bridge['attach']['command_topic'], self.on_command, 10)
         self.sched = {'clock_thr': Schedule(c['throttled_hz']), 'pose': Schedule(gt['pose_hz']),
-                      'items': Schedule(gt['item_poses_hz']), 'imu': Schedule(sensors['imu']['rate_hz'])}
+                      'items': Schedule(gt['item_poses_hz']), 'imu': Schedule(sensors['imu']['rate_hz']),
+                      'person': Schedule(gt['people_hz'])}     # the stand-in is visual only: no 1 kHz USD writes
         self.imu_noise = ImuNoise(sensors['imu'], noise_seed)
         self.person = Timeline(manifest['person']) if manifest.get('person') else None
         self.states = ap.ItemStates(manifest['attach_items'])
@@ -106,7 +107,7 @@ class BridgeLoop:
         st = stamp(M['Time'], t)
         self.handle_commands()
         self.world.follow()
-        if self.person is not None:
+        if self.person is not None and self.sched['person'].due(t):
             self.world.set_person(*self.person.pose(t))
         if self.pub_clock is not None:
             self.pub_clock.publish(M['Clock'](clock=st))
