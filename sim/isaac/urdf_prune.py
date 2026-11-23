@@ -11,8 +11,9 @@ them as reached, and the two fixed joints into them were removed: three roots, U
 
 Same contract as Isaac's: keep the tree that holds every ros2_control joint and drop the rest (the
 exporter's world link + floating_base joint for a floating-base robot); leave the URDF unchanged when
-some control joint can't be reached. The difference: each root is found by climbing from a control
-joint's parent through every non-floating joint to the top, so fixed mounts between actuated chains stay.
+some control joint can't be reached. The differences: each root is found by climbing from a control
+joint's parent through every non-floating joint to the top, so fixed mounts between actuated chains stay; and reachability is per joint element, not name (our
+URDF's own `floating_base`, a fixed base -> trunk joint, shares its name with the exporter's world joint).
 """
 
 from collections import deque
@@ -51,7 +52,7 @@ def prune_to_control_tree(root, control_joint_names):
         if p not in roots:
             roots.append(p)
 
-    reachable_links, reachable_joints = set(roots), set()
+    reachable_links, reachable_joints = set(roots), set()      # joints by element: names can repeat (D1-1)
     queue = deque(roots)
     while queue:
         link = queue.popleft()
@@ -60,14 +61,13 @@ def prune_to_control_tree(root, control_joint_names):
             if c is None or c in reachable_links:
                 continue
             reachable_links.add(c)
-            if j.get('name'):
-                reachable_joints.add(j.get('name'))
+            reachable_joints.add(id(j))
             queue.append(c)
 
-    if any(j.get('name') not in reachable_joints for j in control):
+    if any(id(j) not in reachable_joints for j in control):
         return
     for j in joints:
-        if j.get('name') not in reachable_joints:
+        if id(j) not in reachable_joints:
             root.remove(j)
     for link in list(root.findall('link')):
         if link.get('name') not in reachable_links:

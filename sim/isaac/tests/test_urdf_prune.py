@@ -93,3 +93,15 @@ def test_install_swaps_the_module_function():
     assert mod._prune_to_control_tree is up.prune_to_control_tree and old is not None
     with pytest.raises(AttributeError):
         up.install(types.SimpleNamespace())
+
+
+def test_duplicate_joint_name_world_joint_removed():
+    """GPU D1-1 second run: our URDF has its own `floating_base` joint and Isaac's exporter adds another
+    (world -> root); reachability by name kept both ("joint 'floating_base' is not unique")."""
+    joints = [('floating_base', 'floating', 'world', 'base_link'), ('floating_base', 'fixed', 'base_link', 'base'),
+              ('j1', 'revolute', 'base', 'l1')]
+    r = _urdf(joints)
+    up.prune_to_control_tree(r, ['j1'])
+    kept = [(j.get('name'), j.find('parent').get('link')) for j in r.findall('joint')]
+    assert kept == [('floating_base', 'base_link'), ('j1', 'base')]
+    assert _roots(r) == ['base_link']
