@@ -15,6 +15,7 @@ if [ -d /laptop ]; then
   rm -rf /tmp/repo && cp -r /src /tmp/repo
   (cd /tmp/repo && ROS_DOMAIN_ID=13 python3 sim/isaac/tools/jazzy_test/check_app_stub.py --laptop /laptop | grep -E 'TEST|FAIL')
   ROS_DOMAIN_ID=14 bash /ws/src/beach/sim/isaac/tools/jazzy_test/run_launch_test.sh | grep -E 'TEST|FAIL'
+  bash /ws/src/beach/sim/isaac/tools/jazzy_test/run_rehearsal_test.sh | grep -E 'TEST|FAIL'   # ~10 min: the host rehearsal (D1-2)
 else
-  echo 'APP STUB TEST, LAUNCH TEST: SKIPPED (mount ~/d0_from_laptop at /laptop)'
+  echo 'APP STUB TEST, LAUNCH TEST, REHEARSAL TEST: SKIPPED (mount ~/d0_from_laptop at /laptop)'
 fi

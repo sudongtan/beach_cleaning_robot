@@ -11,6 +11,10 @@ tar -C /src --exclude=./.git --exclude=./.git-private --exclude=./results --excl
   | tar -C "$WS/src/beach" -xf -
 cp -r /deps/quadruped_ros2_control/go2_description "$WS/src/"
 cp -r /deps/interbotix_ros_manipulators/interbotix_ros_xsarms/interbotix_xsarm_descriptions "$WS/src/"
+cp -r /deps/quadruped_ros2_control/commands/control_input_msgs "$WS/src/" 2>/dev/null || true   # locomotion adapter
 cd "$WS"
-colcon build --event-handlers console_direct- --cmake-args -DBUILD_TESTING=ON \
-  --packages-up-to beach_interfaces sim_bridge_isaac beach_description sim_bridge_gazebo 2>&1 | tail -25
+# --symlink-install like the GPU host (setup_ros_host.sh): D1-1 bug 4 (scripts without +x) only shows with it.
+# bringup + locomotion + safety + localization + mapping: the D1-2 walk stack for the host rehearsal.
+colcon build --symlink-install --event-handlers console_direct- --cmake-args -DBUILD_TESTING=ON \
+  --packages-up-to beach_interfaces sim_bridge_isaac beach_description sim_bridge_gazebo \
+  control_input_msgs locomotion bringup safety localization mapping 2>&1 | tail -25

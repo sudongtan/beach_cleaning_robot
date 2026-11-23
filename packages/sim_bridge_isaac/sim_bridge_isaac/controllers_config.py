@@ -50,7 +50,8 @@ def load_bridge(path):
     if raw:
         over = json.loads(raw)
         _merge(b, over)
-        b['overrides'] = over
+        if over:
+            b['overrides'] = over
     return b
 
 

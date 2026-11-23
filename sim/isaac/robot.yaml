@@ -71,6 +71,20 @@ walk:
     speed_rel_tol: 0.30          # mean speed / yaw rate vs Gazebo's
     fall_tilt_deg: 30.0          # Gazebo adapter's fall_tilt_deg
 
+attach_check:
+  # D1-2 (sim/isaac/tools/attach_check.py): walk to the nearest trash item through /cmd_vel_nav, then
+  # sim/gazebo/tools/attach_test.py (ground_front, /sim/attach, lift, over both compartments, /sim/detach
+  # over the recyclable one). Pass rules on its RESULT line (A1 task 7 + D0c's end state).
+  reach_m: 0.48                  # item ahead of base_link at ground_front (D0c pick spot x)
+  goto_speed: 0.2                # m/s, goto.py
+  goto_timeout_s: 1800           # wall s (Isaac runs slower than real time)
+  lifted_min_m: 0.10             # item z rise at `up`
+  moved_min_m: 0.5               # item travel while attached (A1: 0.99 m)
+  basket_base_link:              # final item position after detach over the recyclable half (D0c: -0.127, 0.109, 0.138)
+    x: [-0.30, 0.05]
+    y: [0.0, 0.20]
+    z: [0.05, 0.30]
+
 pick:
   stance: robot_lab_stand        # pick_plans.json stance (C.7's standing legs)
   plans: grasp/pick_plans.json   # under laptop_dir

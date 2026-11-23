@@ -3,7 +3,9 @@
 # GPU session D1-2 (notes/briefs/D1.md §8): the robot stands and walks the D0b / C.7 command sequence through
 # /cmd_vel_nav -> safety supervisor -> locomotion adapter -> controller in Isaac, like Gazebo's
 # d0_from_laptop/tools/c7_walk.sh (same stack, same bag topics, same summary script), plus the app's loop
-# timing (RTF 0.051 in D1-1). Restartable: markers in OUT/.done, log OUT/session.log.
+# timing (RTF 0.051 in D1-1). Then the attach check (arm JTC + /sim/attach, tools/attach_check.py).
+# Each walk variant sets BEACH_BRIDGE_OVERRIDES (bridge.yaml deep-merge) and is judged against Gazebo's
+# c7/seed3 summary (walk_compare.py, robot.yaml walk.pass). Restartable: markers in OUT/.done, log OUT/session.log.
 #
 #   cd /workspace/beach && BEACH_D0_LAPTOP_DIR=/workspace/d0_from_laptop bash sim/isaac/tools/gpu_session_d1_2.sh /workspace/d1_2
 #
@@ -16,6 +18,10 @@ L=${BEACH_D0_LAPTOP_DIR:-/workspace/d0_from_laptop}
 ROBOT_USD=${ROBOT_USD:-/workspace/d1/robot_usd}
 SEED=${SEED:-3}
 STEPS=${STEPS:-"0,0,0;0.2,0,0;0,0,0.3;0,0,0"}   # C.7: stand, 0.2 m/s, 0.3 rad/s, stop (5 s each)
+# walk variants "name=JSON overrides" separated by |; default first (bridge.yaml as committed)
+VARIANTS=${VARIANTS:-'default={}|no_joint_model={"controllers":{"gazebo_joint_model":false}}|gpu_dynamics={"physics":{"gpu_dynamics":true}}'}
+GZ_SUMMARY=${GZ_SUMMARY:-$L/c7/seed${SEED}/summary.yaml}
+STANDUP_WAIT_S=${STANDUP_WAIT_S:-600}           # wall s for "stand-up done" (the container rehearsal uses less)
 mkdir -p "$OUT/.done"
 exec > >(tee -a "$OUT/session.log") 2>&1
 
@@ -32,13 +38,13 @@ if ! done_ build; then
         > "$OUT/build.log" 2>&1 && { tail -3 "$OUT/build.log"; mark build; } || { stamp "FAILED: build (see build.log)"; exit 1; }
 fi
 
-walk() {   # walk NAME: the C.7 stack on seed $SEED, bag, velocity steps, summary
-    local name=$1 d="$OUT/$1"
+walk() {   # walk NAME OVERRIDES [TOOL]: the C.7 stack on seed $SEED; TOOL=walk (bag + velocity steps) | attach
+    local name=$1 over=$2 tool=${3:-walk} d="$OUT/$1"
     done_ "$name" && return 0
-    stamp "step: $name (seed $SEED, steps $STEPS)"
+    stamp "step: $name (seed $SEED, tool $tool, overrides $over)"
     rm -rf "$d"; mkdir -p "$d"
     ( ros
-      export ROS_DOMAIN_ID=72 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+      export ROS_DOMAIN_ID=72 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST BEACH_BRIDGE_OVERRIDES="$over"
       bash "$REPO/sim/isaac/tools/stop_sim.sh" > /dev/null 2>&1
       cd "$REPO" && python3 sim/gazebo/load_scene.py --seed "$SEED" > "$d/scene.log" 2>&1
       M="$REPO/sim/gazebo/worlds/generated/scene_${SEED}.manifest.yaml"
@@ -49,13 +55,17 @@ walk() {   # walk NAME: the C.7 stack on seed $SEED, bag, velocity steps, summar
         ros2 run localization ground_truth --ros-args -p use_sim_time:=true &
         ros2 run mapping ground_truth --ros-args -p repo:=$REPO -p seed:=$SEED -p use_sim_time:=true &
         ros2 run safety supervisor --ros-args --params-file $SAFETY -p use_sim_time:=true &
-        wait" > "$d/launch.log" 2>&1 &
+        wait" >> "$d/launch.log" 2>&1 &   # append mode: the stop marker below must not be overwritten
       t0=$SECONDS
-      for _ in $(seq 300); do grep -q "stand-up done" "$d/launch.log" && break; sleep 2; done
+      for _ in $(seq $((STANDUP_WAIT_S / 2))); do grep -q "stand-up done" "$d/launch.log" && break; sleep 2; done
       if ! grep -q "stand-up done" "$d/launch.log"; then
           echo "no stand-up after $((SECONDS - t0)) s (see launch.log)"
       else
           echo "stand-up done after $((SECONDS - t0)) s wall"
+          if [ "$tool" = attach ]; then
+              timeout 5400 python3 "$REPO/sim/isaac/tools/attach_check.py" > "$d/attach.log" 2>&1
+              echo "attach_check exit $?"; tail -12 "$d/attach.log"
+          else
           CI=$(ros2 topic list | grep -m1 'control_input$' || echo /locomotion/control_input)
           ros2 topic list > "$d/topics.txt"
           setsid ros2 bag record -s mcap -o "$d/bag" --use-sim-time /clock /joint_states /imu /cmd_vel /cmd_vel_nav \
@@ -67,12 +77,16 @@ walk() {   # walk NAME: the C.7 stack on seed $SEED, bag, velocity steps, summar
           sleep 1
           kill -INT -$BAG 2>/dev/null; for _ in $(seq 30); do kill -0 $BAG 2>/dev/null || break; sleep 1; done
           kill -TERM -$BAG 2>/dev/null
+          fi
       fi
       grep -h "FALL" "$d/launch.log" | head -3
+      echo "=== stop_sim $(date -u +%FT%TZ) (tracebacks below this line are shutdown noise)" >> "$d/launch.log"
       bash "$REPO/sim/isaac/tools/stop_sim.sh" > "$d/stop.txt" 2>&1
-      [ -f "$d/bag/metadata.yaml" ] || ros2 bag reindex "$d/bag" > /dev/null 2>&1
-      [ -d "$d/bag" ] && python3 "$L/tools/c7_summary.py" "$REPO" "" "$SEED" "$d/bag" "$d/summary.yaml" > "$d/summary.log" 2>&1 )
-    tail -8 "$d/test.log" 2>/dev/null
+      if [ -d "$d/bag" ]; then
+          [ -f "$d/bag/metadata.yaml" ] || ros2 bag reindex "$d/bag" > /dev/null 2>&1
+          python3 "$L/tools/c7_summary.py" "$REPO" "" "$SEED" "$d/bag" "$d/summary.yaml" > "$d/summary.log" 2>&1
+      fi )
+    tail -6 "$d/test.log" 2>/dev/null
     python3 - "$d" <<'EOF'
 import json, sys
 d = sys.argv[1]
@@ -82,12 +96,22 @@ try:
 except Exception as e:
     print('app result: none', e)
 EOF
-    [ -f "$d/summary.yaml" ] && { stamp "$name summary:"; grep -A4 -E "^(standing|walk_0.2|turn_0.3|stop):" "$d/summary.yaml"; mark "$name"; } \
-        || stamp "$name: no summary (not marked; see $d/launch.log, summary.log)"
+    if [ "$tool" = attach ]; then
+        grep -q "^PASS" "$d/attach.log" 2>/dev/null && stamp "$name: PASS" || stamp "$name: FAIL (see $d/attach.log)"
+        [ -f "$d/attach.log" ] && mark "$name"
+    elif [ -f "$d/summary.yaml" ]; then
+        stamp "$name vs Gazebo ($GZ_SUMMARY):"
+        python3 "$REPO/sim/isaac/walk_compare.py" "$d/summary.yaml" "$GZ_SUMMARY" --test-log "$d/test.log"
+        mark "$name"
+    else
+        stamp "$name: no summary (not marked; see $d/launch.log, summary.log)"
+    fi
 }
-walk "walk_seed${SEED}"
+IFS='|' read -r -a VLIST <<< "$VARIANTS"
+for v in "${VLIST[@]}"; do walk "walk_seed${SEED}_${v%%=*}" "${v#*=}"; done
+walk "attach_seed${SEED}" '{}' attach
 
 stamp "tarball (download and look before any destroy)"
-tar -czf "$OUT.tgz" --exclude='*.usd' --exclude='*.usda' --exclude='bag' -C "$(dirname "$OUT")" "$(basename "$OUT")"
+tar -czf "$OUT.tgz" --exclude='*.usd' --exclude='*.usda' -C "$(dirname "$OUT")" "$(basename "$OUT")"
 ls -la "$OUT.tgz"
 stamp "done"

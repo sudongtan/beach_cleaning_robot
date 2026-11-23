@@ -193,6 +193,8 @@ def test_bridge_overrides_from_env(monkeypatch):
     monkeypatch.setenv('BEACH_BRIDGE_OVERRIDES', '{"nope": 1}')
     with pytest.raises(KeyError):
         cc.load_bridge(PKG / 'config' / 'bridge.yaml')
+    monkeypatch.setenv('BEACH_BRIDGE_OVERRIDES', '{}')                  # the default variant
+    assert 'overrides' not in cc.load_bridge(PKG / 'config' / 'bridge.yaml')
     monkeypatch.delenv('BEACH_BRIDGE_OVERRIDES')
     assert 'overrides' not in cc.load_bridge(PKG / 'config' / 'bridge.yaml')
 

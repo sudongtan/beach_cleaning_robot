@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""D1-2 attach check (notes/briefs/D1.md §8: "arm JTC moves; /sim/attach works"), on a running sim stack
+(sim.launch.py + ground-truth localization + supervisor, as gpu_session_d1_2.sh starts it).
+
+Walks to a stand point `reach_m` in front of the nearest trash item (goto.py on /cmd_vel_nav, through the
+safety supervisor), then runs sim/gazebo/tools/attach_test.py on it and judges its RESULT line with the
+rules in sim/isaac/robot.yaml `attach_check`. Simulator-agnostic (ROS topics only).
+
+    attach_check.py [--item trash_03] [--variant custom]      exit 0 = PASS
+"""
+
+import argparse
+import math
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+GZ_TOOLS = REPO / 'sim' / 'gazebo' / 'tools'
+RESULT = re.compile(r'RESULT \((?P<variant>\w+)\) lifted (?P<lifted>[-+\d.]+) m, moved (?P<moved>[-+\d.]+) m '
+                    r'while attached; final item position in base_link: x (?P<x>[-+\d.]+) y (?P<y>[-+\d.]+) '
+                    r'z (?P<z>[-+\d.]+) m')
+
+
+def stand_pose(robot_xy, item_xy, reach):
+    """Point `reach` before the item on the line from the robot, facing the item: (x, y, yaw)."""
+    dx, dy = item_xy[0] - robot_xy[0], item_xy[1] - robot_xy[1]
+    yaw = math.atan2(dy, dx)
+    return item_xy[0] - reach * math.cos(yaw), item_xy[1] - reach * math.sin(yaw), yaw
+
+
+def nearest_trash(robot_xy, items):
+    """items: {id: (x, y)}; the nearest whose id starts with trash_."""
+    trash = {k: v for k, v in items.items() if k.startswith('trash_')}
+    if not trash:
+        raise ValueError('no trash items in the ground truth')
+    return min(trash, key=lambda k: math.dist(robot_xy, trash[k]))
+
+
+def parse_result(text):
+    m = None
+    for m in RESULT.finditer(text):
+        pass
+    if m is None:
+        return None
+    return {k: (v if k == 'variant' else float(v)) for k, v in m.groupdict().items()}
+
+
+def judge(res, rules):
+    """List of failed rules (empty = pass)."""
+    if res is None:
+        return ['no RESULT line from attach_test.py']
+    fails = []
+    if res['lifted'] < rules['lifted_min_m']:
+        fails.append(f"lifted {res['lifted']:.3f} < {rules['lifted_min_m']} m")
+    if res['moved'] < rules['moved_min_m']:
+        fails.append(f"moved {res['moved']:.2f} < {rules['moved_min_m']} m")
+    for ax, (lo, hi) in rules['basket_base_link'].items():
+        if not lo <= res[ax] <= hi:
+            fails.append(f'final {ax} {res[ax]:+.3f} outside [{lo}, {hi}]')
+    return fails
+
+
+def ground_truth():
+    """Robot (x, y) and {item: (x, y)} from /sim/ground_truth/{pose,objects} (one message each)."""
+    import rclpy
+    from nav_msgs.msg import Odometry
+    from rclpy.node import Node
+    from vision_msgs.msg import Detection3DArray
+    rclpy.init()
+    n = Node('attach_check')
+    got = {}
+    n.create_subscription(Odometry, '/sim/ground_truth/pose', lambda m: got.setdefault('pose', m), 10)
+    n.create_subscription(Detection3DArray, '/sim/ground_truth/objects', lambda m: got.setdefault('objs', m), 10)
+    while rclpy.ok() and len(got) < 2:
+        rclpy.spin_once(n, timeout_sec=0.1)
+    p = got['pose'].pose.pose.position
+    items = {d.id: (d.results[0].pose.pose.position.x, d.results[0].pose.pose.position.y)
+             for d in got['objs'].detections}
+    n.destroy_node()
+    rclpy.try_shutdown()
+    return (p.x, p.y), items
+
+
+def main():
+    import yaml
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--item', help='default: the nearest trash item')
+    ap.add_argument('--variant', default='custom')
+    a = ap.parse_args()
+    rules = yaml.safe_load((REPO / 'sim' / 'isaac' / 'robot.yaml').read_text())['attach_check']
+    robot, items = ground_truth()
+    item = a.item or nearest_trash(robot, items)
+    x, y, yaw = stand_pose(robot, items[item], rules['reach_m'])
+    print(f'item {item} at ({items[item][0]:.3f}, {items[item][1]:.3f}); stand at ({x:.3f}, {y:.3f}) yaw {yaw:.3f}',
+          flush=True)
+    g = subprocess.run([sys.executable, str(GZ_TOOLS / 'goto.py'), f'{x:.3f},{y:.3f}', '--yaw', f'{yaw:.3f}',
+                        '--speed', str(rules['goto_speed']), '--timeout', str(rules['goto_timeout_s'])])
+    if g.returncode != 0:
+        print(f'FAIL: goto.py exit {g.returncode} (1 fall, 2 stale ground truth)')
+        return 1
+    t = subprocess.run([sys.executable, str(GZ_TOOLS / 'attach_test.py'), item, '--variant', a.variant],
+                       capture_output=True, text=True)
+    print(t.stdout, end='')
+    print(t.stderr[-2000:], end='', file=sys.stderr)
+    fails = judge(parse_result(t.stdout), rules)
+    print('PASS' if not fails else 'FAIL: ' + '; '.join(fails))
+    return 0 if not fails else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

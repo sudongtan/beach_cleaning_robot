@@ -22,6 +22,7 @@ import rclpy
 from beach_interfaces.srv import SimAttach
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rclpy.parameter import Parameter
 from sensor_msgs.msg import Image
 from vision_msgs.msg import Detection3DArray
 
@@ -31,7 +32,7 @@ import arm_pose  # noqa: E402
 
 class T(Node):
     def __init__(self):
-        super().__init__('attach_test')
+        super().__init__('attach_test', parameter_overrides=[Parameter('use_sim_time', value=True)])
         self.objs = None
         self.img = None
         self.base = None
@@ -52,6 +53,12 @@ class T(Node):
             if d.id == oid:
                 return d.results[0].pose.pose.position
         return None
+
+    def sleep_sim(self, secs):
+        """Wait `secs` of sim time (Isaac runs well below real time; D1-2)."""
+        t0 = self.get_clock().now()
+        while (self.get_clock().now() - t0).nanoseconds < secs * 1e9:
+            rclpy.spin_once(self, timeout_sec=0.05)
 
     def call(self, client, oid):
         client.wait_for_service(timeout_sec=10.0)
@@ -108,7 +115,7 @@ def main():
     p2 = show('over the recyclable compartment')
     r = n.call(n.det, a.item)
     print(f'/sim/detach -> success={r.success} "{r.message}"')
-    time.sleep(2.0)
+    n.sleep_sim(2.0)
     p3 = show('2 s after detach')
     move('rest')
     p4 = show('arm back at rest')
