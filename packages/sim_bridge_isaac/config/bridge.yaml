@@ -19,7 +19,10 @@ ground_truth:
   # Isaac app -> ROS side: every item's world pose, as tf2_msgs/TFMessage (child_frame_id = object id,
   # header.frame_id = map, stamp = sim time). Raw topic under /sim/isaac/, read only by isaac_ground_truth.
   item_poses_topic: /sim/isaac/item_poses
-  item_poses_hz: 20                       # >= objects_hz and people_hz
+  item_poses_hz: 100                      # well above people_hz: Gazebo's ground_truth.py publishes on the first
+                                          # pose message with t >= next (next = t + period): at exactly 20 Hz float
+                                          # jitter skips messages (18 Hz measured, container test); Gazebo feeds it
+                                          # its dense pose stream
 
 attach:
   # Isaac app <-> isaac_attach_server (Gazebo: one gz topic per item for attach / detach / state)
