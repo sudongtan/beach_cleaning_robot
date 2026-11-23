@@ -53,6 +53,22 @@ def repo_root():
     return os.path.dirname(os.path.dirname(os.path.dirname(here)))   # <repo>/packages/sim_bridge_isaac
 
 
+def app_env_prefix(ros_env):
+    """`env ...` for the Isaac app's process (D1-1 tries both; the app records the ROS libraries it loaded).
+
+    system:  the launch shell's environment (system Jazzy sourced): Isaac's python.sh keeps an existing ROS
+             environment (6.2 docs), so Isaac's ROS 2 bridge uses /opt/ros/jazzy.
+    bundled: no ROS_DISTRO / PYTHONPATH, so python.sh sets up Isaac's own Jazzy build (the one its in-process
+             controller manager is linked against); AMENT_PREFIX_PATH and the library path keep our workspace,
+             /opt/ros/jazzy and libtorch reachable for pluginlib and the controller plugins."""
+    if ros_env == 'system':
+        return ''
+    torch = os.path.join(os.environ.get('Torch_DIR', '/workspace/libtorch'), 'lib')
+    ld = ':'.join(p for p in [os.environ.get('LD_LIBRARY_PATH', ''), torch] if p)
+    return (f'env -u ROS_DISTRO -u ROS_VERSION -u ROS_PYTHON_VERSION -u PYTHONPATH '
+            f'AMENT_PREFIX_PATH="{os.environ.get("AMENT_PREFIX_PATH", "")}" LD_LIBRARY_PATH="{ld}" ')
+
+
 def launch_setup(context):
     cfg = context.launch_configurations
     scene = cfg['scene']
@@ -76,11 +92,14 @@ def launch_setup(context):
     repo = repo_root()
     py = os.environ.get('ISAAC_PYTHON', '/isaac-sim/python.sh')
     stage = os.path.join(run_dir, f'd1_{seed}.usda')
+    ros_env = cfg['isaac_ros_env']
+    if ros_env not in ('bundled', 'system'):
+        raise RuntimeError(f'isaac_ros_env:={ros_env}: bundled | system')
     app = ExecuteProcess(
         cmd=['bash', '-c',
-             f'"{py}" "{repo}/sim/isaac/d1_stage.py" --seed {seed} --robot "{cfg["robot_usd"]}" '
+             f'{app_env_prefix(ros_env)}"{py}" "{repo}/sim/isaac/d1_stage.py" --seed {seed} --robot "{cfg["robot_usd"]}" '
              f'--manifest "{scene}" --out "{stage}" --mode {bridge["controllers"]["mode"]} && '
-             f'exec "{py}" "{repo}/sim/isaac/isaac_app.py" --stage "{stage}" --out "{run_dir}/app"'],
+             f'{app_env_prefix(ros_env)}exec "{py}" "{repo}/sim/isaac/isaac_app.py" --stage "{stage}" --out "{run_dir}/app"'],
         name='isaac_app', output='screen')
 
     urdf = xacro.process_file(
@@ -131,5 +150,7 @@ def generate_launch_description():
                               description='the imported robot (import_robot.py)'),
         DeclareLaunchArgument('run_dir', default_value='', description='default /workspace/d1/runs/seed_<N>'),
         DeclareLaunchArgument('mode', default_value='', description='chain | drive (default bridge.yaml)'),
+        DeclareLaunchArgument('isaac_ros_env', default_value='bundled',
+                              description="the Isaac app's ROS 2 libraries: bundled (Isaac's Jazzy build) | system"),
         OpaqueFunction(function=launch_setup),
     ])

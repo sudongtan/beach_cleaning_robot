@@ -162,6 +162,11 @@ def main():
         runpy.run_path(str(app), run_name='__main__')
     except SystemExit:
         pass
+    except BaseException as e:            # what ended the app, in a file (stdout may be a closed pipe)
+        import traceback
+        out.mkdir(parents=True, exist_ok=True)
+        (out / 'stub_ended_by.txt').write_text(traceback.format_exc())
+        raise
     finally:
         out.mkdir(parents=True, exist_ok=True)
         (out / 'stub_calls.json').write_text(json.dumps({'calls': CALLS, 'steps': STATE['steps']}, default=str))

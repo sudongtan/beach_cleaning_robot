@@ -62,7 +62,11 @@ def on_signal(sig, _frame):
 
 
 def log(*a):
-    print('isaac_app:', *a, flush=True)
+    """Never fails the app: when launch shuts down it stops reading our stdout (BrokenPipeError)."""
+    try:
+        print('isaac_app:', *a, flush=True)
+    except (OSError, ValueError):
+        pass
 
 
 def find(stage, root, name=None, api=None):
@@ -70,6 +74,24 @@ def find(stage, root, name=None, api=None):
         if (name is None or p.GetName() == name) and (api is None or p.HasAPI(api)):
             return str(p.GetPath())
     return None
+
+
+def loaded_ros_libs():
+    """{library file name: path} of the ROS 2 / ros2_control / torch libraries this process has mapped
+    (/proc/self/maps): which build (Isaac's bundled one or /opt/ros/jazzy) each came from (D1-1)."""
+    keys = ('librclcpp', 'librcl.', 'libcontroller_manager', 'libcontroller_interface', 'libhardware_interface',
+            'librmw_', 'libisaac_pd_chain', 'librl_quadruped_controller', 'libcontroller_common', 'libtorch',
+            'libjoint_trajectory_controller')
+    out = {}
+    try:
+        for line in open('/proc/self/maps'):
+            path = line.split()[-1] if line.strip() else ''
+            name = os.path.basename(path)
+            if path.startswith('/') and any(name.startswith(k) for k in keys):
+                out[name] = os.path.dirname(path)
+    except OSError as e:
+        out['error'] = str(e)
+    return out
 
 
 def update(n=1):
@@ -92,6 +114,7 @@ def main():
     res = {'stage': a.stage, 'app_start_s': round(time.time() - T0, 2), 'ok': False}
     loop = None
     t_sim = 0.0
+    w0 = time.time()
     try:
         meta = json.loads(Path(a.stage + '.json').read_text())
         bridge = yaml.safe_load(d1_stage.BRIDGE_YAML.read_text())
@@ -142,7 +165,13 @@ def main():
         dt = 1.0 / float(bridge['physics_hz'])
         SimulationManager.set_physics_dt(dt)            # before play (6.2 raises while playing; D0)
         if not rclpy.ok():
-            rclpy.init()
+            try:   # rclpy's own SIGINT handler would shut the context down before result.json is written
+                from rclpy.signals import SignalHandlerOptions
+                rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+            except (ImportError, TypeError):
+                rclpy.init()
+        signal.signal(signal.SIGTERM, on_signal)        # ours, after rclpy's (stop_sim.sh: TERM; launch: INT)
+        signal.signal(signal.SIGINT, on_signal)
         node = rclpy.create_node('isaac_app')
         app_utils.play()
         update(5)
@@ -203,10 +232,17 @@ def main():
         res['stopped_by'] = f'signal {STOP["signal"]}' if STOP['signal'] else 'max_sim_s'
         res['stepping_wall_s'] = round(time.time() - w0, 2)
         res['rtf'] = round(t_sim / max(time.time() - w0, 1e-9), 4)
+    except KeyboardInterrupt:             # SIGINT through Python's default handler (launch shutdown): a stop
+        res['ok'] = loop is not None and loop.ready
+        res['stopped_by'] = 'KeyboardInterrupt'
+        res['rtf'] = round(t_sim / max(time.time() - w0, 1e-9), 4)
     except Exception:
         res['exception'] = traceback.format_exc()
-        print(res['exception'], flush=True)
+        log(res['exception'])
     res['sim_s'] = round(t_sim, 3)
+    res['ros_env'] = {k: os.environ.get(k) for k in ('ROS_DISTRO', 'RMW_IMPLEMENTATION', 'LD_LIBRARY_PATH',
+                                                     'AMENT_PREFIX_PATH', 'PYTHONPATH')}
+    res['loaded_libs'] = loaded_ros_libs()
     if loop is not None:
         res['counts'] = loop.counts
     res['total_s'] = round(time.time() - T0, 2)
