@@ -12,8 +12,7 @@ YOLOE predicts once at --conf (the lowest of the sweep); far_eval.py filters by 
   --mode strip: full at 640 + the band below the horizon (rows --strip, where 1.3-6 m lands) upscaled 2x
   --mode sahi:  full at 640 + overlapping slices (SAHI's scheme, Akyon et al. 2022: slice, predict, shift back,
                 merge with the full-image pass by NMS); our own slicing, the sahi package has no YOLOE wrapper
-classical: depth only, no model. RANSAC sand plane over the whole image, pixels more than min_height_m above
-it, connected components (4-neighbour, split at depth jumps > --jump_m), size limits from objects.yaml.
+classical: depth only, no model (perception/far_classical.py, the code of the far_classical node).
 """
 import argparse
 import json
@@ -24,7 +23,6 @@ from pathlib import Path
 
 import numpy as np
 import yaml
-from scipy import ndimage
 
 REPO = Path(__file__).resolve().parents[3]
 GENERIC = ['object', 'item on the sand']
@@ -84,64 +82,27 @@ class Yoloe:
 
 
 class Classical:
-    """Depth-only far detector (module docstring)."""
+    """Depth-only far detector: perception.far_classical (the far_classical node's code), args from the CLI."""
 
     def __init__(self, a, cfg, cam):
         from perception import depth_geometry as dg
-        self.dg, self.a = dg, a
+        from perception.far_classical import FarClassical, max_extent
         c = cfg['classical']
-        self.min_h, self.iters, self.tol = a.min_height or c['min_height_m'], c['ransac_iterations'], c['ransac_tol_m']
-        self.K = dg.intrinsics(cam['width'], cam['height'], cam['horizontal_fov_rad'])
-        self.near, self.far = cam['depth_min_m'], cam['depth_max_m']
         objs = yaml.safe_load(open(REPO / 'sim' / 'common' / 'objects.yaml'))
-        r = [s['footprint_radius'] for sec in ('trash', 'distractors') for s in objs[sec].values()]
-        self.max_extent = 2 * max(r) + 0.1                # longest object (driftwood) + margin
-        self.rng = np.random.default_rng(0)
+        self.det = FarClassical(dg.intrinsics(cam['width'], cam['height'], cam['horizontal_fov_rad']),
+                                cam['depth_min_m'], cam['depth_max_m'], a.min_height or c['min_height_m'],
+                                c['ransac_iterations'], c['ransac_tol_m'], max_extent(objs), a.min_px, a.jump_m,
+                                a.max_range, a.box3d)
+        self.a, self.rng = a, self.det.rng
+
+    def box3d(self, p, n, d, h, w):
+        return self.det.cluster_box(p, n, d, h, w)[0]
 
     def __call__(self, rgb, depth):
-        dg, h, w = self.dg, *depth.shape
         if self.a.depth_noise:
             depth = depth + self.rng.normal(0, self.a.depth_noise, depth.shape).astype(np.float32)
-        ok = dg.valid(depth, self.near, min(self.far, self.a.max_range))
-        vv, uu = np.nonzero(ok)
-        if len(uu) < 100:
-            return []
-        pts = dg.back_project(uu, vv, depth[vv, uu], self.K)
-        sample = pts[self.rng.choice(len(pts), min(4000, len(pts)), replace=False)]
-        plane = dg.ransac_plane(sample, self.iters, self.tol)
-        if plane is None:
-            return []
-        n, d = plane
-        if n[1] > 0:                                     # optical frame: y down, the sand normal points up (-y)
-            n, d = -n, -d
-        hgt = pts @ n + d
-        above = np.zeros((h, w), bool)
-        above[vv, uu] = hgt > self.min_h
-        hmap = np.zeros((h, w), np.float32)
-        hmap[vv, uu] = hgt
-        # split at depth jumps: an item in front of another is a separate cluster
-        dz = np.zeros((h, w), bool)
-        dz[:, 1:] |= np.abs(np.diff(depth, axis=1)) > self.a.jump_m
-        dz[1:, :] |= np.abs(np.diff(depth, axis=0)) > self.a.jump_m
-        labels, k = ndimage.label(above & ~dz)
-        out = []
-        for i, sl in enumerate(ndimage.find_objects(labels), 1):
-            if sl is None:
-                continue
-            m = labels[sl] == i
-            if m.sum() < self.a.min_px:
-                continue
-            ys, xs = np.nonzero(m)
-            us, vs = xs + sl[1].start, ys + sl[0].start
-            p = dg.back_project(us, vs, depth[vs, us], self.K)
-            ext = float(np.max(np.ptp(p, axis=0)))
-            top = float(hmap[vs, us].max())
-            if ext > self.max_extent or top > 0.6:       # no trash or distractor is longer or taller
-                continue
-            out.append({'box': [float(us.min()), float(vs.min()), float(us.max() + 1), float(vs.max() + 1)],
-                        'score': float(min(1.0, top / 0.1)), 'phrase': 'candidate',
-                        'range_m': round(float(np.median(depth[vs, us])), 3)})
-        return out
+        return [{'box': c['box'], 'score': c['score'], 'phrase': 'candidate', 'range_m': c['range_m']}
+                for c in self.det(depth)]
 
 
 def main():
@@ -162,6 +123,7 @@ def main():
     ap.add_argument('--min-px', type=int, default=6)
     ap.add_argument('--jump-m', type=float, default=0.15)
     ap.add_argument('--max-range', type=float, default=10.0)
+    ap.add_argument('--box3d', action='store_true', help='classical: box of the fitted 3D box (down to the sand)')
     ap.add_argument('--depth-noise', type=float, default=0.0, help='classical: gaussian depth noise (m) added')
     ap.add_argument('--json', required=True)
     a = ap.parse_args()

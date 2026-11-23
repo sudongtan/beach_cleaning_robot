@@ -2,7 +2,7 @@
 
   ros2 launch bringup skeleton.launch.py seed:=3 [repo:=<repository root>]
       [localization:=ground_truth] [mapping:=ground_truth] [perception:=ground_truth]
-      [classifier:=ground_truth] [navigation:=nav2] [grasp_mode:=attach] [planner:=b5]
+      [classifier:=ground_truth] [navigation:=nav2] [grasp_mode:=attach] [planner:=b5] [inspect:=off]
 
 Starts localization, mapping, perception, classifier, world model, safety supervisor,
 navigation (Nav2), grasping and task, all with use_sim_time. The simulator side (sim.launch.py)
@@ -28,12 +28,17 @@ IMPLEMENTATIONS = {
     'mapping': {'ground_truth': ('mapping', 'ground_truth')},
     'perception': {'ground_truth': ('perception', 'ground_truth_detector'),
                    # C3: camera detector in the perception venv (ultralytics, openvino)
-                   'yoloe': ('perception', 'yoloe_detector', {'mode': 'yoloe'}, 'venv')},
+                   'yoloe': ('perception', 'yoloe_detector', {'mode': 'yoloe'}, 'venv'),
+                   # C3: depth-only far detector, class-agnostic candidates (needs inspect:=..., C4)
+                   'far_classical': ('perception', 'far_classical_detector')},
     'classifier': {'ground_truth': ('perception', 'ground_truth_classifier'),
                    # C5 (was C4): camera classifiers (clip needs open_clip from the perception venv)
                    'clip': ('perception', 'material_classifier', {'mode': 'clip'}, 'venv'),
                    'own': ('perception', 'material_classifier', {'mode': 'own'})},
 }
+# C4 close look before each pick (/inspect; the task's INSPECT state): off = none (today)
+INSPECT = {'off': None, 'ground_truth': ('perception', 'ground_truth_inspector')}
+CANDIDATES_ONLY = ('far_classical',)   # perception implementations whose detections are all `candidate`
 NAVIGATION = ('nav2',)
 GRASP_MODES = ('attach',)          # physics: not implemented yet (decisions 2026-10-30)
 # arm paths -> grasping executable: b5 = B5's node (straight moves), b6 = MoveIt 2 paths (grasping.moveit_node);
@@ -77,6 +82,15 @@ def launch_setup(context):
     if cfg['planner'] not in PLANNERS:
         raise RuntimeError(f"planner:={cfg['planner']} unknown (available: {', '.join(PLANNERS)})")
 
+    if cfg['inspect'] not in INSPECT:
+        raise RuntimeError(f"inspect:={cfg['inspect']} unknown (available: {', '.join(INSPECT)})")
+    if cfg['perception'] in CANDIDATES_ONLY and cfg['inspect'] == 'off':
+        raise RuntimeError(f"perception:={cfg['perception']} sends only candidates: it needs inspect:= other than off")
+    if INSPECT[cfg['inspect']]:
+        pkg, exe = INSPECT[cfg['inspect']]
+        nodes.append(Node(package=pkg, executable=exe, name='inspector', output='screen', parameters=[scene]))
+    task_extra = {'inspect': cfg['inspect']} if cfg['inspect'] != 'off' else {}
+
     safety_cfg = os.path.join(get_package_share_directory('safety'), 'config', 'safety.yaml')
     nodes += [
         Node(package='world_model', executable='world_model', output='screen', parameters=[scene]),
@@ -88,7 +102,7 @@ def launch_setup(context):
         Node(package='grasping', executable=PLANNERS[cfg['planner']], output='screen',
              parameters=[{'repo': repo, 'grasp_mode': cfg['grasp_mode'], **common}]),
         Node(package='task', executable='task', output='screen',
-             parameters=[{**scene, 'run_id': cfg['run_id'], 'locomotion': cfg['locomotion']}]),
+             parameters=[{**scene, 'run_id': cfg['run_id'], 'locomotion': cfg['locomotion'], **task_extra}]),
     ]
     # all our nodes (and Nav2) take the 100 Hz sim-time clock from sim_bridge_gazebo's clock_throttle
     # instead of the 1 kHz /clock (CPU; decisions 2026-10-31). Empty clock_topic = /clock.
@@ -106,6 +120,7 @@ def generate_launch_description():
         DeclareLaunchArgument('navigation', default_value='nav2'),
         DeclareLaunchArgument('grasp_mode', default_value='attach'),
         DeclareLaunchArgument('planner', default_value='b5', description='arm paths: b5 (straight) | b6 (MoveIt 2)'),
+        DeclareLaunchArgument('inspect', default_value='off', description='close look before picks: off | ground_truth (C4)'),
         DeclareLaunchArgument('run_id', default_value='', description='event log name (default: time + seed)'),
         DeclareLaunchArgument('locomotion', default_value='legubiao_robot_lab',
                               description='walking controller (sim.launch.py); the task adapts its small moves'),

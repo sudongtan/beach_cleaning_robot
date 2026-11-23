@@ -44,9 +44,9 @@ def test_candidate_rule_counts():
 def test_classical_finds_a_box_on_flat_sand():
     cam = {'width': 160, 'height': 120, 'horizontal_fov_rad': 1.2, 'depth_min_m': 0.2, 'depth_max_m': 10.0}
     cfg = {'classical': {'min_height_m': 0.015, 'ransac_iterations': 100, 'ransac_tol_m': 0.01}}
-    a = SimpleNamespace(min_height=0.0, depth_noise=0.0, max_range=10.0, jump_m=0.15, min_px=6)
+    a = SimpleNamespace(min_height=0.0, depth_noise=0.0, max_range=10.0, jump_m=0.15, min_px=6, box3d=False)
     det = fd.Classical(a, cfg, cam)
-    fx, _, cx, cy = det.K
+    fx, _, cx, cy = det.det.K
     # camera 0.33 m above flat sand, pitched 20 deg down; a 6 cm tall step on the sand 1.5-1.7 m ahead
     h, w = 120, 160
     vv, uu = np.mgrid[0:h, 0:w].astype(float)

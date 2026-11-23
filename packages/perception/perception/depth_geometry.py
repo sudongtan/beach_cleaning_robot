@@ -112,10 +112,12 @@ def ransac_plane(points, iterations=100, tol=0.01, seed=0):
 
 
 def from_box_classical(box, depth, K, near, far, up_hint, ring_px=6, min_height=0.015, min_points=15,
-                       ransac_iterations=100, ransac_tol=0.01):
+                       ransac_iterations=100, ransac_tol=0.01, return_mask=False, centre_mode='mean'):
     """Centre / size / yaw of the item in a detection box (u0, v0, u1, v1) without a mask: the sand is
     the plane through the box's border ring (RANSAC), the item the largest connected set of pixels
-    more than min_height above it."""
+    more than min_height above it. return_mask: also the blob (image-sized bool) and the plane (n, d)
+    (C4 close look). centre_mode 'mid': the footprint rectangle's middle instead of the points' mean (the
+    camera sees the item's near side, which pulls the mean towards it)."""
     h, w = depth.shape
     u0, v0, u1, v1 = (int(round(x)) for x in box)
     U0, V0 = max(0, u0 - ring_px), max(0, v0 - ring_px)
@@ -149,7 +151,29 @@ def from_box_classical(box, depth, K, near, far, up_hint, ring_px=6, min_height=
         return None
     pts = back_project(uu[blob], vv[blob], patch[blob], K)
     centre, size, yaw = footprint(pts, n)
+    if centre_mode == 'mid':
+        centre = footprint_mid(pts, n, yaw)
     # the visible top surface: put the centre half the height down, onto the item's middle
     height = float(np.max(pts @ n + d))
     centre = centre - n * (centre @ n + d - height / 2)
+    if return_mask:
+        mask = np.zeros(depth.shape, bool)
+        mask[V0:V1, U0:U1] = blob
+        return centre, (size[0], size[1], height), yaw, mask, (n, d)
     return centre, (size[0], size[1], height), yaw
+
+
+def footprint_mid(points, up, yaw):
+    """The middle of the points' footprint rectangle (axes from footprint()'s yaw) in the plane normal to up,
+    at the points' mean height."""
+    c = points.mean(axis=0)
+    d = points - c
+    e1 = np.cross(up, [0.0, 0.0, 1.0])
+    if np.linalg.norm(e1) < 1e-6:
+        e1 = np.cross(up, [1.0, 0.0, 0.0])
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(up, e1)
+    a1 = math.cos(yaw) * e1 + math.sin(yaw) * e2
+    a2 = np.cross(up, a1)
+    s1, s2 = d @ a1, d @ a2
+    return c + a1 * (s1.max() + s1.min()) / 2 + a2 * (s2.max() + s2.min()) / 2

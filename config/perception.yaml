@@ -4,6 +4,8 @@ perception:
     # Report objects whose centre is inside the camera's field of view and depth range.
     # No occlusion: an object behind another one is still reported.
     fov_margin_rad: 0.0
+  inspect:                        # C4 close look (inspect:=ground_truth | ...), /inspect
+    search_radius_m: 0.15         # around the rough pose (the close look's search cylinder, notes/logs/C3-C4.md)
   ground_truth_classifier:
     # The held item is the ground-truth object nearest the gripper TCP (arm_ee_gripper_link),
     # if within this radius. Attach hovers 1-2 cm above the item and the TCP is 3 cm behind
@@ -40,6 +42,14 @@ perception:
     min_height_m: 0.015           # flattest item ~2 cm (cigarette pack), depth noise 1 cm: calibrate on data
     ransac_iterations: 100
     ransac_tol_m: 0.01
+  far_classical:                  # perception:=far_classical (C3): depth only, class-agnostic `candidate`s
+    min_height_m: 0.015           # above the RANSAC sand plane (tuned on layouts 2000-2003, notes/logs/C3-C4.md)
+    min_px: 6
+    jump_m: 0.15                  # split clusters at depth jumps
+    max_range_m: 10.0
+    box3d: true                   # the image box of the fitted 3D box (down to the sand)
+    min_score: 0.02               # top height / 0.1 m
+    rate_hz: 2.0                  # newest frame only, at most this often (sim time)
   material_classifier:            # classifier:=clip | own (C5, was C4): close-up of the held item, one of 4 materials
     # Image fractions around the item in the show pose: every item box of the C4 crop set is inside (u 128-500, v 243-479 px).
     crop: {u: [0.18, 0.80], v: [0.48, 1.0]}

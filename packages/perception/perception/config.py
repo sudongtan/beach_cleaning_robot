@@ -15,4 +15,5 @@ def load(repo):
         'perception': yaml.safe_load(open(repo / 'config' / 'perception.yaml'))['perception'],
         'sorting': yaml.safe_load(open(repo / 'config' / 'sorting_rules.yaml'))['sorting'],
         'materials': {s['material'] for s in objects['trash'].values()},
+        'objects': objects,
     }
