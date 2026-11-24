@@ -7,7 +7,10 @@ and in `chase` mode moves the camera behind the robot every 0.1 s wall (yaw smoo
 turns on the spot don't whip the view). Stop it with SIGINT/SIGTERM: the recording is
 finalised and saved, and the camera removed. While recording, the plugin writes
 `<entity id>.mp4` into the Gazebo server's working directory (the repo root with `make run`)
-and moves it to OUT on stop.
+and moves it to OUT on stop. gz-common's moveFile is a rename: it fails across filesystems and the
+plugin then drops the recording (2026-11-24, OUT under a symlink to /data). So an OUT on another
+filesystem than this process' working directory (run it from the server's) is recorded next to it
+and moved here with shutil.move after stop.
 
     record_video.py OUT.mp4 [--mode chase|fixed] [--fixed x,y,z,pitch,yaw]
                     [--distance 2.6] [--height 1.5] [--yaw-tau 1.5] [--world beach]
@@ -21,6 +24,7 @@ the simulation (one more rendered 1280 x 720 view at 25 fps sim time).
 import argparse
 import math
 import os
+import shutil
 import signal
 import sys
 import time
@@ -84,6 +88,9 @@ def main():
     ap.add_argument('--yaw-tau', type=float, default=1.5, help='yaw smoothing, wall s')
     ap.add_argument('--world', default='beach')
     a = ap.parse_args()
+    out = os.path.abspath(a.out)
+    same_fs = os.stat(os.path.dirname(out)).st_dev == os.stat(os.getcwd()).st_dev
+    save_to = out if same_fs else os.path.join(os.getcwd(), f'{CAM}.mp4')
 
     node = Node()
     robot = {}
@@ -115,7 +122,7 @@ def main():
     else:
         sys.exit('could not spawn the camera')
     for _ in range(50):                            # the sensor's service appears once it renders
-        ok, rep = node.request(SERVICE, VideoRecord(start=True, format='mp4', save_filename=a.out),
+        ok, rep = node.request(SERVICE, VideoRecord(start=True, format='mp4', save_filename=save_to),
                                VideoRecord, Boolean, TIMEOUT_MS)
         if ok and rep.data:
             break
@@ -145,8 +152,16 @@ def main():
         node.request(f'/world/{a.world}/set_pose', pose, Pose, Boolean, 1000)
 
     ok, rep = node.request(SERVICE, VideoRecord(stop=True), VideoRecord, Boolean, 30000)
-    print(f'stopped: {"saved " + a.out if ok and rep.data else "stop request failed"}', flush=True)
     time.sleep(3)                                  # the file is moved on the next render after stop
+    if ok and rep.data and not same_fs:
+        for _ in range(60):
+            if os.path.exists(save_to):
+                break
+            time.sleep(0.5)
+        if os.path.exists(save_to):
+            shutil.move(save_to, out)
+    saved = ok and rep.data and os.path.exists(out)
+    print(f'stopped: {"saved " + out if saved else "NOT saved (stop request failed or file missing)"}', flush=True)
     node.request(f'/world/{a.world}/remove', Entity(name=CAM, type=Entity.MODEL), Entity, Boolean, TIMEOUT_MS)
 
 

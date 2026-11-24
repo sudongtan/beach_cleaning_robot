@@ -12,7 +12,13 @@
   <sub>Left: the robot walking on a generated beach in NVIDIA Isaac Sim 6.2, with the same walking policy as in Gazebo (0.2 m/s forward, then a turn at 0.3 rad/s; click for the video). Right: the custom wide gripper above a cigarette pack, seen from the robot's head camera in Gazebo.</sub>
 </p>
 
-<!-- TODO (packaging phase): 60–90 s hero video of a full cleanup run plus 2–3 honest failure clips -->
+<p align="center">
+  <a href="results/portfolio/highlight_s4.mp4"><img src="results/portfolio/highlight_s4.gif" width="60%" alt="Chase-camera view in Gazebo: the robot picks a glass bottle into its basket, walks to the blue recyclable bin and places it"></a>
+  <br>
+  <sub>One unattended run in Gazebo (seed 4, the <code>b5_single</code> setup: ground-truth inputs), 4x speed; click for the 40 s video. The robot picks a glass bottle into the recyclable compartment, then places it in the blue bin. <a href="results/portfolio/failure_s4.mp4">Failure clip</a> (36 s, 2x) from the same run: the approach to the grey residual bin fails, the robot backs out (escape), comes back and settles on the second try.</sub>
+</p>
+
+<!-- TODO (packaging phase): a full-run video in the final setup (c_all), 2–3 more failure clips -->
 
 ## The goal
 
