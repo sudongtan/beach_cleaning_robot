@@ -1,0 +1,16 @@
+# make test in the dev container (docker/dev/Dockerfile: Jazzy + Gazebo Harmonic, the workspace built).
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the dev container
+        run: docker build -f docker/dev/Dockerfile -t beach-dev .
+      - name: make test
+        run: docker run --rm beach-dev

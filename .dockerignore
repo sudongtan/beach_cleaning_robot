@@ -1,0 +1,10 @@
+.git
+.git-private
+CLAUDE.md
+notes
+results/bench
+results/c3c4
+results/c3c4_eval
+**/__pycache__
+models/*.pt
+sim/gazebo/worlds/generated
