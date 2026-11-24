@@ -12,6 +12,7 @@
 #                                  scene and run; LOC= / PERC= / CLS= component implementations (run)
 #                                  PLANNER=b5 | b6: arm paths, B5 straight or MoveIt 2 (B6, run)
 #                                  GRASP=attach | physics: grasp mode (physics: C6, PLANNER=b5; run)
+#                                  WRIST_FT=false | true: wrist force/torque sensor (C6 step 2; run)
 #   make world SEED=3              Gazebo GUI with scene 3, no robot
 #   make world-headless SEED=3     same, server only, headless rendering
 #   make assets                    regenerate meshes and textures in sim/common
@@ -36,6 +37,7 @@ PERC ?= ground_truth
 CLS ?= ground_truth
 PLANNER ?= b5
 GRASP ?= attach
+WRIST_FT ?= false
 ROW ?=
 # bench.yaml component overrides for `make bench`, e.g. COMPONENTS=localization=ekf (B4)
 COMPONENTS ?=
@@ -77,7 +79,8 @@ run: $(WORLD)
 	@[ "$(SIM)" = gazebo ] || { echo "SIM=$(SIM): only gazebo exists so far (isaac comes in B0)"; exit 1; }
 	source $(ROS_SETUP) && source $(WS_SETUP) && $(GZ_ENV) ros2 launch bringup sim.launch.py sim:=$(SIM) \
 	  scene:=$(MANIFEST) headless:=$(HEADLESS) rviz:=$(RVIZ) locomotion:=$(LOCO) skeleton:=true run_id:=$(RUN_ID) \
-	  localization:=$(LOC) perception:=$(PERC) classifier:=$(CLS) planner:=$(PLANNER) grasp_mode:=$(GRASP)
+	  localization:=$(LOC) perception:=$(PERC) classifier:=$(CLS) planner:=$(PLANNER) grasp_mode:=$(GRASP) \
+	  wrist_ft:=$(WRIST_FT)
 
 world: $(WORLD)
 	source $(ROS_SETUP) && $(GZ_ENV) gz sim -r $(WORLD)

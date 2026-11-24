@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 @dataclass
 class Step:
-    kind: str           # arm, fingers, attach, detach; physics mode: grip, release, wait
+    kind: str           # arm, fingers, attach, detach; physics mode: grip, release, wait, guarded (C6 step 2)
     value: object       # joint list, finger value, object id or seconds (wait)
     phase: str          # feedback text
 
@@ -35,7 +35,7 @@ def pick_steps(plan, poses, show_pose, finger_open, finger_closed, object_id, ph
                 Step('fingers', finger_open, 'open'),
                 Step('arm', plan['above'], 'above'),
                 Step('arm', plan['hover'], 'descend'),
-                Step('arm', plan['grasp'], 'descend'),
+                Step('guarded' if physics.get('guard') else 'arm', plan['grasp'], 'descend'),
                 Step('fingers', finger_closed, 'close'),
                 Step('grip', object_id, 'grip'),
                 Step('wait', physics['grip_wait_s'], 'grip'),
@@ -191,6 +191,12 @@ class Runner:
                     if r != 'ok':
                         if released:
                             return True, f'released; then arm_failed ({step.phase})'
+                        return False, f'arm_failed ({step.phase})'
+                elif step.kind == 'guarded':                # an arm move that stops on wrist contact (C6 step 2)
+                    r = self.io.move_arm(step.value, self.move_time, guard=True)
+                    if r == 'interrupted':
+                        continue
+                    if r not in ('ok', 'contact'):
                         return False, f'arm_failed ({step.phase})'
                 elif step.kind == 'fingers':
                     if not self.io.fingers(step.value, self.finger_time):

@@ -20,7 +20,8 @@ from beach_interfaces.msg import TrashItem, WorldModel  # noqa: E402
 from beach_interfaces.srv import SimAttach  # noqa: E402
 from control_msgs.action import FollowJointTrajectory  # noqa: E402
 from control_msgs.msg import JointTrajectoryControllerState  # noqa: E402
-from geometry_msgs.msg import PoseStamped  # noqa: E402
+from geometry_msgs.msg import PoseStamped, WrenchStamped  # noqa: E402
+from sensor_msgs.msg import Image  # noqa: E402
 from rclpy.action import ActionClient, ActionServer, CancelResponse  # noqa: E402
 from rclpy.callback_groups import ReentrantCallbackGroup  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
@@ -627,3 +628,151 @@ def test_planned_paths_are_followed_and_stop_for_safety(moveit_system):
         assert len(g) == 2                                 # the start point dropped: mid, goal
         assert g[-1][1] >= grasping.cfg['move_time_s'] - 1e-6
         assert g[1][1] > g[0][1] > 0
+
+
+def yawed_goal(deg):
+    g = pick_goal()
+    g.pose.pose.orientation.z, g.pose.pose.orientation.w = np.sin(np.radians(deg) / 2), np.cos(np.radians(deg) / 2)
+    g.size.x, g.size.y, g.size.z = 0.115, 0.066, 0.066                 # a can lying, its long side along x
+    return g
+
+
+def gap_at(grasping, fakes, goal_no, gap):
+    """When arm goal goal_no ends, the gripper feedback reads a jaw opening of gap (m)."""
+    fakes.on_goal[goal_no] = lambda: setattr(grasping, 'fingers_now', (
+        {'arm_left_finger': gap / 2, 'arm_right_finger': -gap / 2}, time.monotonic()))
+
+
+@pytest.mark.parametrize('source', [None, 'own', 'simple_grasping'])
+def test_physics_candidates_open_the_jaws_across_the_narrow_side(physics_system, source):
+    """C6 step 1: physics.candidates null (step 0) leaves the jaws where the IK puts the wrist (for an item
+    yawed 45 deg: not across it); own / simple_grasping open them across the can's narrow side."""
+    grasping, node, fakes = physics_system
+    grasping.physics['candidates'] = source
+    set_safety(grasping, fakes, 'ok')
+    r = send(node, PickObject, '/grasp/pick', yawed_goal(45))
+    assert r.success, r.message
+    assert len(fakes.arm_goals) == 6                       # up, above, hover, grasp, lift, show
+    a = grasping.arm.jaw_axis(fakes.arm_goals[3])
+    across = abs(a[0] * np.cos(np.radians(135)) + a[1] * np.sin(np.radians(135))) >= np.cos(np.radians(5))
+    assert across == (source is not None)
+
+
+@pytest.mark.parametrize('source', [None, 'own'])
+def test_physics_miss_tries_the_next_candidate(physics_system, source):
+    """C6 step 1: a finger gap under miss_gap_m after the lift lets go and picks with the next candidate (off:
+    the pick reports ok, as step 0 does); a second miss with tries 2 fails the pick and opens the jaws."""
+    grasping, node, fakes = physics_system
+    grasping.physics['candidates'] = source
+    set_safety(grasping, fakes, 'ok')
+    gap_at(grasping, fakes, 5, 0.020)                       # fully closed after the first lift
+    gap_at(grasping, fakes, 9, 0.066)                       # the can between the jaws after the second
+    r = send(node, PickObject, '/grasp/pick', yawed_goal(45))
+    assert r.success, r.message
+    if source is None:
+        assert len(fakes.arm_goals) == 6
+        return
+    assert len(fakes.arm_goals) == 10                       # up, above, hover, grasp, lift, above .. lift, show
+    a1, a2 = (grasping.arm.jaw_axis(fakes.arm_goals[i]) for i in (3, 7))
+    t1, t2 = (grasping.arm.fk(fakes.arm_goals[i], TIPS)[0] for i in (3, 7))
+    assert abs(a1[0] * a2[0] + a1[1] * a2[1]) < np.cos(np.radians(5)) or np.hypot(*(t1 - t2)[:2]) >= 0.01
+    fakes.arm_goals.clear()
+    grasping.physics['tries'] = 2
+    gap_at(grasping, fakes, 5, 0.020)
+    gap_at(grasping, fakes, 9, 0.020)
+    r = send(node, PickObject, '/grasp/pick', yawed_goal(45))
+    assert not r.success and r.message.startswith('missed (finger gap 20.0 mm, 2 tries)'), r.message
+
+
+@pytest.mark.parametrize('on', [False, True])
+@pytest.mark.parametrize('gap', [0.020, 0.120])
+def test_physics_close_check_rises_and_tries_the_next_candidate(physics_system, on, gap):
+    """C6 step 2: with check_after_close a miss (gap under miss_gap_m) or a jam (wider than the candidate's extent
+    + jam_m) after the grip opens the jaws, rises to the hover and picks with the next candidate before any lift
+    (off: the first lift runs; a jam is not seen)."""
+    grasping, node, fakes = physics_system
+    grasping.physics.update(candidates='own', check_after_close=on)
+    set_safety(grasping, fakes, 'ok')
+    gap_at(grasping, fakes, 4 if on else 5, gap)            # after the first grasp descend (off: the lift)
+    gap_at(grasping, fakes, 8 if on else 9, 0.066)
+    r = send(node, PickObject, '/grasp/pick', yawed_goal(45))
+    assert r.success, r.message
+    hover = fakes.arm_goals[2]
+    if on:
+        assert len(fakes.arm_goals) == 10                   # up, above, hover, grasp, rise, above .. lift, show
+        assert np.allclose(fakes.arm_goals[4], hover)
+    else:
+        assert not np.allclose(fakes.arm_goals[4], hover)   # the lift
+        assert len(fakes.arm_goals) == (10 if gap < 0.03 else 6)
+
+
+@pytest.mark.parametrize('force_n', [None, 5.0])
+def test_physics_guard_stops_the_descend_on_contact(physics_system, force_n):
+    """C6 step 2: with guard the last descend stops once the wrist force changes by more than force_n from its
+    mean at the move's start (force_n null: the peak is only reported); off: no guard."""
+    grasping, node, fakes = physics_system
+    set_safety(grasping, fakes, 'ok')
+    pub = node.create_publisher(WrenchStamped, '/arm/wrist_ft', 10)
+    stop = threading.Event()
+
+    def publish():
+        while not stop.is_set():
+            m = WrenchStamped()
+            m.wrench.force.z = -15.0 if len(fakes.arm_goals) == 4 else -5.0
+            pub.publish(m)
+            time.sleep(0.01)
+    t = threading.Thread(target=publish, daemon=True)
+    t.start()
+    try:
+        grasping.physics['guard'] = {'force_n': force_n}
+        time.sleep(0.3)
+        r = send(node, PickObject, '/grasp/pick', yawed_goal(0))
+        assert r.success, r.message
+        assert '(guard 10.0 N' + (' contact)' if force_n else ')') in r.message, r.message
+        assert fakes.cancelled == (1 if force_n else 0)
+        fakes.cancelled = 0
+        grasping.physics['guard'] = None
+        r = send(node, PickObject, '/grasp/pick', yawed_goal(0))
+        assert r.success and 'guard' not in r.message and fakes.cancelled == 0, r.message
+    finally:
+        stop.set()
+        t.join()
+
+
+@pytest.mark.parametrize('tol_m', ['off', None, 0.05])
+def test_physics_relook_empty_jaws_try_the_next_candidate(physics_system, tol_m):
+    """C6 step 2: with relook the depth between the jaw tips at the show pose is checked; empty jaws (the beach
+    far behind them) more than tol_m past the tips let go and pick with the next candidate, at most `tries`
+    (tol_m null: measure only; off: no re-look)."""
+    grasping, node, fakes = physics_system
+    grasping.physics.update(candidates='own', tries=2)
+    set_safety(grasping, fakes, 'ok')
+    if tol_m != 'off':
+        grasping.physics['relook'] = {'tol_m': tol_m}
+        grasping.start_relook()
+    pub = node.create_publisher(Image, '/camera/depth', 2)
+    stop = threading.Event()
+
+    def publish():
+        while not stop.is_set():
+            m = Image(height=480, width=640, encoding='32FC1', step=640 * 4)
+            m.header.stamp = node.get_clock().now().to_msg()
+            m.data = np.full((480, 640), 1.5, np.float32).tobytes()
+            pub.publish(m)
+            time.sleep(0.05)
+    t = threading.Thread(target=publish, daemon=True)
+    t.start()
+    try:
+        for n in (5, 6, 10, 11):
+            gap_at(grasping, fakes, n, 0.066)                # the gap reads held after every lift and show
+        r = send(node, PickObject, '/grasp/pick', yawed_goal(45))
+    finally:
+        stop.set()
+        t.join()
+    if tol_m == 0.05:
+        assert not r.success and r.message.startswith('relook empty (117.'), r.message
+        assert len(fakes.arm_goals) == 13                   # up, 2 x (above .. show), then the recovery up, rest
+        return
+    assert r.success, r.message
+    assert ('(relook 117.' in r.message) == (tol_m is None), r.message
+    assert len(fakes.arm_goals) == 6

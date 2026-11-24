@@ -23,10 +23,36 @@ grasping:
   # jaw tips grasp_tip_height_m above the item's bottom, closes (to the finger effort limit) and waits
   # grip_wait_s before the lift (sim/gazebo/tools/physics_grasp_test.py: 0.005 m, 0.5 s); stores and put-backs
   # open the jaws at the release pose and wait release_wait_s before moving on.
+  # C6 step 1 (candidates; null = off: step 0, the jaws open where the IK leaves the wrist): the jaws open along
+  # a grasp candidate's axis (grasping/candidates.py: simple_grasping = ShapeGraspPlanner's top-down set,
+  # own = our scorer); a finger gap under miss_gap_m after the lift is a miss (fully closed reads 0.020 m, the
+  # narrowest side picked is 0.055 m), then the next candidate, at most `tries` picks per goal.
   physics:
     grasp_tip_height_m: 0.005
     grip_wait_s: 0.5
     release_wait_s: 0.5
+    candidates: null
+    tries: 3
+    miss_gap_m: 0.03
+    # C6 step 2 (each null / false = off: step 1). guard: the last descend stops once the wrist force
+    # (/arm/wrist_ft, launch wrist_ft:=true) has changed by more than force_n from its free-air mean at the move's
+    # start (force_n null: measure only, the peaks go into the pick result). check_after_close: the gap is also
+    # checked after the grip wait, before the lift; a miss there, or a jam (gap wider than the candidate's extent
+    # across the jaws + jam_m), opens the jaws, rises to the hover and takes the next candidate.
+    # relook: at the show pose, the median depth between the jaw tips (grasping/relook.py) more than tol_m past
+    # the tips' own depth is a miss (tol_m null: measure only, into the pick result).
+    guard: null                  # {force_n: N | null}
+    relook: null                 # {tol_m: m | null}
+    check_after_close: false
+    jam_m: 0.01
+    scorer:
+      yaw_steps_deg: [20]        # the narrow-side axis turned by +- these
+      offsets: [0.2]             # grasp points this fraction of the long side from the centre, both ways
+      min_clearance_m: 0.01      # an open finger at least this far from a neighbour's footprint
+      edge_band_m: 0.03          # cost rises inside this band of the reach envelope's edge ...
+      edge_weight: 0.5           # ... up to this
+      clearance_band_m: 0.03     # and inside this band of a neighbour ...
+      clearance_weight: 0.5      # ... up to this
   # IK (numerical, Pinocchio): random restarts and convergence
   ik_restarts: 30
   ik_tolerance_m: 0.005

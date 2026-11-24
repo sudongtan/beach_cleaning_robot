@@ -37,7 +37,7 @@ def launch_setup(context):
         PythonLaunchDescriptionSource(
             os.path.join(get_package_share_directory('sim_bridge_gazebo'), 'launch', 'gazebo.launch.py')),
         launch_arguments={k: cfg[k] for k in ('world', 'scene', 'headless', 'basket_load_kg', 'variant',
-                                              'locomotion')}.items())
+                                              'locomotion', 'wrist_ft')}.items())
 
     skeleton = cfg['skeleton'] == 'true'
     if skeleton and not cfg['scene']:
@@ -92,6 +92,8 @@ def generate_launch_description():
         DeclareLaunchArgument('planner', default_value='b5', description='arm paths: b5 | b6 (skeleton)'),
         DeclareLaunchArgument('grasp_mode', default_value='attach',
                               description='attach | physics (C6; skeleton)'),
+        DeclareLaunchArgument('wrist_ft', default_value='false',
+                              description='true: wrist force/torque sensor on /arm/wrist_ft (C6 step 2)'),
         DeclareLaunchArgument('inspect', default_value='off', description='close look: off | ground_truth (skeleton, C4)'),
         DeclareLaunchArgument('skeleton', default_value='false',
                               description='true: also start the A2 skeleton (skeleton.launch.py) for the scene'),

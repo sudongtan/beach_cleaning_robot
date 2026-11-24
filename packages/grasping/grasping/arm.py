@@ -79,6 +79,12 @@ class Arm:
         pin.framesForwardKinematics(self.model, self.data, self.full(arm_q))
         return self.data.oMf[self.model.getFrameId(TIPS)].rotation[:, 1].copy()
 
+    def frame_pose(self, arm_q, name):
+        """(position, rotation matrix) of a robot frame in base_link at arm_q."""
+        pin.framesForwardKinematics(self.model, self.data, self.full(arm_q))
+        M = self.data.oMf[self.model.getFrameId(name)]
+        return M.translation.copy(), M.rotation.copy()
+
     def frame(self, name):
         """Position of a robot frame (e.g. basket_recyclable_link) in base_link."""
         pin.framesForwardKinematics(self.model, self.data, self.q0)
@@ -564,13 +570,16 @@ def in_envelope(x, y, cfg):
     return cfg['reach_x_m'][0] <= x <= cfg['reach_x_m'][1] and abs(y) <= cfg['reach_y_max_m']
 
 
-def plan_pick(arm, centre, height, cfg, check=None, grasp_tip_height=None):
+def plan_pick(arm, centre, height, cfg, check=None, grasp_tip_height=None, jaw_axis=None):
     """Arm joint targets for a top-down attach-mode pick of an item whose bbox centre (base_link)
     and height are given. Returns (ok, reason, {phase: arm_q}) with phases above, hover, lift.
     grasp_tip_height (physics mode, C6; None = off): also phase grasp, the jaw tips this far above the
     item's bottom, solved like above and lift (seeded with hover, within the spread of it).
     check(plan) -> None | failure text (collision check, B5): a failing plan is solved again with the
-    hover pose from a random seed within the bounds, at most collision.restarts times."""
+    hover pose from a random seed within the bounds, at most collision.restarts times.
+    jaw_axis (C6 step 1, a horizontal direction in base_link; None = off: the jaws open where the IK leaves
+    the wrist): every phase's wrist turned so the jaws open along it (align_jaws, the turn nearest `up`'s
+    wrist for hover, nearest hover's for the others); 'jaw_yaw_limit' if the wrist limit forbids it."""
     if not in_envelope(centre[0], centre[1], cfg):
         return False, 'outside_envelope', {}
     hover = np.array([centre[0], centre[1], centre[2] + height / 2 + cfg['hover_above_item_m']])
@@ -598,6 +607,10 @@ def plan_pick(arm, centre, height, cfg, check=None, grasp_tip_height=None):
                 if attempt == 0:
                     return False, 'unreachable', {}
                 break
+            if jaw_axis is not None:
+                q = align_jaws(arm, q, jaw_axis, (up if phase == 'hover' else plan['hover'])[-1])
+                if q is None:
+                    return False, 'jaw_yaw_limit', {}
             plan[phase] = q
             if spread is None or phase == 'hover':         # bounded: above and lift both near hover
                 seed = q

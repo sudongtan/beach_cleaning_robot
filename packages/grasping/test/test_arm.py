@@ -89,6 +89,26 @@ def test_physics_pick_plan_has_a_grasp_pose(arm):
     assert np.all(np.abs(np.asarray(plan['grasp']) - plan['hover']) <= spread + 1e-9)
 
 
+@pytest.mark.parametrize('deg', [0, 45, 90, 150])
+def test_jaw_axis_turns_every_pick_phase(arm, deg):
+    """jaw_axis (C6 step 1): every phase's jaws open along it, the tips where the plan without it puts them;
+    None = off: the plan of grasp_tip_height alone."""
+    centre, h = (0.48, 0.03, -0.285 + 0.033), 0.066
+    off = plan_pick(arm, centre, h, CFG, grasp_tip_height=0.005)[2]
+    assert plan_pick(arm, centre, h, CFG, grasp_tip_height=0.005, jaw_axis=None)[2].keys() == off.keys()
+    for p in off:
+        assert np.allclose(plan_pick(arm, centre, h, CFG, grasp_tip_height=0.005, jaw_axis=None)[2][p], off[p])
+    axis = (np.cos(np.radians(deg)), np.sin(np.radians(deg)))
+    ok, why, plan = plan_pick(arm, centre, h, CFG, grasp_tip_height=0.005, jaw_axis=axis)
+    assert ok, why
+    for p, q in plan.items():
+        a = arm.jaw_axis(q)
+        assert abs(a[0] * axis[0] + a[1] * axis[1]) >= np.cos(np.radians(5)), p
+        assert arm.fk(q, TIPS)[0] == pytest.approx(arm.fk(off[p], TIPS)[0], abs=0.002), p
+    for p in ('above', 'lift', 'grasp'):                  # no half turn of the wrist between the phases
+        assert abs(plan[p][-1] - plan['hover'][-1]) <= np.radians(10), p
+
+
 @pytest.mark.parametrize('spread', ['config', None])
 def test_pick_moves_stay_on_one_side(arm, spread):
     """No pick move swings the waist or turns the forearm roll: bounded (config), over the envelope;

@@ -242,6 +242,27 @@
     </plugin>
   </gazebo>
 
+  <!-- ===== C6 step 2: wrist force/torque sensor (notes/briefs/C6-C5.md Phase 3, decisions 2026-11-24) =====
+       Off by default (wrist_ft:=false: the robot as before). On: the wrench the arm_wrist_rotate joint carries
+       (gripper + fingers + a held item; Gazebo's force_torque sensor, sdformat 1.11 forcetorque.sdf: frame child,
+       measured child to parent), 100 Hz on /arm/wrist_ft (gz.msgs.Wrench, bridged as WrenchStamped by
+       gazebo.launch.py only when on). -->
+  <xacro:arg name="wrist_ft" default="false"/>
+  <xacro:if value="$(arg wrist_ft)">
+    <gazebo reference="arm_wrist_rotate">
+      <sensor name="wrist_ft" type="force_torque">
+        <always_on>true</always_on>
+        <update_rate>100</update_rate>
+        <topic>/arm/wrist_ft</topic>
+        <force_torque>
+          <frame>child</frame>
+          <measure_direction>child_to_parent</measure_direction>
+        </force_torque>
+      </sensor>
+    </gazebo>
+    <!-- the ForceTorque system is already loaded for the foot force sensors (above) -->
+  </xacro:if>
+
   <!-- ===== A1b: attach-on-contact plumbing (notes/architecture.md, "Simulated grasping") =====
        One DetachableJoint per trash item, parent = gripper link (its fixed children are merged
        into it). Harmonic attaches every instance on startup; sim_bridge_gazebo's attach_server

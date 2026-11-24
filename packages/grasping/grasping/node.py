@@ -17,7 +17,10 @@ simulation shortcut), placed relative to the robot with the true robot pose
 (perception.true_pose), never the estimated TF map -> base_link.
 grasp_mode:=physics (C6): picks, stores and put-backs hold the item by contact only (jaws closed on it, no
 /sim/attach; config `physics`); the bin unload keeps attach mode. The pick result reports the finger gap
-after the pick (not whether the item is held: that is the simulator's to say).
+after the pick (not whether the item is held: that is the simulator's to say). C6 step 1 (config
+physics.candidates, null = off): the jaws open along a grasp candidate's axis (grasping.candidates); a
+finger gap under physics.miss_gap_m after the lift is a miss, and the pick tries the next candidate, at most
+physics.tries picks per goal, the item pose read again from ground truth (the pick goal's own source).
 With config `collision` set (B5), every planned move is checked against the robot body, the basket,
 the items in it, the bin and the held item (grasping.collision, ground truth of the items and the
 bin pose of the goal); a failing plan is replanned (next slot, IK restart, lower release) or refused,
@@ -25,6 +28,7 @@ and every rejection is logged. null = off: the plans of 9ac4816.
 Parameters: repo, grasp_mode. Settings: config/grasping.yaml, config/robot_limits.yaml.
 """
 
+import collections
 import math
 import threading
 import time
@@ -39,13 +43,14 @@ from beach_interfaces.srv import SimAttach
 from builtin_interfaces.msg import Duration
 from control_msgs.action import FollowJointTrajectory
 from control_msgs.msg import JointTrajectoryControllerState
-from geometry_msgs.msg import TransformStamped
+from geometry_msgs.msg import TransformStamped, WrenchStamped
 from rclpy.action import ActionClient, ActionServer, CancelResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.time import Time
+from sensor_msgs.msg import Image
 from std_msgs.msg import String
 from tf2_geometry_msgs import do_transform_pose
 from tf2_ros import Buffer, TransformException, TransformListener
@@ -53,6 +58,8 @@ from trajectory_msgs.msg import JointTrajectoryPoint
 from vision_msgs.msg import Detection3DArray
 
 from perception.true_pose import TruePose
+from grasping.candidates import candidates as grasp_candidates
+from grasping.relook import depth_excess
 from grasping.arm import (ARM, TIPS, Arm, bin_release_target, first_plan_only, in_basket, near, plan_pick,
                           plan_store, plan_unload, release_clearances)
 from grasping.collision import Collision, State, bin_boxes, describe, reason
@@ -102,13 +109,14 @@ class RosIo:
             time.sleep(0.01)
         return fut.done()
 
-    def _trajectory(self, client, joints, positions, secs, watch_safety):
+    def _trajectory(self, client, joints, positions, secs, watch_safety, guard=False):
         goal = FollowJointTrajectory.Goal()
         goal.trajectory.joint_names = joints
         goal.trajectory.points = [JointTrajectoryPoint(positions=[float(p) for p in positions],
                                                        time_from_start=duration(secs))]
         if not client.wait_for_server(timeout_sec=5.0):
             return 'failed'
+        base = self.n.wrench_baseline() if guard else None   # free air: before the move starts
         sent = client.send_goal_async(goal)
         if not self._wait(sent, 5.0) or not sent.result().accepted:
             return 'failed'
@@ -116,14 +124,24 @@ class RosIo:
         result = handle.get_result_async()
         limit = secs + 10.0
         end, wall_end = self.now() + limit, time.monotonic() + self.WALL_CAP * limit
+        peak = 0.0
         while not result.done():
             if watch_safety and not self.safety_ok():
                 self.stop(client, joints, handle)
                 return 'interrupted'
+            if base is not None:
+                peak = max(peak, self.n.wrench_change(base))
+                force = self.n.physics['guard']['force_n']
+                if force is not None and peak > force:
+                    self.stop(client, joints, handle)
+                    self.n.guard_log.append((peak, True))
+                    return 'contact'
             if self.now() > end or time.monotonic() > wall_end:
                 self.n.get_logger().warn(f'{client._action_name}: no result after {limit:.1f} s sim time')
                 return 'failed'
             time.sleep(0.02)
+        if base is not None:
+            self.n.guard_log.append((peak, False))
         return 'ok' if result.result().result.error_code == 0 else 'failed'
 
     def stop(self, client, joints, handle):
@@ -143,14 +161,14 @@ class RosIo:
             self.n.get_logger().warn('hold goal not accepted; cancelling the move')
         self._wait(handle.cancel_goal_async(), 2.0)
 
-    def move_arm(self, q, secs):
+    def move_arm(self, q, secs, guard=False):
         # the goal has positions only, so the controller moves each joint at |dq| / secs; stretch the move
         # so that no joint is faster than max_joint_speed_radps (from the controller reference, if fresh)
         vmax = self.n.cfg['max_joint_speed_radps']
         ref, stamp = self.n.arm_reference
         if vmax > 0 and time.monotonic() - stamp < 1.0 and all(j in ref for j in ARM):
             secs = max(secs, max(abs(float(p) - ref[j]) for j, p in zip(ARM, q)) / vmax)
-        return self._trajectory(self.n.arm_client, ARM, q, secs, watch_safety=True)
+        return self._trajectory(self.n.arm_client, ARM, q, secs, watch_safety=True, guard=guard)
 
     def fingers(self, value, secs):
         return self._trajectory(self.n.gripper_client, FINGERS, [value, -value], secs, watch_safety=False) == 'ok'
@@ -169,6 +187,17 @@ class RosIo:
 
     def detach(self, object_id):
         return self._sim(self.n.detach_client, object_id)
+
+
+def describe_cand(c):
+    a = c['axis']
+    return f"jaws at {math.degrees(math.atan2(a[1], a[0])):.0f} deg, offset {math.hypot(*c['delta']) * 100:.1f} cm"
+
+
+def same_cand(a, b):
+    """Same jaw line (either sign) within 5 deg and grasp offset within 1 cm."""
+    cos = abs(a['axis'][0] * b['axis'][0] + a['axis'][1] * b['axis'][1])
+    return cos > math.cos(math.radians(5)) and math.dist(a['delta'], b['delta']) < 0.01
 
 
 class GraspingNode(Node):
@@ -194,6 +223,10 @@ class GraspingNode(Node):
         self.physics = dict(self.cfg['physics'], finger_closed=self.arm.finger_closed) \
             if self.mode == 'physics' else None
         self.fingers_now = ({}, 0.0)               # gripper joint positions {joint: m}, wall stamp
+        self.wrench = collections.deque(maxlen=20)  # (wall stamp, wrist force xyz N), C6 step 2 guard
+        self.guard_log = []                        # (peak force change N, stopped on contact) per guarded move
+        self.depth = None                          # latest /camera/depth (C6 step 2 re-look, if on)
+        self.relook_log = []                       # depth between the jaws minus the tips' (m) per re-look
         self.runner = Runner(RosIo(self), self.cfg['move_time_s'], self.cfg['finger_time_s'],
                              self.cfg['safety_hold_timeout_s'])
         col = self.cfg.get('collision')
@@ -225,6 +258,10 @@ class GraspingNode(Node):
         if self.physics is not None:
             self.create_subscription(JointTrajectoryControllerState, '/gripper_controller/controller_state',
                                      self.on_finger_state, 10, callback_group=cb)
+            # C6 step 2 guard (silent without the wrist_ft sensor)
+            self.create_subscription(WrenchStamped, '/arm/wrist_ft', self.on_wrench, 10, callback_group=cb)
+            if self.physics.get('relook'):
+                self.start_relook()
         self.create_subscription(Detection3DArray, '/sim/ground_truth/objects', self.on_gt, 10, callback_group=cb)
         ActionServer(self, PickObject, '/grasp/pick', self.execute_pick, callback_group=cb,
                      cancel_callback=lambda _: CancelResponse.ACCEPT)
@@ -239,6 +276,49 @@ class GraspingNode(Node):
 
     def on_finger_state(self, msg):
         self.fingers_now = (dict(zip(msg.joint_names, msg.feedback.positions)), time.monotonic())
+
+    def start_relook(self):
+        """Subscribe to the depth image for the re-look (C6 step 2; only when physics.relook is on)."""
+        self.camera = yaml.safe_load(open(Path(self.get_parameter('repo').value) / 'config' / 'sensors.yaml'))['camera']
+        self.create_subscription(Image, '/camera/depth', lambda m: setattr(self, 'depth', m), 2,
+                                 callback_group=ReentrantCallbackGroup())
+
+    def relook_excess(self):
+        """Depth between the jaw tips at the show pose minus the tips' depth (m), from a depth frame taken
+        after the call (waits up to 3 s of wall time); None without one."""
+        since = self.get_clock().now()
+        end = time.monotonic() + 3.0
+        while time.monotonic() < end:
+            m = self.depth
+            if m is not None and Time.from_msg(m.header.stamp) >= since:
+                break
+            time.sleep(0.02)
+        else:
+            return None
+        gap = self.finger_gap()
+        if m.encoding != '32FC1' or gap is None:
+            return None
+        depth = np.frombuffer(bytes(m.data), np.float32).reshape(m.height, m.step // 4)[:, :m.width]
+        t, R = self.arm.frame_pose(self.cfg['show_pose'], 'camera_optical_frame')
+        tips = R.T @ (self.arm.fk(self.cfg['show_pose'], TIPS)[0] - t)
+        return depth_excess(depth, tips, gap, self.camera)
+
+    def on_wrench(self, msg):
+        f = msg.wrench.force
+        self.wrench.append((time.monotonic(), np.array([f.x, f.y, f.z])))
+
+    def wrench_baseline(self):
+        """Mean wrist force (N) over the last samples, the guard's free-air reference; None (unguarded, with
+        a warning) without a fresh reading."""
+        recent = [f for t, f in list(self.wrench) if time.monotonic() - t < 1.0]
+        if not recent:
+            self.get_logger().warn('guarded move: no /arm/wrist_ft reading (wrist_ft:=true?); moving unguarded')
+            return None
+        return np.mean(recent, axis=0)
+
+    def wrench_change(self, base):
+        """Size (N) of the latest wrist force's change from base."""
+        return float(np.linalg.norm(self.wrench[-1][1] - base)) if self.wrench else 0.0
 
     def finger_gap(self):
         """Jaw opening (m) from the gripper feedback (opening = sum of both finger joints), None if stale."""
@@ -294,8 +374,9 @@ class GraspingNode(Node):
             msg.phase = phase
             goal_handle.publish_feedback(msg)
         ok, message = self.runner.run(steps, feedback, lambda: goal_handle.is_cancel_requested)
-        if ok and then is not None:
-            more, failure = then()
+        while ok and then is not None:                   # then may return a third item: the next then
+            more, failure, *nxt = then()
+            then = nxt[0] if nxt else None
             ok, message = (False, failure) if more is None else \
                 self.runner.run(more, feedback, lambda: goal_handle.is_cancel_requested)
         if not ok and self.runner.held:
@@ -310,6 +391,12 @@ class GraspingNode(Node):
         if ok and self.physics is not None and isinstance(goal_handle.request, PickObject.Goal):
             gap = self.finger_gap()
             message += ' (finger gap ' + ('unknown' if gap is None else f'{gap * 1000:.1f} mm') + ')'
+        if self.relook_log and isinstance(goal_handle.request, PickObject.Goal):
+            message += ' (relook ' + ', '.join('none' if e is None else f'{e * 100:.1f} cm' for e in self.relook_log) \
+                + ')'
+        if self.guard_log and isinstance(goal_handle.request, PickObject.Goal):
+            message += ' (guard ' + ', '.join(f'{p:.1f} N' + (' contact' if c else '') for p, c in self.guard_log) \
+                + ')'
         if not ok and not goal_handle.is_cancel_requested:
             # never leave the arm where a failure stopped it: the robot walks next (best effort)
             rec_ok, rec_msg = self.runner.run(recovery_steps(self.arm.poses), feedback)
@@ -392,9 +479,17 @@ class GraspingNode(Node):
             pose = self.to_base(g.pose)
             if pose is None:
                 return self.refuse(goal_handle, result, 'no_transform')
+            self.guard_log, self.relook_log = [], []
             c = (pose.position.x, pose.position.y, pose.position.z)
             height = g.size.z if g.size.z > 0 else self.cfg['assumed_item_height_m']
-            ok, why, plan = self.plan_pick(pose, height, g.size, self.start_q())
+            cands = self.pick_candidates(pose, g.size)
+            for k, cand in enumerate(cands):
+                ok, why, plan = self.plan_pick(pose, height, g.size, self.start_q(), cand=cand)
+                if ok or cand is None:
+                    break
+                self.get_logger().info(f'pick {g.id}: candidate {k} {describe_cand(cand)}: {why}')
+            else:
+                ok, why = False, 'no_candidate' + (f' ({why})' if cands else '')
             if not ok:
                 return self.refuse(goal_handle, result, f'{why} (item at x {c[0]:.3f} y {c[1]:.3f} z {c[2]:.3f} '
                                                         f'in {self.base_frame})')
@@ -406,8 +501,12 @@ class GraspingNode(Node):
             steps = pick_steps(plan, self.arm.poses, self.cfg['show_pose'], self.arm.finger_open,
                                self.arm.finger_closed, obj, self.physics)
             reaim = self.cfg.get('pick_reaim_m')
+            tried = cands[:k + 1]
             if reaim is None:
-                return self.run(goal_handle, steps, result)
+                if cand is None:
+                    return self.run(goal_handle, steps, result)
+                first, check = self.chain(g, height, obj, tried, steps)
+                return self.run(goal_handle, first, result, then=check)
 
             def again():
                 """At `above`: the rest of the pick, planned again if the item moved in base_link."""
@@ -418,7 +517,7 @@ class GraspingNode(Node):
                 moved = math.dist(c, c2)
                 if moved <= reaim:
                     return steps[3:], None
-                ok2, why2, plan2 = self.plan_pick(now, height, g.size, plan['above'], skip=2)
+                ok2, why2, plan2 = self.plan_pick(now, height, g.size, plan['above'], skip=2, cand=cand)
                 self.get_logger().info(f'pick {g.id}: item moved {moved * 100:.1f} cm in {self.base_frame} since '
                                        f'the plan (x {c2[0]:.3f} y {c2[1]:.3f} z {c2[2]:.3f}): re-plan {why2 or "ok"}')
                 if not ok2:
@@ -426,14 +525,147 @@ class GraspingNode(Node):
                 self.picks[g.id] = plan2
                 return pick_steps(plan2, self.arm.poses, self.cfg['show_pose'], self.arm.finger_open,
                                   self.arm.finger_closed, obj, self.physics)[2:], None
-            return self.run(goal_handle, steps[:3], result, then=again)
+            if cand is None:
+                return self.run(goal_handle, steps[:3], result, then=again)
+
+            def again_checked():
+                """The re-aim, split for the miss checks."""
+                more, failure = again()
+                if not more:
+                    return more, failure
+                first, check = self.chain(g, height, obj, tried, more)
+                return first, None, check
+            return self.run(goal_handle, steps[:3], result, then=again_checked)
         finally:
             self.busy.release()
 
-    def plan_pick(self, pose, height, size, start, skip=0):
+    def chain(self, g, height, obj, tried, steps):
+        """A physics pick's steps (through `show`) split for the miss checks (C6 steps 1, 2): (the steps to run
+        first, run()'s then). The gap is checked after the lift; with physics.check_after_close also after the
+        grip wait, before the lift."""
+        relook = self.relook_check(g, height, obj, tried) if self.physics.get('relook') else None
+        after_lift = self.miss_check(g, height, obj, tried, steps[-1:], 'lift', relook)
+        if not self.physics.get('check_after_close'):
+            return steps[:-1], after_lift
+        return steps[:-2], self.miss_check(g, height, obj, tried, steps[-2:-1], 'close', after_lift)
+
+    def miss_check(self, g, height, obj, tried, nxt, where, then=None):
+        """run()'s then at `where` (lift | close): nxt (and then) if the finger gap reads held (or unknown), else
+        let go and try the next candidate (retry), or fail once physics.tries picks are spent. A miss: the gap
+        under miss_gap_m; at close also a jam: wider than the candidate's extent across the jaws + jam_m."""
+        def check():
+            gap = self.finger_gap()
+            if gap is None:
+                return nxt, None, then
+            jam = self.physics.get('jam_m')
+            extent = (tried[-1] or {}).get('extent')
+            if gap >= self.physics['miss_gap_m'] and not (where == 'close' and jam is not None and extent is not None
+                                                         and gap > extent + jam):
+                return nxt, None, then
+            what = 'missed' if gap < self.physics['miss_gap_m'] else 'jammed'
+            plan_now = self.picks[g.id]
+            self.get_logger().info(f'pick {g.id}: {what} at {where} (finger gap {gap * 1000:.1f} mm) with '
+                                   f'candidate {describe_cand(tried[-1])}, try {len(tried)}')
+            if len(tried) >= self.physics['tries']:
+                return None, f'{what} (finger gap {gap * 1000:.1f} mm, {len(tried)} tries)'
+            let_go = [Step('fingers', self.arm.finger_open, 'open'), Step('release', obj, 'release')]
+            start = 'lift'
+            if where == 'close':                          # rise clear of the item before the next candidate
+                let_go.append(Step('arm', plan_now['hover'], 'rise'))
+                start = 'hover'
+            return let_go, None, lambda: self.retry(g, height, obj, tried, plan_now[start])
+        return check
+
+    def relook_check(self, g, height, obj, tried):
+        """run()'s then at the show pose (C6 step 2): nothing more if the depth between the jaws reads held
+        (within physics.relook.tol_m of the tips; tol_m null: measure only), else let go and try the next
+        candidate (as miss_check) from the show pose."""
+        def check():
+            excess = self.relook_excess()
+            self.relook_log.append(excess)
+            tol = self.physics['relook'].get('tol_m')
+            if tol is None or excess is None or excess <= tol:
+                return [], None
+            self.get_logger().info(f'pick {g.id}: re-look empty (depth {excess * 100:.1f} cm past the tips) with '
+                                   f'candidate {describe_cand(tried[-1])}, try {len(tried)}')
+            if len(tried) >= self.physics['tries']:
+                return None, f'relook empty ({excess * 100:.1f} cm, {len(tried)} tries)'
+            let_go = [Step('fingers', self.arm.finger_open, 'open'), Step('release', obj, 'release')]
+            return let_go, None, lambda: self.retry(g, height, obj, tried, self.cfg['show_pose'])
+        return check
+
+    def pick_candidates(self, pose, size):
+        """Grasp candidates for an item pose in base_link, best first (C6 step 1); [None] when off."""
+        source = None if self.physics is None else self.physics.get('candidates')
+        if source is None or size.z <= 0:
+            return [None]
+        o = pose.orientation
+        c = np.array([pose.position.x, pose.position.y, pose.position.z])
+        return grasp_candidates(source, c, quat_matrix(o.x, o.y, o.z, o.w), (size.x, size.y, size.z), self.cfg,
+                                2 * self.arm.finger_open, self.neighbours(c),
+                                dict(self.physics['scorer'], jaw_margin_m=self.limits['jaw_margin_m']))
+
+    def neighbours(self, c):
+        """Ground-truth objects near an item centre c (base_link), the item itself (the nearest within
+        5 cm) and the basket's out: [(centre, half horizontal diagonal)]."""
+        if self.gt is None:
+            return []
+        try:
+            tf = self.truth.lookup(self.base_frame, source=self.gt.header.frame_id)
+        except TransformException:
+            return []
+        out = []
+        for d in self.gt.detections:
+            p = do_transform_pose(d.bbox.center, tf).position
+            q = np.array([p.x, p.y, p.z])
+            dist = float(np.hypot(*(q - c)[:2]))
+            if dist < 0.05 or dist > 0.5 or in_basket(self.arm, q):
+                continue
+            o = do_transform_pose(d.bbox.center, tf).orientation
+            ext = np.abs(quat_matrix(o.x, o.y, o.z, o.w)) @ np.array([d.bbox.size.x, d.bbox.size.y, d.bbox.size.z])
+            out.append((q, float(np.hypot(ext[0], ext[1])) / 2))
+        return out
+
+    def retry(self, g, height, obj, tried, start):
+        """The next candidate after a miss: planned from start (the arm's joints now) at the item's ground-truth
+        pose now (fallback: the goal's); returns (its steps from `above`, split by chain: first, failure, then)."""
+        pose = self.gt_pose(obj) or self.to_base(g.pose)
+        if pose is None:
+            return None, 'missed; no item pose for the next try'
+        for cand in self.pick_candidates(pose, g.size):
+            if any(same_cand(cand, t) for t in tried):
+                continue
+            tried.append(cand)
+            ok, why, plan = self.plan_pick(pose, height, g.size, start, skip=2, cand=cand)
+            if not ok:
+                self.get_logger().info(f'pick {g.id}: retry candidate {describe_cand(cand)}: {why}')
+                if len(tried) >= self.physics['tries']:
+                    break
+                continue
+            self.picks[g.id] = plan
+            first, check = self.chain(g, height, obj, tried, pick_steps(
+                plan, self.arm.poses, self.cfg['show_pose'], self.arm.finger_open, self.arm.finger_closed, obj,
+                self.physics)[2:])
+            return first, None, check
+        return None, f'missed; no next candidate planned ({len(tried)} tried)'
+
+    def gt_pose(self, object_id):
+        """Ground-truth bbox pose of a simulator object in base_link (geometry_msgs Pose), or None."""
+        d = next((d for d in (self.gt.detections if self.gt else []) if d.id == object_id), None)
+        if d is None:
+            return None
+        try:
+            tf = self.truth.lookup(self.base_frame, source=self.gt.header.frame_id)
+        except TransformException:
+            return None
+        return do_transform_pose(d.bbox.center, tf)
+
+    def plan_pick(self, pose, height, size, start, skip=0, cand=None):
         """plan_pick for an item pose in base_link, collision-checked (if on) from start; skip: leading pick
-        steps already run (2 = from `above`: the re-aim)."""
+        steps already run (2 = from `above`: the re-aim). cand (C6 step 1): a grasp candidate, its jaw axis
+        and its grasp point offset from the item centre (the item may have moved: the offset is kept)."""
         c = (pose.position.x, pose.position.y, pose.position.z)
+        grasp_c = c if cand is None else (c[0] + cand['delta'][0], c[1] + cand['delta'][1], c[2])
         check = None
         if self.collision:
             o = pose.orientation
@@ -447,8 +679,9 @@ class GraspingNode(Node):
                 steps = pick_steps(plan, self.arm.poses, self.cfg['show_pose'], self.arm.finger_open,
                                    self.arm.finger_closed, 'target', self.physics)[skip:]
                 return self.check('pick', steps, start, state)[0]
-        return plan_pick(self.arm, c, height, self.cfg, check,
-                         None if self.physics is None else self.physics['grasp_tip_height_m'])
+        return plan_pick(self.arm, grasp_c, height, self.cfg, check,
+                         None if self.physics is None else self.physics['grasp_tip_height_m'],
+                         None if cand is None else cand['axis'])
 
     def execute_place(self, goal_handle):
         g, result = goal_handle.request, PlaceObject.Result()

@@ -101,7 +101,7 @@ def launch_setup(context):
     robot_description = xacro.process_file(
         os.path.join(SHARE, 'urdf', 'beach_robot_gazebo.urdf.xacro'),
         mappings={'basket_load_kg': cfg['basket_load_kg'], 'attach_items': ','.join(attach_items),
-                  'variant': variant}).toxml()
+                  'variant': variant, 'wrist_ft': cfg['wrist_ft']}).toxml()
 
     # Beach scenes start paused until attach_server has detached every item.
     run = '' if attach_items else '-r '
@@ -130,6 +130,9 @@ def launch_setup(context):
             launch_arguments={'gz_args': gz_args, 'on_exit_shutdown': 'true'}.items()),
         Node(package='ros_gz_bridge', executable='parameter_bridge', output='screen',
              parameters=[{'config_file': os.path.join(SHARE, 'config', 'bridge.yaml')}]),
+        *([Node(package='ros_gz_bridge', executable='parameter_bridge', name='wrist_ft_bridge', output='screen',
+                arguments=['/arm/wrist_ft@geometry_msgs/msg/WrenchStamped[gz.msgs.Wrench'])]
+          if cfg['wrist_ft'] == 'true' else []),
         # /sim/clock_throttled: 100 Hz sim-time copy of /clock for our own nodes (CPU, decisions 2026-10-31)
         Node(package='sim_bridge_gazebo', executable='clock_throttle', output='screen'),
         # relays messages unchanged (stamps included): no clock needed
@@ -161,6 +164,8 @@ def generate_launch_description():
         DeclareLaunchArgument('locomotion', default_value='legubiao_robot_lab',
                               description='leg controller: legubiao (basic) | legubiao_rl (HIMLoco policy) | '
                                           'legubiao_robot_lab (robot_lab policy, default) | legubiao_tuned (basic, tuned gains)'),
+        DeclareLaunchArgument('wrist_ft', default_value='false',
+                              description='true: wrist force/torque sensor on /arm/wrist_ft (C6 step 2)'),
         DeclareLaunchArgument('x', default_value='0.0'),
         DeclareLaunchArgument('y', default_value='0.0'),
         DeclareLaunchArgument('z', default_value='0.45'),

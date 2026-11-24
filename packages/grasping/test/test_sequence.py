@@ -229,3 +229,22 @@ def test_physics_bin_unload_still_attaches():
     io = FakeIo()
     assert runner(io).run(bin_steps(POSES, 'recyclable', PLAN, ['bin'], 0.075, 0.01, 'b'))[0]
     assert ('attach', 'b') in io.log and ('detach', 'b') in io.log
+
+
+@pytest.mark.parametrize('guard', [None, {'force_n': 5.0}])
+def test_physics_guard_makes_the_last_descend_guarded(guard):
+    """C6 step 2: physics.guard turns the move down to the grasp into a guarded move (stopped on contact counts
+    as reached); off: the plain arm move of step 0."""
+    phys = dict(PHYS, guard=guard)
+    steps = pick_steps(PLAN_P, POSES, ['show'], 0.075, 0.01, 'obj', phys)
+    assert steps[4].kind == ('guarded' if guard else 'arm') and steps[4].value == ['grasp']
+
+    class ContactIo(FakeIo):
+        def move_arm(self, q, secs, guard=False):
+            if guard:
+                self.log.append(('guarded', q[0]))
+                return 'contact'
+            return super().move_arm(q, secs)
+    io = ContactIo()
+    assert Runner(io, 2.0, 1.0, 30.0).run(steps) == (True, 'ok')
+    assert (('guarded', 'grasp') in io.log) == bool(guard)
