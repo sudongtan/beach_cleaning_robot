@@ -227,7 +227,7 @@ class Task:
         self.cmd_t = snap.t
         self.io.cmd_vel(*self.cmd)
         if not isinstance(self.pending, Escape):
-            self.record(snap.robot)
+            self.record(self.trail_pose(snap))
 
     def record(self, pose):
         """Add an own-move pose to the trail. Back near an older pose (a back-out after going in), the
@@ -276,6 +276,24 @@ class Task:
         if self.cfg['escape']['travel_frame'] == 'odom' and snap.local_robot is not None:
             return snap.local_robot
         return snap.robot
+
+    def trail_pose(self, snap):
+        """Pose the trail is recorded and retraced in (escape trail_frame): `odom` (smooth) or `map` (B3
+        baseline). Retracing map poses under EKF jumps of 0.1-0.3 m drives the robot by the jump, also
+        towards a bin (c1_b5_ekf s3). The outline checks stay on the map pose (the costmap's frame)."""
+        if self.cfg['escape'].get('trail_frame', 'map') == 'odom' and snap.local_robot is not None:
+            return snap.local_robot
+        return snap.robot
+
+    def to_trail(self, snap, pose):
+        """A map pose in the trail's frame: through the current map -> odom offset (robot vs local_robot)."""
+        drive = self.trail_pose(snap)
+        if drive is snap.robot:
+            return tuple(pose)
+        rx, ry, ryaw = snap.robot
+        dx, dy = to_robot(snap.robot, pose[0], pose[1])          # pose relative to the robot (map)
+        c, s = math.cos(drive[2]), math.sin(drive[2])
+        return (drive[0] + c * dx - s * dy, drive[1] + s * dx + c * dy, wrap(drive[2] + pose[2] - ryaw))
 
     def outline_clear(self, pose):
         """Is the footprint's outline at pose (x, y, yaw), grown by outline_margin_m, on free map cells
@@ -333,7 +351,8 @@ class Task:
             return
         e.track(self.travel_pose(snap))
         free = self.turn_free(snap.robot)
-        while self.trail and self.reached(snap.robot, self.trail[-1]):
+        drive = self.trail_pose(snap)                  # the trail's frame (escape trail_frame)
+        while self.trail and self.reached(drive, self.trail[-1]):
             self.trail.pop()
         if not free and not self.trail:
             x, y, yaw = snap.robot
@@ -341,20 +360,21 @@ class Task:
                 e.stage = 1
                 p = self.straight_to_turn_free(snap.robot)
                 if p is not None:
-                    self.trail.append(p)
+                    self.trail.append(self.to_trail(snap, p))
             if not self.trail and e.stage == 1 and not self.outline_clear(snap.robot):
                 e.stage = 2
                 turn = self.clear_heading(snap.robot)
                 if turn is not None:
-                    self.trail.append((x, y, turn))
+                    self.trail.append(self.to_trail(snap, (x, y, turn)))
             if not self.trail and e.stage == 2 and not self.outline_clear(snap.robot):
                 e.stage = 3
-                self.trail.append((x - ec['back_m'] * math.cos(yaw), y - ec['back_m'] * math.sin(yaw), yaw))
+                self.trail.append(self.to_trail(snap, (x - ec['back_m'] * math.cos(yaw),
+                                                       y - ec['back_m'] * math.sin(yaw), yaw)))
         stalled = False
         if not free and self.trail:
             tx, ty, tyaw = self.trail[-1]
-            stalled = e.stalled(self.trail[-1], math.dist((tx, ty), snap.robot[:2]),
-                                abs(wrap(tyaw - snap.robot[2])), snap.t, {**fa, **ec})
+            stalled = e.stalled(self.trail[-1], math.dist((tx, ty), drive[:2]),
+                                abs(wrap(tyaw - drive[2])), snap.t, {**fa, **ec})
         if free or not self.trail or e.travelled > ec['max_m'] or stalled:
             self.stop()
             self.io.log({'t': round(snap.t, 2), 'event': 'escape_done', 'turn_free': free, 'stalled': stalled,
@@ -365,10 +385,10 @@ class Task:
             self.nav_since = snap.t
             return
         tx, ty, tyaw = self.trail[-1]
-        x, y = to_robot(snap.robot, tx, ty)
+        x, y = to_robot(drive, tx, ty)
         clip = lambda v, m: max(-m, min(m, v))         # noqa: E731
         self.move(snap, clip(fa['gain'] * x, fa['max_vx']), clip(fa['gain'] * y, fa['max_vy']),
-                  clip(fa['gain'] * wrap(tyaw - snap.robot[2]), fa['max_wz']))
+                  clip(fa['gain'] * wrap(tyaw - drive[2]), fa['max_wz']))
 
     def reached(self, robot, pose):
         return (math.dist(pose[:2], robot[:2]) <= self.cfg['final_approach']['tolerance_m']

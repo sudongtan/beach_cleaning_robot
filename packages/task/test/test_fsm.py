@@ -1261,3 +1261,36 @@ def test_settle_final_waits_out_the_turn_after_a_stop(final):
         assert abs(y) <= fa['tolerance_m'] + fa['settle_band_m']
     else:
         assert y < -(fa['tolerance_m'] + fa['settle_band_m'])
+
+
+def escape_path_error(frame, jump):
+    """The map pose jumps by `jump` (x) when the escape starts (a GNSS correction); odom holds the true pose.
+    Returns the escape's largest distance from the path the robot really walked in (true poses)."""
+    w, t, _ = escape_run(cfg=dict(CFG, escape=dict(CFG['escape'], trail_frame=frame)))
+    real, walked, err = w.snapshot, [], []
+
+    def snapshot():
+        snap = real()
+        x, y, yaw = snap.robot
+        snap.local_robot = (x, y, yaw)
+        escaping = isinstance(t.pending, Escape)
+        if escaping:
+            snap.robot = (x + jump, y, yaw)
+            if t.pending.stage == 0 and t.trail:                 # retracing the trail
+                err.append(min(math.dist((x, y), p) for p in walked))
+        elif t.trail:
+            walked.append((x, y))
+        return snap
+    w.snapshot = snapshot
+    run(t, w)
+    assert t.state == 'DONE' and any(r['event'] == 'escape' for r in w.log_records) and err
+    return max(err)
+
+
+def test_escape_trail_in_odom_ignores_a_map_pose_jump():
+    """c1_b5_ekf s3, s1: the trail was recorded in map; between recording and retracing the EKF pose moved
+    0.1-0.3 m, so retracing walked the robot that far off its way out, also towards the bin. `odom` retraces
+    the way it really came; `map` (the default, B3) is off by the jump."""
+    assert CFG['escape']['trail_frame'] == 'map'
+    assert escape_path_error('odom', 0.15) < 0.03                 # 0.007 (0.005 without the jump)
+    assert escape_path_error('map', 0.15) > 0.08                  # 0.104
