@@ -255,3 +255,39 @@ def test_hold_drops_everything_before_the_first_global_pose():
     hold.localized(100.0)
     assert not hold.accept(107.9) and hold.accept(108.0)
     assert hold.dropped == 2
+
+
+STEADY = {'window_s': 3.0, 'max_change_m': 0.25}
+
+
+def test_steady_gate_with_a_constant_offset_opens_at_the_hold():
+    hold = StartupHold(8.0, STEADY)
+    hold.localized(0.0)
+    for k in range(1, 81):
+        hold.offset(0.1 * k, 1.0, -2.0)
+        if k < 80:
+            assert not hold.accept(0.1 * k)
+    assert hold.open and hold.accept(8.0)
+
+
+def test_steady_gate_stays_closed_while_the_offset_jumps():
+    hold = StartupHold(8.0, STEADY)
+    hold.localized(0.0)
+    for k in range(1, 301):                             # a 0.6 m jump every 2 s up to 30 s
+        t = 0.1 * k
+        hold.offset(t, 0.6 * (int(t / 2.0) % 2), 0.0)
+    assert not hold.open and not hold.accept(30.0)
+    for k in range(301, 341):                           # steady from 30 s: opens once 3 s have passed
+        hold.offset(0.1 * k, 0.0, 0.0)
+    assert not hold.open or hold.offsets[0][0] >= 30.0
+    assert hold.open and hold.accept(34.0)
+
+
+def test_steady_gate_off_is_the_time_only_hold():
+    hold = StartupHold(8.0, None)
+    hold.localized(0.0)
+    assert hold.open and not hold.accept(7.9) and hold.accept(8.0)
+
+
+def test_configured_steady_gate():
+    assert CFG['startup_steady'] == STEADY

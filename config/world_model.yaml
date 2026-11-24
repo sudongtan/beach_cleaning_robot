@@ -5,6 +5,11 @@ world_model:
   # C1 H18: detections are dropped for this long after the first /odom/global (sim s): before the first
   # GNSS correction the EKF map pose is 0.4-0.74 m off and items seen then stay ghosts (null = off)
   startup_hold_s: 8.0
+  # H20: after startup_hold_s, also hold until the map -> odom offset moved less than max_change_m over the last
+  # window_s (the window may reach back into the hold): standing, the EKF map pose jumped 0.5-1.3 m between 4 and
+  # 28 s, and each jump past dedup_radius_m re-entered the items in view (h20 run s0: 5 items, 40 entries by 15.5 s;
+  # this gate opens at 33.6 s there). Ground truth (constant offset) opens at startup_hold_s as before. null = off
+  startup_steady: {window_s: 3.0, max_change_m: 0.25}
   ignore_near_gripper_m: 0.2     # detections this close to the gripper TCP are the held item, not a new one
   ignore_outside_geofence: true  # detections outside the scene's geofence are not added
   coverage_resolution_m: 0.5

@@ -60,6 +60,7 @@ class WorldModelNode(Node):
         self.map_frame = self.declare_parameter('map_frame', 'map').value
         self.camera_frame = self.declare_parameter('camera_frame', 'camera_link').value
         self.base_frame = self.declare_parameter('base_frame', 'base_link').value
+        self.odom_frame = self.declare_parameter('odom_frame', 'odom').value
         self.tcp_frame = self.declare_parameter('tcp_frame', 'arm_ee_gripper_link').value
         cfg = yaml.safe_load(open(repo / 'config' / 'world_model.yaml'))['world_model']
         limits = yaml.safe_load(open(repo / 'config' / 'robot_limits.yaml'))['robot_limits']
@@ -72,7 +73,7 @@ class WorldModelNode(Node):
         self.ignore_near_gripper = cfg['ignore_near_gripper_m']
         self.queue = DetectionQueue(cfg['detection_tf_wait_s'])
         hold = cfg.get('startup_hold_s')
-        self.hold = StartupHold(hold if hold else None)
+        self.hold = StartupHold(hold if hold else None, cfg.get('startup_steady'))
         self.last_counts = 0.0
 
         sys.path.insert(0, str(repo / 'sim' / 'common'))
@@ -115,7 +116,12 @@ class WorldModelNode(Node):
             return None
 
     def on_global(self, msg):
-        self.hold.localized(msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9)
+        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        self.hold.localized(stamp)
+        if not self.hold.open:
+            tf = self.lookup(self.map_frame, self.odom_frame, msg.header.stamp, warn=False)
+            if tf is not None:
+                self.hold.offset(stamp, tf.translation.x, tf.translation.y)
 
     def on_detections(self, msg):
         if not msg.detections:

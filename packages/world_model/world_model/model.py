@@ -54,19 +54,40 @@ class StartupHold:
     """C1 H18: detections are dropped until hold_s after the first /odom/global. Until the first GNSS
     correction (navsat_transform's 3 s delay) the EKF's map pose is 0.4-0.74 m off and the reported
     covariance doesn't show it (sd 0.08 m at spawn, growing); an item inserted then stays a ghost
-    beside the true one (devc1b5 s1: wm_002, wm_003, 6 no_sim_object picks). hold_s None = off."""
+    beside the true one (devc1b5 s1: wm_002, wm_003, 6 no_sim_object picks). hold_s None = off.
 
-    def __init__(self, hold_s):
+    H20, `steady` {window_s, max_change_m}: after hold_s, also wait until the map -> odom offset moved less
+    than max_change_m over the last window_s (the window may reach back into hold_s), then stay open. With
+    the robot standing, the EKF's map pose jumped 0.5-1.3 m between 4 and 28 s (h20 run s0), so every jump
+    past dedup_radius_m re-entered the items in view (5 items, 40 entries by 15.5 s). A constant offset
+    (ground truth) opens at hold_s as before. steady None = off."""
+
+    def __init__(self, hold_s, steady=None):
         self.hold_s = hold_s
+        self.steady = steady
         self.t0 = None                                  # stamp of the first /odom/global, s
+        self.offsets = []                               # (stamp s, x, y) of map -> odom, the last window_s
+        self.open = steady is None
         self.dropped = 0
 
     def localized(self, stamp_s):
         if self.t0 is None:
             self.t0 = stamp_s
 
+    def offset(self, stamp_s, x, y):
+        """A map -> odom offset sample (the node's TF at an /odom/global stamp)."""
+        if self.open:
+            return
+        self.offsets.append((stamp_s, x, y))
+        w = self.steady['window_s']
+        while len(self.offsets) > 1 and self.offsets[1][0] <= stamp_s - w:
+            self.offsets.pop(0)
+        if (self.t0 is not None and stamp_s - self.t0 >= self.hold_s and self.offsets[0][0] <= stamp_s - w
+                and max(math.hypot(px - x, py - y) for _, px, py in self.offsets) < self.steady['max_change_m']):
+            self.open = True
+
     def accept(self, stamp_s):
-        if self.hold_s is None or (self.t0 is not None and stamp_s - self.t0 >= self.hold_s):
+        if self.hold_s is None or (self.open and self.t0 is not None and stamp_s - self.t0 >= self.hold_s):
             return True
         self.dropped += 1
         return False
