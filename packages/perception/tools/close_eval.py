@@ -106,7 +106,7 @@ def run(a):
             geo = dg.from_box_classical(box, depth, K, camc['depth_min_m'], camc['depth_max_m'], R.T @ [0, 0, 1],
                                         cfg['ring_px'], a.min_height or cfg['min_height_m'], 15,
                                         cfg['ransac_iterations'], cfg['ransac_tol_m'], return_mask=True,
-                                        centre_mode=a.centre)
+                                        centre_mode=a.centre, top_quantile=a.top_q)
         rec['box'] = box
         if geo is None:
             rec['found'] = False
@@ -150,6 +150,7 @@ def main():
     ap.add_argument('--min-height', type=float, default=0.0, help='0 = config classical.min_height_m')
     ap.add_argument('--centre', choices=['mean', 'mid'], default='mean')
     ap.add_argument('--depth-noise', type=float, default=0.0)
+    ap.add_argument('--top-q', type=float, default=1.0, help='quantile of the blob heights for the top (1 = max)')
     a = ap.parse_args()
     run(a)
 

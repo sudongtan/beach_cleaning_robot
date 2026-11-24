@@ -89,3 +89,15 @@ def test_classical_box_on_empty_sand_is_none():
 def test_quaternion_matrix_turns_about_z():
     s = np.sqrt(0.5)
     assert np.allclose(quaternion_matrix(0.0, 0.0, s, s) @ [1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+
+
+def test_classical_box_top_quantile_ignores_a_noise_spike():
+    depth, mask, up, _ = scene()
+    vs, us = np.nonzero(mask)
+    box = (us.min() - 3, vs.min() - 3, us.max() + 4, vs.max() + 4)
+    v, u = vs[len(vs) // 2], us[len(us) // 2]
+    depth[v, u] -= 0.08                                      # one top pixel 8 cm towards the camera
+    h_max = from_box_classical(box, depth, K, 0.2, 10.0, up)[1][2]
+    assert h_max == from_box_classical(box, depth, K, 0.2, 10.0, up, top_quantile=1.0)[1][2]   # default = max
+    h_q = from_box_classical(box, depth, K, 0.2, 10.0, up, top_quantile=0.9)[1][2]
+    assert h_max > 0.07 and abs(h_q - 0.06) < 0.005

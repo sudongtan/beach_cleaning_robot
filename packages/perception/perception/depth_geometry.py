@@ -112,12 +112,15 @@ def ransac_plane(points, iterations=100, tol=0.01, seed=0):
 
 
 def from_box_classical(box, depth, K, near, far, up_hint, ring_px=6, min_height=0.015, min_points=15,
-                       ransac_iterations=100, ransac_tol=0.01, return_mask=False, centre_mode='mean'):
+                       ransac_iterations=100, ransac_tol=0.01, return_mask=False, centre_mode='mean',
+                       top_quantile=1.0):
     """Centre / size / yaw of the item in a detection box (u0, v0, u1, v1) without a mask: the sand is
     the plane through the box's border ring (RANSAC), the item the largest connected set of pixels
     more than min_height above it. return_mask: also the blob (image-sized bool) and the plane (n, d)
     (C4 close look). centre_mode 'mid': the footprint rectangle's middle instead of the points' mean (the
-    camera sees the item's near side, which pulls the mean towards it)."""
+    camera sees the item's near side, which pulls the mean towards it). top_quantile: the height is this
+    quantile of the blob's heights above the plane (1.0 = the max; below 1 it is robust to depth noise,
+    which pushes the max up)."""
     h, w = depth.shape
     u0, v0, u1, v1 = (int(round(x)) for x in box)
     U0, V0 = max(0, u0 - ring_px), max(0, v0 - ring_px)
@@ -154,7 +157,8 @@ def from_box_classical(box, depth, K, near, far, up_hint, ring_px=6, min_height=
     if centre_mode == 'mid':
         centre = footprint_mid(pts, n, yaw)
     # the visible top surface: put the centre half the height down, onto the item's middle
-    height = float(np.max(pts @ n + d))
+    hb = pts @ n + d
+    height = float(np.max(hb) if top_quantile >= 1.0 else np.quantile(hb, top_quantile))
     centre = centre - n * (centre @ n + d - height / 2)
     if return_mask:
         mask = np.zeros(depth.shape, bool)
