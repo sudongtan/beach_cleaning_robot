@@ -106,7 +106,7 @@ def ransac_plane(points, iterations=100, tol=0.01, seed=0):
     inl = points[np.abs(points @ n + d) < tol]           # refit on the inliers (least squares)
     if len(inl) >= 3:
         c = inl.mean(axis=0)
-        n = np.linalg.svd(inl - c)[2][-1]
+        n = np.linalg.svd(inl - c, full_matrices=False)[2][-1]   # reduced: same Vt, no N x N U (~200 ms at 4000 points)
         d = -n @ c
     return n, d
 

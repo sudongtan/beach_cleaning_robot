@@ -4,7 +4,7 @@
   coarse yaw, score = top height / 0.1 m, no id)
 
 Class-agnostic: the close look (/inspect, C4) decides trash or distractor. Only the newest frame is
-processed, at most rate_hz (sim time). No model, no venv. Parameters: repo.
+processed, at most rate_hz (sim time). No model, no venv. Parameters: repo, rate_hz (0 = config).
 """
 
 import time
@@ -55,7 +55,8 @@ class FarClassicalDetector(Node):
         self.pub = self.create_publisher(Detection3DArray, '/detections', 10)
         self.create_subscription(CameraInfo, '/camera/info', self.on_info, 1)
         self.create_subscription(Image, '/camera/depth', self.on_depth, 1)
-        self.period, self.next_t = 1.0 / self.cfg['rate_hz'], 0.0
+        rate = self.declare_parameter('rate_hz', 0.0).value or self.cfg['rate_hz']   # 0 = config
+        self.period, self.next_t = 1.0 / rate, 0.0
         self.ms = []
         self.create_timer(30.0, self.report)
 

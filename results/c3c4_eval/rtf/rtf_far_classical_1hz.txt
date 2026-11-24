@@ -1,0 +1,16 @@
+standing off1 RTF 0.56 load 9.10
+standing on RTF 0.491 load 9.43
+node alive
+0
+[INFO] [1795471818.864447766] [perception]: far_classical: 12 frames, median 266 ms, p95 288 ms
+standing off2 RTF 0.562 load 9.09
+walking off1 RTF 0.335 load 18.40
+12
+walking on RTF 0.306 load 16.94
+node alive
+0
+[INFO] [1795472243.622121404] [perception]: far_classical: 3 frames, median 466 ms, p95 617 ms
+[INFO] [1795472342.165893643] [perception]: far_classical: 30 frames, median 400 ms, p95 456 ms
+14
+walking off2 RTF 0.328 load 18.41
+12
