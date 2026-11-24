@@ -50,6 +50,15 @@ The trade-offs that shaped the project, each with the evidence behind it and the
 - **Evidence:** the robot tipped over twice at the bin while standing still. Forward kinematics showed the folded arm sweeping 0.52 m ahead of the body, past the bin wall; the arm pushed the static bin and levered the robot over. The earlier reach check had kept only the *head* clear.
 - **Choice:** place distance 0.87 m, and a test that sweeps every arm move at the bin against the wall. It fails at the old distance, as Gazebo did.
 
+### Every arm move checked, and fewer items per trip in exchange (B5)
+- **Evidence:** every arm-rule violation in the localization work was a contact the planner never checked: the gripper hooking a bin rim, a bottle swung through the basket wall. Each was found by one more run stopping at its first violation.
+- **Choice:** each arm move is checked along its whole path against the robot's body, the basket, the items in it and the bin, with 5 mm of clearance. A move that fails takes another option or is refused.
+- **Cost:** the packed basket didn't survive the check. Items land 5–15 mm off their planned spot, and a packed compartment then held an item no checked move could lift out. The basket now holds one item per compartment, stored only where it could still be lifted out. That means a walk to the bins every one or two items, and 10 items left on the beach in row `b5_single` because no checked store existed.
+
+### Our straight-line planner over MoveIt 2 (B6)
+- **Evidence:** with MoveIt 2 planning every arm move (`planner:=b6`) and B5's check re-checking each path, every path the robot actually ran was MoveIt's point-to-point plan. That is the same straight joint line our planner takes. The row collected 90/110 against 89 in 14 % more simulated time. Most refused moves fail at the goal itself (lowering into a tight compartment, reaching over a rim), where no path planner helps.
+- **Choice:** `planner:=b5` (ours) stays the default; MoveIt stays selectable.
+
 ## Locomotion
 
 ### An off-the-shelf blind controller, chosen by measurement
@@ -64,6 +73,10 @@ The trade-offs that shaped the project, each with the evidence behind it and the
 - **Alternatives:** HIMLoco doesn't move at slow speeds. Tuned gains of the basic controller fell in 2 of 5 screening runs and picked too slowly. OCS2 wasn't tried (a large build, and `robot_lab` passed first).
 - **Cost:** it wasn't trained with the arm's weight or very slow commands, so small moves go through speed maps calibrated on one flat, dry-sand scene. 3 of 10 runs in the final row end stuck beside a bin, cause still open.
 
+### Leave room to turn before asking Nav2 (B3)
+- **Evidence:** the "collision ahead" stalls came from Nav2's controller, which first checks the robot's current pose. Next to a bin or a seaweed patch, the robot's footprint already touched a lethal cell of the inflated map at every heading, so Nav2 refused every move, even the move away (Nav2 Jazzy source and the stall poses on the map grid, checked offline before any Gazebo run).
+- **Choice:** before a Nav2 goal from such a spot, the task first steps the robot clear to a pose with room to turn. B3's row ended no run in a navigation stall (B2: 3 of 10).
+
 ## Simulation and benchmark
 
 ### The simulator is a component
@@ -77,8 +90,13 @@ The trade-offs that shaped the project, each with the evidence behind it and the
 - **Choice:** `make bench` runs 10 seeded scenes headless with fixed caps (3600 s sim, a stall detector). Metrics come from the final ground truth (is the item really in the bin?), never from the task's own claims. Rows are generated from the run JSONs, never edited by hand, and every upgrade adds a row, including the ones that made things worse (`b1_rim`).
 - **Fall cut-off:** safety events from 2 s before a fall onward are listed apart, not counted as violations. A fall is already a result of its own, and counting its effects twice would hide what the supervisor actually did.
 
-## Perception (planned)
+## Perception
 
-### Grounding models instead of training
-- **Choice:** detection with a pretrained, text-prompted open-vocabulary model (YOLOE) on the CPU, with no training data pipeline, compared with a classical depth segmentation of our own. Detection precision, recall and mAP go into the benchmark row.
-- **Risks checked first:** CPU latency next to Gazebo, and whether a model trained on real photos finds procedural trash. That is why realistic trash visuals come before the detector. Both risks came true: see C3 in [progress.md](progress.md).
+### Far look proposes, close look decides
+- **Choice:** the far look (while searching, 1–4 m) only flags candidates, with no class. A close look from 0.6–1.1 m, standing and facing the item, decides litter or not and measures the pick pose. Why: at range the head camera sees an item as a few dozen pixels, too few to tell a bottle from a shell. Close up, the same camera sees enough of it to decide and to measure it to the centimetre. The cost is an extra stop at every candidate, including rocks.
+- **Interface:** an `/inspect` service and an `INSPECT` task state behind `inspect:=off|ground_truth`. Off is the earlier behaviour, and ground-truth rows stay unchanged.
+
+### Depth before learned models for the far look
+- **First choice:** a pretrained text-prompted detector (YOLOE) with no training, compared with a classical depth segmentation of our own. The risks were CPU latency next to Gazebo and procedural trash that doesn't look like the photos the model was trained on. Both came true: YOLOE found 11 % of the trash within 4 m.
+- **Kept:** the depth detector (`perception:=far_classical`): one sand plane, every blob above it, size limits from the object list. 90 % recall within 4 m, 9.6 % frame-rate cost at 2 Hz. It doesn't need to know what trash looks like, only that something stands out of the sand. Its weakness is real sand (see [limitations](limitations.md)).
+- **Pass rules before numbers:** the C3 and C4 limits (recall, bare-sand rate, frame-rate cost; gripper-derived pose limits) were written into the log before any judged number. Each family was tuned on 4 layouts and judged once on 8 others, so the failed C4 pose rule stands as written.

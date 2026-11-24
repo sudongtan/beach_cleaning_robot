@@ -189,15 +189,26 @@ What it shows:
 
 **Why it stays on its branch.** C1 is closed with this row (an upgrade counts once its row is recorded). `main` keeps ground-truth localization as the default, so C3–C6 are each measured with only their own component real. The EKF joins again in the final row with every passed component, after the two causes above are diagnosed. Code, tests and run files: branch [`c1-localization`](https://github.com/sudongtan/beach_cleaning_robot/tree/c1-localization).
 
-### C3 Far detection (built, failing its checks)
+### C3 Far detection (done: passed with the depth detector)
 
-YOLOE, a pretrained open-vocabulary detector prompted with text, exported to OpenVINO for the CPU, with no training. Its masks plus the depth image give each item's 3D centre, size and yaw. A classical segmentation of our own (sand plane fit + blobs above it) is the comparison.
+The far look only has to say "worth a closer look" (the close look, C4, decides what it is). Two families were tried on one shared set of generated layouts: 4 layouts to tune on and 8 to judge on, opened once per family. Each has far views along the search lanes and close views from where the robot stands to look at an item.
 
-Both checks fail so far, so there is no benchmark row. Running the `n` model next to the full stack costs 18.5 % of the real-time factor standing and 11.4 % walking, and the `s` model 28 % and 20 %, against a limit of 10 %. Within 4 m the models find 0.7 % (`n`), 1.7 % (`s`) and 2.7 % (`m`) of the trash, against a target of 70 %, and they miss plainly visible bottles. Other prompts and lower confidence thresholds are being tried.
+- **RGB: YOLOE**, a pretrained open-vocabulary detector prompted with text, exported to OpenVINO, with depth for the 3D position. It fails: within 4 m it finds 10.7 % of the trash at its tuned threshold (40 % at a lower one, where 34 % of its candidates are bare sand). On the sim's procedural trash, a model trained on real photos misses plainly visible bottles.
+- **Depth: `perception:=far_classical`**, our own. It fits one sand plane over the depth image and keeps every connected blob more than 1.5 cm above it that is no larger than the largest real object. Every blob is a class-agnostic candidate. On the judge layouts, within 4 m, it finds **90.1 % of the trash** (limit 70 %), with 1.4 % of its candidates on bare sand (limit 10 %; 8.0 % with 1 cm of added depth noise). It also proposes 27.5 % rocks and driftwood, which the close look rejects. Recall by distance: 0.92 (0-1 m), 0.98 (1-2), 0.90 (2-3), 0.86 (3-4).
+- **Frame-rate cost:** next to the full stack, at 2 Hz, it costs 9.6 % of the real-time factor standing and 6.0 % walking (limit 10 %). The first measurement was 14.8 %. Profiling showed that 205 of 266 ms per frame went into one SVD that built a full N × N matrix to refit the sand plane. The reduced SVD gives identical results in 34 ms.
 
-### C4 Close detection (planned)
+Caveat: the sim's sand is a clean plane, which suits a depth detector. Real sand with ripples, footprints and kelp would raise the bare-sand rate. The 1 cm noise run is the only stress test. C3 passes, so it joins the final row. Branch `c3c4`.
 
-At the final approach, before the grasp, a close look decides whether the object is litter and gives the pick pose from depth. The far look (C3) only has to say "worth a closer look".
+### C4 Close detection (done: failed, its verdict half passes)
+
+Standing 0.6-1.1 m from a candidate and facing it, the robot takes one look. The question is whether the candidate is litter, and if so, its exact pick pose. Its pose limits come from the gripper: the 13 cm usable jaw gap minus the item's narrow side, at most 1.5 cm in position and 10° in yaw, and 1 cm for the top. They were written down before any number. The task's `INSPECT` state and the `/inspect` service are built behind `inspect:=off|ground_truth` (off = the earlier behaviour).
+
+- **Verdict, own features** (height, footprint, colour saturation, shape, one fitted threshold): it keeps **95.7 % of the trash** (limit 90 %) and calls **9.4 % of the distractors** trash (limit 10 %): passes. MobileCLIP-S2 zero-shot calls 11.9 % of distractors trash: fails.
+- **Pose, own** (sand plane in the item's box, the blob above it, the middle of its footprint rectangle, the top as the 90th percentile of the blob's heights so depth noise doesn't lift it): 75.1 % of the trash views it calls trash are within all limits. The rule asks for every view, so **C4 fails as a whole**. The causes: the food container is 12 cm wide in a 13 cm gap, which leaves it 0 cm of position slack (0 of 32 views). In 5-10 % of views per item the blob merges with the sand or a neighbour. And yaw from the footprint is coarse on boxy items. Without the food container, 86.4 % of views are in limits.
+- **Off-the-shelf comparison:** `simple_grasping` (the ROS 2 object finder, 0.5.0) on the same views: 43.7 % in limits. Its footprint and yaw are better (food container yaw error 0.3° median), but it reads the top 1 cm high because it takes the maximum height under depth noise. Its box combined with our quantile top is the obvious next variant.
+- **Chain** (C3 x C4, reported only): 70 % of the trash is both proposed within 4 m and called trash with a pose in limits (96 % with the verdict alone). It ranges from 97 % for cans to 0 % for the food container. False picks: 0. The far look never proposes shells or seaweed (too flat), and the close look never calls rocks or driftwood trash.
+
+C4 has no pose variant for the later steps; its verdict half is kept for a later combination. Physics grasping (C6) is measured with ground-truth poses.
 
 ### C5 Classifier (built, narrowly failing its check)
 
