@@ -167,3 +167,65 @@ def test_store_with_a_planned_spot_lowers_the_item_with_the_jaws_closed():
     order = [e for e in io.log if e[0] in ('arm', 'detach', 'fingers')]
     assert order == [('arm', 'up'), ('arm', 'above'), ('arm', 'low'), ('detach', 'a'),
                      ('arm', 'above'), ('arm', 'up'), ('arm', 'rest')]
+
+
+PHYS = {'grip_wait_s': 0.5, 'release_wait_s': 0.5, 'finger_closed': 0.01}
+PLAN_P = dict(PLAN, grasp=['grasp'])
+
+
+def test_physics_off_is_the_attach_sequence():
+    """grasp_mode:=attach (physics None) gives the same steps as before C6."""
+    plan = {'above': ['above'], 'release': ['low']}
+    assert pick_steps(PLAN, POSES, ['show'], 0.075, 0.01, 'x', None) == pick_steps(PLAN, POSES, ['show'], 0.075,
+                                                                                  0.01, 'x')
+    assert store_steps(POSES, 'residual', 0.075, 'a', plan, None) == store_steps(POSES, 'residual', 0.075, 'a', plan)
+    assert ground_steps(PLAN, POSES, 0.075, 'c', None) == ground_steps(PLAN, POSES, 0.075, 'c')
+
+
+def test_physics_pick_closes_on_the_item_without_attaching():
+    io = FakeIo()
+    r = runner(io)
+    steps = pick_steps(PLAN_P, POSES, ['show'], 0.075, 0.01, 'x', PHYS)
+    assert steps[:3] == pick_steps(PLAN, POSES, ['show'], 0.075, 0.01, 'x')[:3]     # the re-aim splits at 3
+    t0 = io.t
+    assert r.run(steps) == (True, 'ok')
+    assert io.log == [('arm', 'up'), ('fingers', 0.075), ('arm', 'above'), ('arm', 'hover'), ('arm', 'grasp'),
+                      ('fingers', 0.01), ('arm', 'lift'), ('arm', 'show')]
+    assert r.held == 'x' and r.gripped and io.t - t0 >= 0.5                       # held by contact, waited
+
+
+def test_physics_store_and_ground_open_the_jaws_to_let_go():
+    plan = {'above': ['above'], 'release': ['low']}
+    for steps in (store_steps(POSES, 'recyclable', 0.075, 'a', plan, PHYS),
+                  store_steps(POSES, 'residual', 0.075, 'a', None, PHYS)):
+        io = FakeIo()
+        r = runner(io)
+        r.held, r.gripped = 'a', True
+        assert r.run(steps)[0] and r.held is None and not r.gripped
+        assert not any(e[0] in ('attach', 'detach') for e in io.log)
+        assert io.log[-3:] == [('fingers', 0.01), ('arm', 'up'), ('arm', 'rest')]   # walks with closed jaws
+        assert steps[-1].value == ['rest'] and steps[-2].value == ['up']
+    io = FakeIo()
+    assert runner(io).run(store_steps(POSES, 'recyclable', 0.075, 'a', plan, PHYS))[0]
+    assert io.log[:4] == [('arm', 'up'), ('arm', 'above'), ('arm', 'low'), ('fingers', 0.075)]   # open at the spot
+    io = FakeIo()
+    assert runner(io).run(ground_steps(PLAN_P, POSES, 0.075, 'c', PHYS))[0]
+    assert io.log.index(('fingers', 0.075)) == io.log.index(('arm', 'grasp')) + 1  # down to the grasp pose first
+    assert not any(e[0] == 'detach' for e in io.log)
+
+
+def test_physics_release_counts_as_placed():
+    class FailLastUp(FakeIo):
+        def move_arm(self, q, secs):
+            if q[0] == 'up' and ('fingers', 0.075) in self.log:
+                return 'failed'
+            return super().move_arm(q, secs)
+    io = FailLastUp()
+    ok, msg = runner(io).run(store_steps(POSES, 'residual', 0.075, 'a', None, PHYS))
+    assert ok and msg == 'released; then arm_failed (up)'
+
+
+def test_physics_bin_unload_still_attaches():
+    io = FakeIo()
+    assert runner(io).run(bin_steps(POSES, 'recyclable', PLAN, ['bin'], 0.075, 0.01, 'b'))[0]
+    assert ('attach', 'b') in io.log and ('detach', 'b') in io.log

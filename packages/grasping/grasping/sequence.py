@@ -9,6 +9,8 @@ io interface:
   move_arm(q, secs) -> 'ok' | 'interrupted' | 'failed'   ('interrupted': stopped for safety)
   fingers(value, secs) -> bool
   attach(object_id) -> bool, detach(object_id) -> bool   (attach mode: /sim/attach, /sim/detach)
+  fingers(value, secs) is also how physics mode (C6) holds and lets go: its `grip` and `release` steps
+  only mark the item held or let go (no simulator call), `wait` sleeps (the grip settles)
   safety_ok() -> bool                                    (/safety/state == ok)
   sleep(seconds), now() -> seconds
 """
@@ -18,13 +20,27 @@ from dataclasses import dataclass
 
 @dataclass
 class Step:
-    kind: str           # arm, fingers, attach, detach
-    value: object       # joint list, finger value or object id
+    kind: str           # arm, fingers, attach, detach; physics mode: grip, release, wait
+    value: object       # joint list, finger value, object id or seconds (wait)
     phase: str          # feedback text
 
 
-def pick_steps(plan, poses, show_pose, finger_open, finger_closed, object_id):
-    """Top-down attach-mode pick ending with the item held in front of the camera."""
+def pick_steps(plan, poses, show_pose, finger_open, finger_closed, object_id, physics=None):
+    """Top-down attach-mode pick ending with the item held in front of the camera. physics (C6, a dict
+    with grip_wait_s; plan has `grasp`, from arm.plan_pick): from the hover the jaws go down to the grasp
+    pose (tips grasp_tip_height_m above the item's bottom), close on the item and wait, no attach; the
+    first three steps are the same (the re-aim splits there)."""
+    if physics is not None:
+        return [Step('arm', poses['up']['arm'], 'up'),
+                Step('fingers', finger_open, 'open'),
+                Step('arm', plan['above'], 'above'),
+                Step('arm', plan['hover'], 'descend'),
+                Step('arm', plan['grasp'], 'descend'),
+                Step('fingers', finger_closed, 'close'),
+                Step('grip', object_id, 'grip'),
+                Step('wait', physics['grip_wait_s'], 'grip'),
+                Step('arm', plan['lift'], 'lift'),
+                Step('arm', show_pose, 'show')]
     return [Step('arm', poses['up']['arm'], 'up'),
             Step('fingers', finger_open, 'open'),
             Step('arm', plan['above'], 'above'),
@@ -35,12 +51,33 @@ def pick_steps(plan, poses, show_pose, finger_open, finger_closed, object_id):
             Step('arm', show_pose, 'show')]
 
 
-def store_steps(poses, bin_id, finger_open, object_id, plan=None):
+def store_steps(poses, bin_id, finger_open, object_id, plan=None, physics=None):
     """Release the held item into compartment bin_id: lowered to a planned spot (plan from
     arm.plan_store; the jaws stay closed, the item hangs below them), or without a plan from the
     fixed over-compartment pose. With a plan the arm goes from `up` straight to the point above
     the spot (item turned, 3 cm over the rim): via over_<bin> the item hung below the rim and the
-    wrist turn swept it into the basket wall; the rigid attach pushed the robot over (a2b_s3full)."""
+    wrist turn swept it into the basket wall; the rigid attach pushed the robot over (a2b_s3full).
+    physics (C6, a dict with finger_closed, release_wait_s): the jaws open at the release pose to let go,
+    and close again once back above the spot (fixed pose: over the compartment)."""
+    if physics is not None:
+        let_go = [Step('fingers', finger_open, 'open'), Step('release', object_id, 'release'),
+                  Step('wait', physics['release_wait_s'], 'release')]
+        close = Step('fingers', physics['finger_closed'], 'close')
+        if plan:
+            via = list(plan.get('via') or [])
+            return [Step('arm', poses['up']['arm'], 'up'),
+                    Step('arm', plan['above'], 'above_spot')] + \
+                   [Step('arm', q, 'lower') for q in via] + \
+                   [Step('arm', plan['release'], 'lower')] + let_go + \
+                   [Step('arm', q, 'raise') for q in via[::-1]] + \
+                   [Step('arm', plan['above'], 'above_spot'), close,
+                    Step('arm', poses['up']['arm'], 'up'),
+                    Step('arm', poses['rest']['arm'], 'rest')]
+        return [Step('arm', poses['up']['arm'], 'up'),
+                Step('arm', poses[f'over_{bin_id}']['arm'], f'over_{bin_id}')] + let_go + \
+               [close,
+                Step('arm', poses['up']['arm'], 'up'),
+                Step('arm', poses['rest']['arm'], 'rest')]
     if plan:
         via = list(plan.get('via') or [])                    # top first (store.lower_vias)
         return [Step('arm', poses['up']['arm'], 'up'),
@@ -60,8 +97,21 @@ def store_steps(poses, bin_id, finger_open, object_id, plan=None):
             Step('arm', poses['rest']['arm'], 'rest')]
 
 
-def ground_steps(plan, poses, finger_open, object_id):
-    """Put the held item back where it was picked (the reverse of the pick)."""
+def ground_steps(plan, poses, finger_open, object_id, physics=None):
+    """Put the held item back where it was picked (the reverse of the pick). physics (C6): down to the
+    grasp pose before the jaws open, closed again at `above`."""
+    if physics is not None:
+        return [Step('arm', poses['up']['arm'], 'up'),
+                Step('arm', plan['above'], 'above'),
+                Step('arm', plan['hover'], 'descend'),
+                Step('arm', plan['grasp'], 'descend'),
+                Step('fingers', finger_open, 'open'),
+                Step('release', object_id, 'release'),
+                Step('wait', physics['release_wait_s'], 'release'),
+                Step('arm', plan['above'], 'above'),
+                Step('fingers', physics['finger_closed'], 'close'),
+                Step('arm', poses['up']['arm'], 'up'),
+                Step('arm', poses['rest']['arm'], 'rest')]
     return [Step('arm', poses['up']['arm'], 'up'),
             Step('arm', plan['above'], 'above'),
             Step('arm', plan['hover'], 'descend'),
@@ -107,6 +157,7 @@ class Runner:
         self.io, self.move_time, self.finger_time = io, move_time, finger_time
         self.hold_timeout, self.poll = hold_timeout, poll
         self.held = None                # object attached by the last attach step, until its detach
+        self.gripped = False            # held by a physics grip step (let go by opening the jaws)
 
     def wait_safe(self, feedback, phase):
         """Hold until /safety/state is ok. False if that takes longer than the hold timeout."""
@@ -147,11 +198,17 @@ class Runner:
                 elif step.kind == 'attach':
                     if not self.io.attach(step.value):
                         return False, 'attach_failed'
-                    self.held = step.value
+                    self.held, self.gripped = step.value, False
                 elif step.kind == 'detach':
                     if not self.io.detach(step.value):
                         return False, 'detach_failed'
                     self.held, released = None, True
+                elif step.kind == 'grip':
+                    self.held, self.gripped = step.value, True
+                elif step.kind == 'release':
+                    self.held, self.gripped, released = None, False, True
+                elif step.kind == 'wait':
+                    self.io.sleep(step.value)
                 else:
                     raise ValueError(step.kind)
                 break

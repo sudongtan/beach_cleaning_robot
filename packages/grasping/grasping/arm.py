@@ -564,9 +564,11 @@ def in_envelope(x, y, cfg):
     return cfg['reach_x_m'][0] <= x <= cfg['reach_x_m'][1] and abs(y) <= cfg['reach_y_max_m']
 
 
-def plan_pick(arm, centre, height, cfg, check=None):
+def plan_pick(arm, centre, height, cfg, check=None, grasp_tip_height=None):
     """Arm joint targets for a top-down attach-mode pick of an item whose bbox centre (base_link)
     and height are given. Returns (ok, reason, {phase: arm_q}) with phases above, hover, lift.
+    grasp_tip_height (physics mode, C6; None = off): also phase grasp, the jaw tips this far above the
+    item's bottom, solved like above and lift (seeded with hover, within the spread of it).
     check(plan) -> None | failure text (collision check, B5): a failing plan is solved again with the
     hover pose from a random seed within the bounds, at most collision.restarts times."""
     if not in_envelope(centre[0], centre[1], cfg):
@@ -575,6 +577,10 @@ def plan_pick(arm, centre, height, cfg, check=None):
     targets = {'hover': hover,
                'above': hover + [0, 0, cfg['pregrasp_above_m']],
                'lift': hover + [0, 0, cfg['lift_above_m']]}
+    phases = ('hover', 'above', 'lift')
+    if grasp_tip_height is not None:
+        targets['grasp'] = np.array([centre[0], centre[1], centre[2] - height / 2 + grasp_tip_height])
+        phases += ('grasp',)
     # pick_joint_spread_rad (None = unbounded): hover within it of `up`, above and lift within it of
     # hover. Unbounded, the lowest-tilt restart won: lift turned forearm roll 2 pi (or the waist pi)
     # from hover, ~21 s at the speed cap with the item hanging (0.14 rad lag, store_lower_test.py).
@@ -585,7 +591,7 @@ def plan_pick(arm, centre, height, cfg, check=None):
         plan, seed = {}, (up if spread is not None else None)
         if attempt:
             seed = random_seed(arm, near(up, spread) if spread is not None else (arm.lo, arm.hi))
-        for phase in ('hover', 'above', 'lift'):           # solve the lowest first, seed the others with it
+        for phase in phases:                               # solve hover first, seed the others with it
             bounds = near(up if phase == 'hover' else seed, spread) if spread is not None else None
             ok, q, err, tilt = arm.ik(targets[phase], cfg['approach_max_tilt_deg'], seed_q=seed, bounds=bounds)
             if not ok:
@@ -595,7 +601,7 @@ def plan_pick(arm, centre, height, cfg, check=None):
             plan[phase] = q
             if spread is None or phase == 'hover':         # bounded: above and lift both near hover
                 seed = q
-        if len(plan) < 3:
+        if len(plan) < len(phases):
             continue
         why = check(plan) if check is not None else None
         if not why:

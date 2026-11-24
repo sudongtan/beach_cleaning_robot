@@ -337,9 +337,9 @@ class Collision:
                     state = state.copy()
                     state.fingers = fb
                 q = qb
-            elif step.kind == 'attach':
+            elif step.kind in ('attach', 'grip'):        # grip: physics mode (C6), held by the jaws
                 state = self.attach(q, state, step.value)
-            elif step.kind == 'detach':
+            elif step.kind in ('detach', 'release'):
                 state = self.detach(q, state)
         return None, q, state
 

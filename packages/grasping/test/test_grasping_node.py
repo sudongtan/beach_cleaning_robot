@@ -85,10 +85,10 @@ class Fakes:
         return cb
 
 
-def make_system(cls):
+def make_system(cls, mode='attach'):
     rclpy.init()
-    grasping = cls(parameter_overrides=[Parameter('repo', value=REPO), Parameter('base_frame',
-                                                                                          value='base_link')])
+    grasping = cls(parameter_overrides=[Parameter('repo', value=REPO), Parameter('base_frame', value='base_link'),
+                                        Parameter('grasp_mode', value=mode)])
     fake_node = rclpy.create_node('fakes')
     fakes = Fakes(fake_node)
     ex = MultiThreadedExecutor()
@@ -112,6 +112,11 @@ def make_system(cls):
 @pytest.fixture
 def system():
     yield from make_system(GraspingNode)
+
+
+@pytest.fixture
+def physics_system():
+    yield from make_system(GraspingNode, 'physics')
 
 
 def set_safety(grasping, fakes, state):
@@ -156,6 +161,25 @@ def test_pick_and_store(system):
              PlaceObject.Goal(target=PlaceObject.Goal.COMPARTMENT, item_id='wm_000', bin_id='recyclable'))
     assert r.success, r.message
     assert fakes.sim_calls[-1] == ('detach', 'trash_03')
+
+
+def test_physics_pick_and_store_hold_by_contact(physics_system):
+    """grasp_mode:=physics (C6): no /sim/attach or /sim/detach; the jaws go down to the grasp pose."""
+    grasping, node, fakes = physics_system
+    set_safety(grasping, fakes, 'ok')
+    g = pick_goal()
+    g.size.x, g.size.y, g.size.z = 0.115, 0.066, 0.066     # bottom at -0.285
+    r = send(node, PickObject, '/grasp/pick', g)
+    assert r.success, r.message
+    assert r.message.startswith('ok (finger gap ')
+    assert fakes.sim_calls == []
+    assert len(fakes.arm_goals) == 6                       # up, above, hover, grasp, lift, show
+    tips = grasping.arm.fk(fakes.arm_goals[3], TIPS)[0]
+    assert tips[2] == pytest.approx(-0.285 + 0.005, abs=grasping.cfg['ik_tolerance_m'])
+    r = send(node, PlaceObject, '/grasp/place',
+             PlaceObject.Goal(target=PlaceObject.Goal.COMPARTMENT, item_id='wm_000', bin_id='recyclable'))
+    assert r.success, r.message
+    assert fakes.sim_calls == []
 
 
 def test_arm_holds_while_not_ok_and_resumes(system):

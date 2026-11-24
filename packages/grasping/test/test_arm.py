@@ -75,6 +75,20 @@ def test_pick_plan_phases(arm):
         assert np.degrees(np.arccos(-axis[2])) <= CFG['approach_max_tilt_deg'] + 0.5
 
 
+def test_physics_pick_plan_has_a_grasp_pose(arm):
+    """grasp_tip_height (C6): jaw tips that far above the item's bottom; None = the attach plan."""
+    centre, h = (0.48, 0.0, -0.285 + 0.033), 0.066
+    assert set(plan_pick(arm, centre, h, CFG)[2]) == {'hover', 'above', 'lift'}
+    ok, why, plan = plan_pick(arm, centre, h, CFG, grasp_tip_height=0.005)
+    assert ok, why
+    tips = arm.fk(plan['grasp'], TIPS)[0]
+    assert tips[2] == pytest.approx(centre[2] - h / 2 + 0.005, abs=CFG['ik_tolerance_m'])
+    assert tips[:2] == pytest.approx(centre[:2], abs=CFG['ik_tolerance_m'])
+    assert np.degrees(np.arccos(-arm.fk(plan['grasp'], TIPS)[1][2])) <= CFG['approach_max_tilt_deg'] + 0.5
+    spread = np.asarray(CFG['pick_joint_spread_rad'])
+    assert np.all(np.abs(np.asarray(plan['grasp']) - plan['hover']) <= spread + 1e-9)
+
+
 @pytest.mark.parametrize('spread', ['config', None])
 def test_pick_moves_stay_on_one_side(arm, spread):
     """No pick move swings the waist or turns the forearm roll: bounded (config), over the envelope;

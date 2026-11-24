@@ -14,7 +14,10 @@ gives way by that lag (B4 question 9, b4_robot_lab s5 arm violation).
 Attach mode needs the simulator's object id: the world model's scene_id for the item,
 else the /sim/ground_truth/objects entry nearest the jaw tips (attach mode is itself a
 simulation shortcut), placed relative to the robot with the true robot pose
-(perception.true_pose), never the estimated TF map -> base_link. Physics mode is not implemented yet (A2 runs in attach mode).
+(perception.true_pose), never the estimated TF map -> base_link.
+grasp_mode:=physics (C6): picks, stores and put-backs hold the item by contact only (jaws closed on it, no
+/sim/attach; config `physics`); the bin unload keeps attach mode. The pick result reports the finger gap
+after the pick (not whether the item is held: that is the simulator's to say).
 With config `collision` set (B5), every planned move is checked against the robot body, the basket,
 the items in it, the bin and the held item (grasping.collision, ground truth of the items and the
 bin pose of the goal); a failing plan is replanned (next slot, IK restart, lower release) or refused,
@@ -58,6 +61,7 @@ from grasping.sequence import (Runner, Step, bin_steps, ground_steps, pick_steps
 
 LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 FINGERS = ['arm_left_finger', 'arm_right_finger']
+GRASP_MODES = ('attach', 'physics')
 
 
 def duration(secs):
@@ -176,6 +180,8 @@ class GraspingNode(Node):
             raise RuntimeError('parameter repo (repository root) is required')
         repo = Path(repo)
         self.mode = self.declare_parameter('grasp_mode', 'attach').value
+        if self.mode not in GRASP_MODES:
+            raise RuntimeError(f'grasp_mode {self.mode}: one of {GRASP_MODES}')
         self.base_frame = self.declare_parameter('base_frame', 'base_link').value
         self.cfg = yaml.safe_load(open(repo / 'config' / 'grasping.yaml'))['grasping']
         self.limits = yaml.safe_load(open(repo / 'config' / 'robot_limits.yaml'))['robot_limits']
@@ -185,6 +191,9 @@ class GraspingNode(Node):
         self.bin_half = (max(abs(b['pose'][0]) + b['size'][0] / 2 for b in bin_boxes),
                          max(abs(b['pose'][1]) + b['size'][1] / 2 for b in bin_boxes))
         self.arm = Arm(self.limits['variant'], self.cfg['ik_restarts'], self.cfg['ik_tolerance_m'])
+        self.physics = dict(self.cfg['physics'], finger_closed=self.arm.finger_closed) \
+            if self.mode == 'physics' else None
+        self.fingers_now = ({}, 0.0)               # gripper joint positions {joint: m}, wall stamp
         self.runner = Runner(RosIo(self), self.cfg['move_time_s'], self.cfg['finger_time_s'],
                              self.cfg['safety_hold_timeout_s'])
         col = self.cfg.get('collision')
@@ -213,6 +222,9 @@ class GraspingNode(Node):
         self.create_subscription(JointTrajectoryControllerState, '/arm_controller/controller_state',
                                  self.on_arm_state, 10, callback_group=cb)
         self.create_subscription(WorldModel, '/world_model', self.on_world_model, 10, callback_group=cb)
+        if self.physics is not None:
+            self.create_subscription(JointTrajectoryControllerState, '/gripper_controller/controller_state',
+                                     self.on_finger_state, 10, callback_group=cb)
         self.create_subscription(Detection3DArray, '/sim/ground_truth/objects', self.on_gt, 10, callback_group=cb)
         ActionServer(self, PickObject, '/grasp/pick', self.execute_pick, callback_group=cb,
                      cancel_callback=lambda _: CancelResponse.ACCEPT)
@@ -224,6 +236,16 @@ class GraspingNode(Node):
 
     def on_arm_state(self, msg):
         self.arm_reference = (dict(zip(msg.joint_names, msg.reference.positions)), time.monotonic())
+
+    def on_finger_state(self, msg):
+        self.fingers_now = (dict(zip(msg.joint_names, msg.feedback.positions)), time.monotonic())
+
+    def finger_gap(self):
+        """Jaw opening (m) from the gripper feedback (opening = sum of both finger joints), None if stale."""
+        f, stamp = self.fingers_now
+        if time.monotonic() - stamp > 1.0 or not all(j in f for j in FINGERS):
+            return None
+        return sum(abs(f[j]) for j in FINGERS)
 
     def on_world_model(self, msg):
         self.scene_ids = {it.id: it.scene_id for it in msg.items}
@@ -279,9 +301,15 @@ class GraspingNode(Node):
         if not ok and self.runner.held:
             # never walk on with an item attached (A2b a2b_bin2: the next try found it "already
             # attached", and the recovery dragged it along); it drops where it is
-            if self.runner.io.detach(self.runner.held):
+            if self.runner.gripped:                       # physics mode: let go by opening the jaws
+                if self.runner.io.fingers(self.arm.finger_open, self.cfg['finger_time_s']):
+                    self.runner.held, self.runner.gripped = None, False
+            elif self.runner.io.detach(self.runner.held):
                 self.runner.held = None
             message += '; item released'
+        if ok and self.physics is not None and isinstance(goal_handle.request, PickObject.Goal):
+            gap = self.finger_gap()
+            message += ' (finger gap ' + ('unknown' if gap is None else f'{gap * 1000:.1f} mm') + ')'
         if not ok and not goal_handle.is_cancel_requested:
             # never leave the arm where a failure stopped it: the robot walks next (best effort)
             rec_ok, rec_msg = self.runner.run(recovery_steps(self.arm.poses), feedback)
@@ -358,8 +386,6 @@ class GraspingNode(Node):
 
     def execute_pick(self, goal_handle):
         g, result = goal_handle.request, PickObject.Result()
-        if self.mode != 'attach':
-            return self.refuse(goal_handle, result, f'grasp_mode {self.mode} not implemented (A2 uses attach)')
         if not self.busy.acquire(blocking=False):
             return self.refuse(goal_handle, result, 'busy')
         try:
@@ -378,7 +404,7 @@ class GraspingNode(Node):
                 return self.refuse(goal_handle, result, 'no_sim_object')
             self.picks[g.id] = plan
             steps = pick_steps(plan, self.arm.poses, self.cfg['show_pose'], self.arm.finger_open,
-                               self.arm.finger_closed, obj)
+                               self.arm.finger_closed, obj, self.physics)
             reaim = self.cfg.get('pick_reaim_m')
             if reaim is None:
                 return self.run(goal_handle, steps, result)
@@ -399,7 +425,7 @@ class GraspingNode(Node):
                     return None, f'reaim_{why2}'
                 self.picks[g.id] = plan2
                 return pick_steps(plan2, self.arm.poses, self.cfg['show_pose'], self.arm.finger_open,
-                                  self.arm.finger_closed, obj)[2:], None
+                                  self.arm.finger_closed, obj, self.physics)[2:], None
             return self.run(goal_handle, steps[:3], result, then=again)
         finally:
             self.busy.release()
@@ -419,14 +445,13 @@ class GraspingNode(Node):
 
             def check(plan):
                 steps = pick_steps(plan, self.arm.poses, self.cfg['show_pose'], self.arm.finger_open,
-                                   self.arm.finger_closed, 'target')[skip:]
+                                   self.arm.finger_closed, 'target', self.physics)[skip:]
                 return self.check('pick', steps, start, state)[0]
-        return plan_pick(self.arm, c, height, self.cfg, check)
+        return plan_pick(self.arm, c, height, self.cfg, check,
+                         None if self.physics is None else self.physics['grasp_tip_height_m'])
 
     def execute_place(self, goal_handle):
         g, result = goal_handle.request, PlaceObject.Result()
-        if self.mode != 'attach':
-            return self.refuse(goal_handle, result, f'grasp_mode {self.mode} not implemented (A2 uses attach)')
         if not self.busy.acquire(blocking=False):
             return self.refuse(goal_handle, result, 'busy')
         try:
@@ -444,7 +469,7 @@ class GraspingNode(Node):
                         start = self.start_q()
 
                         def check(plan):
-                            steps = store_steps(self.arm.poses, g.bin_id, self.arm.finger_open, obj, plan)
+                            steps = store_steps(self.arm.poses, g.bin_id, self.arm.finger_open, obj, plan, self.physics)
                             return self.check('store slot', steps, start, state)[0]
                     unload_check = self.unload_check(g.bin_id, obj) \
                         if self.collision and self.cfg['store'].get('check_unload') else None
@@ -464,7 +489,7 @@ class GraspingNode(Node):
                         last = info['rejected'][-1][1] if info.get('rejected') else ''
                         return self.refuse(goal_handle, result, f"compartment_full (pile {info['pile']:.3f}"
                                                                 + (f'; {last})' if last else ')'))
-                steps = store_steps(self.arm.poses, g.bin_id, self.arm.finger_open, obj, plan)
+                steps = store_steps(self.arm.poses, g.bin_id, self.arm.finger_open, obj, plan, self.physics)
                 if not plan:
                     if self.collision:                            # the held item is unknown: arm and basket only
                         state = State(self.basket_boxes())
@@ -476,14 +501,17 @@ class GraspingNode(Node):
             elif g.target == PlaceObject.Goal.GROUND:
                 if g.item_id not in self.picks:
                     return self.refuse(goal_handle, result, 'no_pick_plan')
-                steps = ground_steps(self.picks.pop(g.item_id), self.arm.poses, self.arm.finger_open, obj)
+                steps = ground_steps(self.picks.pop(g.item_id), self.arm.poses, self.arm.finger_open, obj,
+                                     self.physics)
                 if self.collision:
                     scene = self.basket_scene(obj)
                     state = State(self.basket_boxes(), held=None if scene is None else dict(scene[0], id=obj))
                     state.items.pop(obj, None)
                     why = self.check('ground', steps, self.start_q(), state)[0]
                     if why:                                       # let go where it is (in front of the robot)
-                        steps = [Step('detach', obj, 'release')] + recovery_steps(self.arm.poses)
+                        steps = ([Step('detach', obj, 'release')] if self.physics is None else
+                                 [Step('fingers', self.arm.finger_open, 'open'), Step('release', obj, 'release')]) + \
+                            recovery_steps(self.arm.poses)
                         self.get_logger().warn(f'put back {obj}: {why}; released at the current pose')
             elif g.target == PlaceObject.Goal.BIN:
                 item = self.gt_item(obj)

@@ -19,6 +19,14 @@ grasping:
   # there (null = off: one plan at the goal). robot_lab yaws up to 0.13-0.15 rad while the arm swings to
   # `up` and sometimes stays there (b5b_s4g): the jaws closed 3-7 cm beside the planned hold.
   pick_reaim_m: 0.01
+  # C6 physics mode (grasp_mode:=physics; attach mode ignores this): the pick goes on from the hover down to the
+  # jaw tips grasp_tip_height_m above the item's bottom, closes (to the finger effort limit) and waits
+  # grip_wait_s before the lift (sim/gazebo/tools/physics_grasp_test.py: 0.005 m, 0.5 s); stores and put-backs
+  # open the jaws at the release pose and wait release_wait_s before moving on.
+  physics:
+    grasp_tip_height_m: 0.005
+    grip_wait_s: 0.5
+    release_wait_s: 0.5
   # IK (numerical, Pinocchio): random restarts and convergence
   ik_restarts: 30
   ik_tolerance_m: 0.005
