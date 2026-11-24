@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from perception.logic import Fov
-from world_model.model import COLLECTED, PLACED, SEEN, SKIPPED, Coverage, DetectionQueue, WorldModel
+from world_model.model import COLLECTED, PLACED, SEEN, SKIPPED, Coverage, DetectionQueue, StartupHold, WorldModel
 
 REPO = Path(__file__).resolve().parents[3]
 CFG = yaml.safe_load(open(REPO / 'config' / 'world_model.yaml'))['world_model']
@@ -216,3 +216,42 @@ def test_candidates_are_remaining_and_the_close_look_sets_the_class():
     d = m.add_detection(1.0, 'candidate', 5.0, 5.0, 0.0, 0.3)
     assert m.update(d, SEEN, object_class='trash')[0] and m.items[d].object_class == 'trash'
     assert m.update(d, SEEN)[0] and m.items[d].object_class == 'trash'          # empty = unchanged
+
+
+# C1 H18: the EKF's map position error (x, y, m) every 0.5 s from 0.5 s after spawn, robot standing
+# (stand test ~/wt/logs/c1/stand_ekf_s4, H17 on); the GNSS correction lands at ~3.5 s
+STAND_ERROR = [(0.407, -0.216), (0.595, -0.337), (0.637, -0.364), (0.641, -0.367), (0.641, -0.367),
+               (0.643, -0.368), (0.124, -0.094), (0.409, 0.264), (0.372, 0.039), (0.306, -0.235),
+               (0.202, -0.086), (0.08, -0.189), (0.067, -0.063), (0.135, 0.077), (0.061, 0.104),
+               (0.089, 0.09), (0.094, -0.032), (0.037, 0.095), (0.04, 0.043), (0.019, -0.052),
+               (0.032, -0.058), (0.027, -0.055), (0.012, -0.057), (0.089, -0.078), (0.087, -0.105),
+               (0.061, -0.201), (0.029, -0.19), (0.073, -0.258), (0.032, -0.225), (0.026, -0.192)]
+
+
+def items_seen_at_startup(hold_s):
+    """One item at the map origin, seen every 0.5 s through the startup map error; /odom/global from 0 s."""
+    w, hold = wm(), StartupHold(hold_s)
+    hold.localized(0.0)
+    for k, (ex, ey) in enumerate(STAND_ERROR):
+        t = 0.5 * (k + 1)
+        if hold.accept(t):
+            w.add_detection(t, 'trash', ex, ey, 0.0, 1.0)
+    return w.items
+
+
+def test_configured_startup_hold_leaves_no_ghost():
+    items = items_seen_at_startup(CFG['startup_hold_s'])
+    assert len(items) == 1
+    assert math.hypot(items['wm_000'].x, items['wm_000'].y) < 0.2
+
+
+def test_without_the_hold_the_startup_error_makes_a_ghost():
+    assert len(items_seen_at_startup(None)) == 2
+
+
+def test_hold_drops_everything_before_the_first_global_pose():
+    hold = StartupHold(8.0)
+    assert not hold.accept(100.0)
+    hold.localized(100.0)
+    assert not hold.accept(107.9) and hold.accept(108.0)
+    assert hold.dropped == 2

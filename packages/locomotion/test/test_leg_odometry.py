@@ -129,3 +129,35 @@ def test_a_foot_under_the_threshold_counts_for_nothing():
     v, legs = odo.estimate(sample(odo, (0.1, 0.0, 0.0), stance=('FL', 'RR'), forces={'RR': 30.0}), (0.0, 0.0, 0.0), np.eye(3))
     assert v == pytest.approx([0.1, 0.0, 0.0], abs=1e-9)
     assert not legs['RR']['stance']
+
+
+def configured_hold():
+    import yaml
+    from pathlib import Path
+    cfg = Path(__file__).resolve().parents[1] / 'config' / 'leg_odometry.yaml'
+    hold = yaml.safe_load(cfg.read_text())['leg_odometry']['ros__parameters'].get('no_stance_hold_s', -1.0)
+    return hold if hold >= 0.0 else None
+
+
+def publish_sequence(hold_s, gap_s, v=(0.907, 0.574, 0.0)):
+    """One stance message at 0.3 s, then no stance for gap_s at 50 Hz: the velocities published."""
+    from locomotion.leg_odometry import published_velocity
+    last, out = np.array(v), []
+    for k in range(1, int(round(gap_s / 0.02)) + 1):
+        last = published_velocity(last, 0.3, 0.3 + 0.02 * k, hold_s)
+        out.append(np.linalg.norm(last))
+    return out
+
+
+def test_configured_hold_zeroes_the_spawn_velocity():
+    """C1 H17: at spawn no foot was loaded for 2.74 s and 1.07 m/s was republished, the EKF ran 3.4 m off."""
+    assert publish_sequence(configured_hold(), 2.74)[-1] <= 0.01
+
+
+def test_configured_hold_keeps_walking_gaps():
+    """b6_moveit s3, s8: the longest no-stance gap while walking was 0.04 s; it keeps the last velocity."""
+    assert min(publish_sequence(configured_hold(), 0.04)) == pytest.approx(np.hypot(0.907, 0.574))
+
+
+def test_hold_off_keeps_the_last_velocity_for_ever():
+    assert publish_sequence(None, 2.74)[-1] == pytest.approx(np.hypot(0.907, 0.574))
