@@ -28,6 +28,7 @@ import sys
 import time
 from pathlib import Path
 
+import cv2
 import numpy as np
 import yaml
 import rclpy
@@ -42,7 +43,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rosgraph_msgs.msg import Clock
-from sensor_msgs.msg import JointState
+from sensor_msgs.msg import Image, JointState
 from std_msgs.msg import String
 
 TOOLS = Path(__file__).resolve().parent
@@ -96,6 +97,7 @@ def main():
     ap.add_argument('--setup-est', type=float, default=15.0, help='sim s a setup takes (for the case order)')
     ap.add_argument('--world', default='beach')
     ap.add_argument('--grasp-mode', choices=['attach', 'physics'], default='attach')
+    ap.add_argument('--crops', help='save the /camera/rgb frame at the show pose after each pick here (C5 Phase 5)')
     a, _ = ap.parse_known_args()
     cases = json.loads(Path(a.cases).read_text())
     if a.only:
@@ -162,8 +164,6 @@ def main():
                           lambda m: (st['safety'].add(m.data), st.update(safety_now=m.data)),
                           QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
     n.create_subscription(Clock, '/clock', lambda m: st.update(clock=m.clock.sec + 1e-9 * m.clock.nanosec), 10)
-    gz = GzNode()
-    gz.subscribe(Pose_V, f'/world/{a.world}/pose/info', on_poses)
     fk = TipsFK()
     physics = a.grasp_mode == 'physics'
     if physics:
@@ -178,7 +178,9 @@ def main():
             return
         ph = fb.feedback.phase
         if ph in ('close', 'grip', 'open', 'release') and ph not in track:
-            track[ph] = {'pose': list(st['poses'][sid]), 'offset': tips_offset(sid, track['size'])}
+            o = tips_offset(sid, track['size'], axis=True)
+            track[ph] = {'pose': list(st['poses'][sid]), 'offset': o[0] if o else None,
+                         'axis': o[1] if o else None}
 
     def on_poses(m):
         poses = {p.name: [p.position.x, p.position.y, p.position.z,
@@ -188,6 +190,11 @@ def main():
         sid = track.get('sid')
         if sid in poses:
             track['z_max'] = max(track.get('z_max', -1e9), poses[sid][2])
+    gz = GzNode()
+    gz.subscribe(Pose_V, f'/world/{a.world}/pose/info', on_poses)
+    if a.crops:
+        Path(a.crops).mkdir(parents=True, exist_ok=True)
+        n.create_subscription(Image, '/camera/rgb', lambda m: st.update(image=m), 1)
     pick = ActionClient(n, PickObject, '/grasp/pick')
     place = ActionClient(n, PlaceObject, '/grasp/place')
     detach = n.create_client(SimAttach, '/sim/detach')
@@ -291,6 +298,33 @@ def main():
                 'item_pose': {'pose': centre(st['poses'][sid], size[2]) + list(st['poses'][sid][3:7]), 'size': size}}
         return (fk.offset(snap), fk.long_axis(snap)) if axis else fk.offset(snap)
 
+    def save_crop(case):
+        """The first /camera/rgb frame stamped after now (the arm holds the show pose until the next goal), as
+        <crops>/s<seed>_c<case>.png, with the poses an offline cropper needs (gz item origin, ground-truth base,
+        joints)."""
+        t0 = sim_now()
+        w0 = time.monotonic()
+        while time.monotonic() - w0 < 10.0:
+            rclpy.spin_once(n, timeout_sec=0.05)
+            m = st.get('image')
+            if m is not None and m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec >= t0:
+                break
+        else:
+            return None
+        rgb = np.frombuffer(bytes(m.data), np.uint8).reshape(m.height, m.width, -1)[:, :, :3]
+        if m.encoding.lower().startswith('bgr'):
+            rgb = rgb[:, :, ::-1]
+        name = f"s{a.seed}_c{case['case']}.png"
+        cv2.imwrite(str(Path(a.crops) / name), np.ascontiguousarray(rgb[:, :, ::-1]))
+        b = st['base'].pose.pose
+        sid = case['scene_id']
+        return {'file': name, 'stamp': round(m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec, 3),
+                'item': [round(v, 5) for v in st['poses'][sid]] if sid in st['poses'] else None,
+                'size': case['size'], 'class': case.get('class'),
+                'base': [round(v, 5) for v in (b.position.x, b.position.y, b.position.z, b.orientation.x,
+                                                 b.orientation.y, b.orientation.z, b.orientation.w)],
+                'q': {j: round(st['q'][j], 5) for j in ARM if st['q'] and j in st['q']}}
+
     def to_base(p):
         """A world point in base_link (ground-truth base pose)."""
         b = st['base'].pose.pose
@@ -307,6 +341,7 @@ def main():
         now = tips_offset(sid, size)
         ref = closed['offset'] if closed else None
         out['offset_grip'] = ref
+        out['long_axis_close'] = closing['axis'] if closing else None      # item long axis, jaw-tips frame
         out['drift_m'] = round(float(np.linalg.norm(np.array(now) - ref)), 4) if now and ref else None
         lifted = out['rise_m'] > PHYS['lift_m']
         if out['drift_m'] is not None and lifted and out['drift_m'] <= PHYS['dropped_m']:
@@ -430,6 +465,8 @@ def main():
         held = rec['pick']['success']
         if held:
             rec['offset'], rec['long_axis'] = offset(case['scene_id'], case['size']) or (None, None)
+        if held and a.crops:
+            rec['crop'] = save_crop(case)
         if physics and held and p0 is not None:
             rec['physics'] = grip_class(sid, case['size'], float(p0[2]), p0)
         nxt = case['row']['next']
