@@ -341,6 +341,8 @@ class Collision:
                 state = self.attach(q, state, step.value)
             elif step.kind in ('detach', 'release'):
                 state = self.detach(q, state)
+            elif step.kind == 'drop':                    # let go above the spot: the item rests where the
+                state = self.detach(np.asarray(step.value, dtype=float), state)   # jaws would have lowered it
         return None, q, state
 
 

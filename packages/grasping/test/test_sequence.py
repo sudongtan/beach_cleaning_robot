@@ -226,6 +226,9 @@ def test_physics_release_at_above_opens_over_the_spot():
     assert io.log == [('arm', 'up'), ('arm', 'above'), ('fingers', 0.075), ('fingers', 0.01), ('arm', 'up'),
                       ('arm', 'rest')]                                           # open at the point above the spot
     assert r.held is None and not r.gripped
+    kinds = [s.kind for s in store_steps(POSES, 'recyclable', 0.075, 'a', plan, dict(PHYS, release_at='above'))]
+    assert 'drop' in kinds and 'release' not in kinds                            # the check rests it at `release`
+    assert 'drop' not in [s.kind for s in store_steps(POSES, 'recyclable', 0.075, 'a', plan, PHYS)]
 
 
 def test_physics_release_counts_as_placed():

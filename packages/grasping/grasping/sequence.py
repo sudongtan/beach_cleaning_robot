@@ -20,8 +20,8 @@ from dataclasses import dataclass
 
 @dataclass
 class Step:
-    kind: str           # arm, fingers, attach, detach; physics mode: grip, release, wait, guarded (C6 step 2)
-    value: object       # joint list, finger value, object id or seconds (wait)
+    kind: str           # arm, fingers, attach, detach; physics mode: grip, release, drop, wait, guarded (C6 step 2)
+    value: object       # joint list, finger value, object id, seconds (wait) or the rest arm pose (drop)
     phase: str          # feedback text
 
 
@@ -65,9 +65,10 @@ def store_steps(poses, bin_id, finger_open, object_id, plan=None, physics=None):
         let_go = [Step('fingers', finger_open, 'open'), Step('release', object_id, 'release'),
                   Step('wait', physics['release_wait_s'], 'release')]
         close = Step('fingers', physics['finger_closed'], 'close')
-        if plan and physics.get('release_at', 'lowered') == 'above':
+        if plan and physics.get('release_at', 'lowered') == 'above':      # the item drops onto the spot: the
+            drop = [let_go[0], Step('drop', plan['release'], 'release'), let_go[2]]  # check rests it at `release`
             return [Step('arm', poses['up']['arm'], 'up'),
-                    Step('arm', plan['above'], 'above_spot')] + let_go + \
+                    Step('arm', plan['above'], 'above_spot')] + drop + \
                    [close,
                     Step('arm', poses['up']['arm'], 'up'),
                     Step('arm', poses['rest']['arm'], 'rest')]
@@ -219,7 +220,7 @@ class Runner:
                     self.held, released = None, True
                 elif step.kind == 'grip':
                     self.held, self.gripped = step.value, True
-                elif step.kind == 'release':
+                elif step.kind in ('release', 'drop'):
                     self.held, self.gripped, released = None, False, True
                 elif step.kind == 'wait':
                     self.io.sleep(step.value)
