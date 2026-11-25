@@ -1,0 +1,16 @@
+# run_probe_test.sh: a real JTC on mock hardware (the P3 arm probe's ROS side)
+controller_manager:
+  ros__parameters:
+    update_rate: 1000
+    joint_state_broadcaster: {type: joint_state_broadcaster/JointStateBroadcaster}
+    arm_controller: {type: joint_trajectory_controller/JointTrajectoryController}
+arm_controller:
+  ros__parameters:
+    update_rate: 200          # the timing probe must read 200 Hz against the 1 kHz manager (as the leg controller)
+    joints: [arm_waist, arm_shoulder]
+    command_interfaces: [position, velocity]
+    state_interfaces: [position, velocity]
+    allow_nonzero_velocity_at_trajectory_end: false
+    constraints:
+      stopped_velocity_tolerance: 0.05
+      goal_time: 1.0

@@ -11,6 +11,7 @@ source /ws/install/setup.bash
 (cd /ws && colcon test --packages-select sim_bridge_isaac > /dev/null 2>&1; colcon test-result --verbose | tail -1)
 ROS_DOMAIN_ID=11 bash $D/run_chain_test.sh | grep -E 'TEST|FAIL'
 ROS_DOMAIN_ID=12 bash $D/run_bridge_test.sh | grep -E 'TEST|FAIL'
+ROS_DOMAIN_ID=15 bash $D/run_probe_test.sh | grep -E 'TEST'
 if [ -d /laptop ]; then
   rm -rf /tmp/repo && cp -r /src /tmp/repo
   (cd /tmp/repo && ROS_DOMAIN_ID=13 python3 sim/isaac/tools/jazzy_test/check_app_stub.py --laptop /laptop | grep -E 'TEST|FAIL')

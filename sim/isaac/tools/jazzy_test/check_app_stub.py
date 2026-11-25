@@ -65,9 +65,11 @@ def main():
     manifest = REPO / 'sim' / 'gazebo' / 'worlds' / 'generated' / 'scene_3.manifest.yaml'
     stage, meta = d1_stage.build(3, work / 'robot.usda', manifest, work / 'run' / 'd1_3.usda', urdf=urdf)
     out = work / 'app'
+    # the run holds the root (D1 probe P3, probe.hold_base_m): the hold must not change anything else checked here
+    env = dict(os.environ, BEACH_BRIDGE_OVERRIDES=json.dumps({'probe': {'hold_base_m': 0.25}}))
     app = subprocess.Popen([sys.executable, str(HERE / 'app_stub_runner.py'), '--stage', str(stage), '--out', str(out),
                             '--max-sim-s', '2.0', '--status-every-s', '0.05'],
-                           stdout=open(work / 'app.log', 'w'), stderr=subprocess.STDOUT)
+                           stdout=open(work / 'app.log', 'w'), stderr=subprocess.STDOUT, env=env)
     rclpy.init()
     n = rclpy.create_node('check_app')
     got = {k: [] for k in ('/clock', '/sim/clock_throttled', '/sim/ground_truth/pose', '/sim/isaac/item_poses', '/imu')}
@@ -126,6 +128,12 @@ def main():
     check('pause before setup', order.index('timeline.pause') < order.index('Ros2ControlManager.setup'))
     check('imu under imu_link', any(c[0] == 'IMU.create' and c[1].endswith('/imu_link/imu_sensor') for c in calls['calls']))
     check('physics steps = 2 s', calls['steps'] == 2000, str(calls['steps']))
+    holds = [c for c in calls['calls'] if c[0] == 'Articulation.set_world_poses']
+    check('probe hold: root set before every physics step', len(holds) == calls['steps'] and holds[0][2] == 0,
+          f'{len(holds)} holds')
+    if holds:
+        check('probe hold: spawn + 0.25 m', abs(holds[0][1][2] - (meta['spawn'][2] + 0.25)) < 1e-4, str(holds[0][1]))
+    check('probe hold in result.json', bool(res.get('hold_base')), str(res.get('hold_base')))
     clocks = [c.clock.sec + c.clock.nanosec * 1e-9 for c in got['/clock']]
     check('/clock every step from ~0', len(clocks) > 1500 and clocks[0] < 0.01 and clocks[-1] > 1.99,
           f'{len(clocks)} msgs, {clocks[:1]} .. {clocks[-1:]}')

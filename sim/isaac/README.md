@@ -222,3 +222,14 @@ Read after B: `walk_compare` PASS for `c7_rate` (D0b rules), `IMU PASS` for `c7_
 `c7_rate_no_writeback` (confirms the cause), `gait.json` thigh frequency near Gazebo's 4.05 Hz, attach `PASS` (both
 modes, or the base-pose lines say why not). The scripts export `BEACH_D0_LAPTOP_DIR` themselves (default
 `/workspace/d0_from_laptop`). Parallel stacks gave no gain on an RTX 4090 host (2026-11-25: 1 stack 0.255, 2 sum 0.265).
+
+**D1 probe session** (replaces the check session above; method and pass rules: `notes/briefs/D1_probes.md`).
+Mac first: `pytest sim/isaac`, `run_all.sh` (incl. `run_probe_test.sh`: the arm and timing probes and the health check
+against a real `ros2_control` manager on mock hardware) and `run_full_rehearsal.sh`. Upload as above; on a fresh host:
+```bash
+cd /workspace/beach && bash sim/isaac/tools/gpu_session_probes.sh /workspace/probes      # P0..P6, stops at the first FAIL
+# after a fix:   bash sim/isaac/tools/gpu_session_probes.sh /workspace/probes            # passed probes are skipped
+# one probe:     PROBES=p3 bash ...        run on after a FAIL:  CONTINUE=1 bash ...
+```
+Every walk / probe run starts with `tools/health_check.py` (IMU vs ground truth, manager cycle, PhysX errors) and skips
+its tool on FAIL. Download `/workspace/probes.tgz` (bags included: the Mac analyses read them).

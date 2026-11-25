@@ -23,8 +23,12 @@ STEPS=${STEPS:-"0,0,0;0.2,0,0;0,0,0.3;0,0,0"}   # C.7: stand, 0.2 m/s, 0.3 rad/s
 # 2026-11-25: the policy rate in sim time decides the walk speed (legubiao's wall-clock thread: 50 Hz / RTF); Gazebo's
 # c7/seed3 reference ran at RTF ~0.5 = ~100 Hz, so c7_rate is the variant judged against it (decisions 2026-11-25)
 # c7_rate_no_writeback: the 2026-11-25 IMU defect (orientation frozen with PhysX -> USD write-back off) shown directly
-VARIANTS=${VARIANTS:-'c7_rate={"controllers":{"policy_rate_hz":100}}|row_rate={}|c7_rate_no_writeback={"controllers":{"policy_rate_hz":100},"physics":{"usd_writeback":false}}'}
-ATTACH_VARIANTS=${ATTACH_VARIANTS:-'chain={}|drive={"controllers":{"mode":"drive"}}'}   # "name=JSON" separated by |; both arm paths (2026-11-25)
+VARIANTS=${VARIANTS-'c7_rate={"controllers":{"policy_rate_hz":100}}|row_rate={}|c7_rate_no_writeback={"controllers":{"policy_rate_hz":100},"physics":{"usd_writeback":false}}'}
+ATTACH_VARIANTS=${ATTACH_VARIANTS-'chain={}|drive={"controllers":{"mode":"drive"}}'}   # "name=JSON" separated by |; both arm paths (2026-11-25)
+# D1 probes (notes/briefs/D1_probes.md): "name=TOOL=JSON" separated by |, run before the walks; TOOL timing (P2) | arm (P3)
+PROBE_RUNS=${PROBE_RUNS-}
+POLICY_HZ=${POLICY_HZ:-200}                     # P2: the leg controller's expected rate (bridge.yaml policy_rate_hz)
+# set an empty VARIANTS / ATTACH_VARIANTS to skip those runs (the probe session runs one probe per call)
 GZ_SUMMARY=${GZ_SUMMARY:-$L/c7/seed${SEED}/summary.yaml}
 STANDUP_WAIT_S=${STANDUP_WAIT_S:-600}           # wall s for "stand-up done" (the container rehearsal uses less)
 mkdir -p "$OUT/.done"
@@ -43,7 +47,7 @@ if ! done_ build; then
         > "$OUT/build.log" 2>&1 && { tail -3 "$OUT/build.log"; mark build; } || { stamp "FAILED: build (see build.log)"; exit 1; }
 fi
 
-walk() {   # walk NAME OVERRIDES [TOOL]: the C.7 stack on seed $SEED; TOOL=walk (bag + velocity steps) | attach
+walk() {   # walk NAME OVERRIDES [TOOL]: the C.7 stack on seed $SEED; TOOL=walk (bag + velocity steps) | attach | timing | arm
     local name=$1 over=$2 tool=${3:-walk} d="$OUT/$1"
     done_ "$name" && return 0
     stamp "step: $name (seed $SEED, tool $tool, overrides $over)"
@@ -62,12 +66,32 @@ walk() {   # walk NAME OVERRIDES [TOOL]: the C.7 stack on seed $SEED; TOOL=walk 
         ros2 run safety supervisor --ros-args --params-file $SAFETY -p use_sim_time:=true &
         wait" >> "$d/launch.log" 2>&1 &   # append mode: the stop marker below must not be overwritten
       t0=$SECONDS
-      for _ in $(seq $((STANDUP_WAIT_S / 2))); do grep -q "stand-up done" "$d/launch.log" && break; sleep 2; done
-      if ! grep -q "stand-up done" "$d/launch.log"; then
+      WAIT=$STANDUP_WAIT_S
+      [ "$tool" = arm ] && WAIT=240             # P3: legs hang (held base); the arm probe needs only the controllers
+      for _ in $(seq $((WAIT / 2))); do grep -q "stand-up done" "$d/launch.log" && break; sleep 2; done
+      if [ "$tool" = arm ] && ! grep -q "stand-up done" "$d/launch.log"; then
+          echo "arm probe without stand-up (held base, $((SECONDS - t0)) s)" >> "$d/launch.log"
+      fi
+      if ! grep -q "stand-up done" "$d/launch.log" && [ "$tool" != arm ]; then
           echo "no stand-up after $((SECONDS - t0)) s (see launch.log)"
       else
           echo "stand-up done after $((SECONDS - t0)) s wall"
-          if [ "$tool" = attach ]; then
+          # health check first (D1_probes.md §1.4): IMU vs ground truth, manager cycle, PhysX errors; the tool runs only
+          # if it passes (a held base, P3, has no body motion to judge the IMU by: checked, not gating)
+          timeout 900 python3 "$REPO/sim/isaac/tools/health_check.py" --log "$d/launch.log" --out "$d/health.json" \
+              --max-wall "${HEALTH_MAX_WALL:-300}" \
+              > "$d/health.log" 2>&1; HC=$?
+          tail -1 "$d/health.log"
+          [ "$tool" = arm ] && HC=0
+          if [ $HC -ne 0 ]; then
+              echo "health check FAILED: $tool skipped (see $d/health.log)"
+          elif [ "$tool" = timing ]; then
+              timeout 900 python3 "$REPO/sim/isaac/probes/timing_probe.py" --out "$d" --leg-hz "$POLICY_HZ" > "$d/timing.log" 2>&1
+              tail -1 "$d/timing.log"
+          elif [ "$tool" = arm ]; then
+              timeout 1800 python3 "$REPO/sim/isaac/probes/arm_probe.py" --out "$d" > "$d/arm.log" 2>&1
+              tail -8 "$d/arm.log"
+          elif [ "$tool" = attach ]; then
               timeout 5400 python3 "$REPO/sim/isaac/tools/attach_check.py" > "$d/attach.log" 2>&1
               echo "attach_check exit $?"; tail -12 "$d/attach.log"
           else
@@ -101,7 +125,10 @@ try:
 except Exception as e:
     print('app result: none', e)
 EOF
-    if [ "$tool" = attach ]; then
+    if [ "$tool" = timing ] || [ "$tool" = arm ]; then
+        grep -q "PASS$" "$d/$tool.log" 2>/dev/null && stamp "$name: PASS" || stamp "$name: FAIL (see $d/$tool.log, health.log)"
+        mark "$name"
+    elif [ "$tool" = attach ]; then
         grep -q "^PASS" "$d/attach.log" 2>/dev/null && stamp "$name: PASS" || stamp "$name: FAIL (see $d/attach.log)"
         [ -f "$d/attach.log" ] && mark "$name"
     elif [ -f "$d/summary.yaml" ]; then
@@ -114,6 +141,8 @@ EOF
         stamp "$name: no summary (not marked; see $d/launch.log, summary.log)"
     fi
 }
+IFS='|' read -r -a PLIST <<< "$PROBE_RUNS"
+for v in "${PLIST[@]}"; do r=${v#*=}; walk "${v%%=*}" "${r#*=}" "${r%%=*}"; done
 IFS='|' read -r -a VLIST <<< "$VARIANTS"
 for v in "${VLIST[@]}"; do walk "walk_seed${SEED}_${v%%=*}" "${v#*=}"; done
 IFS='|' read -r -a ALIST <<< "$ATTACH_VARIANTS"

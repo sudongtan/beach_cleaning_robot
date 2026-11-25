@@ -51,6 +51,7 @@ sys.path.insert(0, str(REPO / 'packages' / 'sim_bridge_isaac'))
 import bridge_loop  # noqa: E402
 import d1_stage  # noqa: E402
 import isaac_world  # noqa: E402
+import probe_logic  # noqa: E402
 import robot_model  # noqa: E402
 from sim_bridge_isaac import controllers_config as cc  # noqa: E402
 
@@ -213,6 +214,20 @@ def main():
             render_sync=a.render_sync, logger=log)
         loop = bridge_loop.BridgeLoop(node, world, bridge, manifest, sensors, clock_backend='rclpy')
         res['dynamic_items'], res['static_objects'] = len(dynamic), len(static)
+        holder = None
+        hold_m = (bridge.get('probe') or {}).get('hold_base_m')
+        if hold_m is not None:                  # D1 probe P3: the root held in the air, the legs hang
+            from isaacsim.core.experimental.prims import Articulation
+            art = Articulation(meta['articulation_root'])
+            hp, hq = probe_logic.hold_pose(meta['spawn'], hold_m)
+            hp, hq = np.asarray(hp, np.float32)[None, :], np.asarray(hq, np.float32)[None, :]
+            z3 = np.zeros((1, 3), np.float32)
+
+            def holder():
+                art.set_world_poses(hp, hq)
+                art.set_velocities(z3, z3)
+            res['hold_base'] = {'root': meta['articulation_root'], 'xyz': hp[0].tolist(), 'wxyz': hq[0].tolist()}
+            log(f'probe: holding the root at {res["hold_base"]["xyz"]} (probe.hold_base_m {hold_m})')
         log(f'ready: {len(dynamic)} items, {len(static)} static objects, mode {meta["mode"]}; '
             f'waiting for the attach server before stepping')
         while not loop.ready and STOP['signal'] is None:
@@ -228,6 +243,8 @@ def main():
             t0 = pc()
             rclpy.spin_once(node, timeout_sec=0.0)
             t1 = pc()
+            if holder is not None:
+                holder()
             SimulationManager.step(steps=1)        # physics + the in-process controller manager
             t2 = pc()
             steps += 1

@@ -22,7 +22,9 @@ import robot_model, check_app_stub
 c = robot_model.load_robot_cfg(); u = robot_model.Urdf(robot_model.laptop_dir(c) / c['urdf_import']['urdf'])
 check_app_stub.standin_robot('/tmp/d1/robot.usda', u)"
 ln -sfn /tmp/d1/robot.usda /tmp/d1/robot_usd              # as gpu_session_d1.sh links it (D1-1 bug 5)
-REPO=$S WS=/ws ROBOT_USD=/tmp/d1/robot_usd STANDUP_WAIT_S=90 SEED=3 \
+# (the fake stack never stands up, so no tool and no health check run here; the health check itself is tested
+#  against a real ros2_control manager in run_probe_test.sh)
+REPO=$S WS=/ws ROBOT_USD=/tmp/d1/robot_usd STANDUP_WAIT_S=90 SEED=3 HEALTH_MAX_WALL=20 \
   VARIANTS='default={}|no_joint_model={"controllers":{"gazebo_joint_model":false}}' \
   timeout 1500 bash $S/sim/isaac/tools/gpu_session_d1_2.sh $OUT > /tmp/rehearsal.log 2>&1 || true
 rc=0

@@ -109,6 +109,17 @@ class RigidPrim:
         self.lin, self.ang = np.asarray(lin, float)[0], np.asarray(ang, float)[0]
 
 
+class Articulation:                    # the probe hold (P3): set_world_poses / set_velocities, recorded
+    def __init__(self, path):
+        CALLS.append(['Articulation', path])
+
+    def set_world_poses(self, p, q):
+        CALLS.append(['Articulation.set_world_poses', np.asarray(p, float)[0].tolist(), STATE['steps']])
+
+    def set_velocities(self, lin, ang):
+        CALLS.append(['Articulation.set_velocities', STATE['steps']])
+
+
 class IMU:
     @staticmethod
     def create(path, translations=None):
@@ -148,7 +159,7 @@ def install():
     mod('isaacsim.core.experimental.utils.app', enable_extension=lambda e: CALLS.append(['enable', e]) or True,
         play=lambda: CALLS.append(['play']))
     mod('isaacsim.core.experimental.utils.stage', open_stage=open_stage, is_stage_loading=lambda: False)
-    mod('isaacsim.core.experimental.prims', RigidPrim=RigidPrim)
+    mod('isaacsim.core.experimental.prims', RigidPrim=RigidPrim, Articulation=Articulation)
     mod('isaacsim.core.simulation_manager', SimulationManager=SimulationManager)
     mod('isaacsim.ros2')
     mod('isaacsim.ros2.control', Ros2ControlManager=Ros2ControlManager)

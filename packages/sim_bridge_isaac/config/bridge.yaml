@@ -70,6 +70,10 @@ controllers:
   # check uses 100 (Gazebo's c7/seed3 ran at RTF ~0.5). Decisions 2026-11-25 "policy rate" (the user: match Gazebo).
   policy_rate_hz: 200
 
+probe:
+  hold_base_m: null              # D1 probe P3 (notes/briefs/D1_probes.md): hold the articulation root this far above the
+                                 # spawn every physics step (legs hang; the arm's joints alone are tested); null = off
+
 log:
   # lines the bench reads in the launch log (bench.yaml startup_ok / startup_fail); keep them
   startup_ok: stand-up done               # printed by the locomotion adapter, not the bridge
