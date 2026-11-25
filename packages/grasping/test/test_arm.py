@@ -94,12 +94,17 @@ def test_jaw_axis_turns_every_pick_phase(arm, deg):
     """jaw_axis (C6 step 1): every phase's jaws open along it, the tips where the plan without it puts them;
     None = off: the plan of grasp_tip_height alone."""
     centre, h = (0.48, 0.03, -0.285 + 0.033), 0.066
-    off = plan_pick(arm, centre, h, CFG, grasp_tip_height=0.005)[2]
-    assert plan_pick(arm, centre, h, CFG, grasp_tip_height=0.005, jaw_axis=None)[2].keys() == off.keys()
+
+    def plan(**kw):                                       # the IK restarts draw from the arm's generator:
+        arm.rng = np.random.default_rng(0)                # the same draws for every plan compared
+        return plan_pick(arm, centre, h, CFG, grasp_tip_height=0.005, **kw)
+    off = plan()[2]
+    none = plan(jaw_axis=None)[2]
+    assert none.keys() == off.keys()
     for p in off:
-        assert np.allclose(plan_pick(arm, centre, h, CFG, grasp_tip_height=0.005, jaw_axis=None)[2][p], off[p])
+        assert np.allclose(none[p], off[p])
     axis = (np.cos(np.radians(deg)), np.sin(np.radians(deg)))
-    ok, why, plan = plan_pick(arm, centre, h, CFG, grasp_tip_height=0.005, jaw_axis=axis)
+    ok, why, plan = plan(jaw_axis=axis)
     assert ok, why
     for p, q in plan.items():
         a = arm.jaw_axis(q)
