@@ -35,6 +35,7 @@ import rclpy
 from beach_interfaces.action import PickObject, PlaceObject
 from beach_interfaces.msg import WorldModel
 from beach_interfaces.srv import SimAttach
+from control_msgs.msg import JointTrajectoryControllerState
 from gz.msgs10.pose_v_pb2 import Pose_V
 from gz.transport13 import Node as GzNode
 from nav_msgs.msg import Odometry
@@ -97,6 +98,9 @@ def main():
     ap.add_argument('--setup-est', type=float, default=15.0, help='sim s a setup takes (for the case order)')
     ap.add_argument('--world', default='beach')
     ap.add_argument('--grasp-mode', choices=['attach', 'physics'], default='attach')
+    ap.add_argument('--trace', action='store_true',
+                    help='per case: [t, safety, stage, arm q, controller reference, item xyz] at the rule rate '
+                         'while the arm is watched, in <out>.trace.jsonl (C6 step 0 arm-rule diagnosis)')
     ap.add_argument('--crops', help='save the /camera/rgb frame at the show pose after each pick here (C5 Phase 5)')
     a, _ = ap.parse_known_args()
     cases = json.loads(Path(a.cases).read_text())
@@ -129,13 +133,19 @@ def main():
 
     n.create_subscription(Odometry, '/sim/ground_truth/pose', on_base, 10)
     rule = yaml.safe_load((TOOLS.parents[2] / 'bench' / 'bench.yaml').read_text())['recorder']
-    arm = {'n': 0, 'ref': None, 'win': [], 'events': [], 'max_dev': 0.0}
+    arm = {'n': 0, 'ref': None, 'win': [], 'events': [], 'max_dev': 0.0, 'trace': []}
 
     def on_joints(m):
         st['q'] = dict(zip(m.name, m.position))
         arm['n'] += 1
         if not st.get('arm_watch') or arm['n'] % rule['joints_every']:
             return
+        if a.trace and all(j in st['q'] for j in ARM):
+            sid = st.get('trace_sid')
+            arm['trace'].append([round(m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec, 3),
+                                 st.get('safety_now'), st['arm_watch'], [round(st['q'][j], 5) for j in ARM],
+                                 st.get('ctrl_ref'),
+                                 [round(v, 4) for v in st['poses'][sid][:3]] if sid in st['poses'] else None])
         # the bench's arm rule (bench/recording.py on_joints, bench.yaml recorder): a joint changes by more than
         # arm_change_rad within arm_window_s while /safety/state != ok; only while a pick / store / release runs
         # (a teleport may flip the state with the arm at rest)
@@ -159,6 +169,10 @@ def main():
                                       'max_change_rad': round(move, 4), 'stage': st.get('arm_watch')})
 
     n.create_subscription(JointState, '/joint_states', on_joints, 50)
+    if a.trace:
+        n.create_subscription(JointTrajectoryControllerState, '/arm_controller/controller_state',
+                              lambda m: st.update(ctrl_ref=[round(dict(zip(m.joint_names, m.reference.positions)).get(j, float('nan')), 5)
+                                                         for j in ARM]), 50)
     n.create_subscription(WorldModel, '/world_model', lambda m: st.update(wm=list(m.items)), 10)
     n.create_subscription(String, '/safety/state',
                           lambda m: (st['safety'].add(m.data), st.update(safety_now=m.data)),
@@ -450,9 +464,10 @@ def main():
             rec['arm_diff_rad'] = round(max(abs(st['q'][j] - case['arm'][j]) for j in ARM
                                             if j in st['q'] and j in case['arm']), 4)
         st['safety'] = {st['safety_now']} if st.get('safety_now') else set()   # latched: no repeat
-        arm.update(ref=None, win=[], events=[], max_dev=0.0)
+        arm.update(ref=None, win=[], events=[], max_dev=0.0, trace=[])
         st['arm_watch'] = 'pick'
         sid = case['scene_id']
+        st['trace_sid'] = sid
         if physics:
             track.clear()
             track.update(sid=sid, size=case['size'])
@@ -497,6 +512,10 @@ def main():
             rec['release'] = release(case['scene_id'], it.id)
         st['arm_watch'] = None
         rec['arm_rule'] = {'events': arm['events'], 'max_dev_not_ok_rad': round(arm['max_dev'], 4)}
+        if a.trace:
+            with open(a.out + '.trace.jsonl', 'a') as f:
+                f.write(json.dumps({'seed': a.seed, 'case': case['case'], 'joints': ARM,
+                                    'rows': arm['trace']}) + '\n')
         rec['safety_seen'] = sorted(st['safety'])
         rec['wall_s'] = round(time.monotonic() - w0, 1)
         return rec
