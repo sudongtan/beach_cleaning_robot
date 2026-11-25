@@ -58,11 +58,19 @@ def store_steps(poses, bin_id, finger_open, object_id, plan=None, physics=None):
     the spot (item turned, 3 cm over the rim): via over_<bin> the item hung below the rim and the
     wrist turn swept it into the basket wall; the rigid attach pushed the robot over (a2b_s3full).
     physics (C6, a dict with finger_closed, release_wait_s): the jaws open at the release pose to let go,
-    and close again once back above the spot (fixed pose: over the compartment)."""
+    and close again once back above the spot (fixed pose: over the compartment). physics release_at 'above'
+    (C6 step 0, the brief's "open above the spot"): the jaws open at the point above the spot and the item
+    drops in; 'lowered' (default) lowers it to the release pose first (step0 run: the open jaws met the walls)."""
     if physics is not None:
         let_go = [Step('fingers', finger_open, 'open'), Step('release', object_id, 'release'),
                   Step('wait', physics['release_wait_s'], 'release')]
         close = Step('fingers', physics['finger_closed'], 'close')
+        if plan and physics.get('release_at', 'lowered') == 'above':
+            return [Step('arm', poses['up']['arm'], 'up'),
+                    Step('arm', plan['above'], 'above_spot')] + let_go + \
+                   [close,
+                    Step('arm', poses['up']['arm'], 'up'),
+                    Step('arm', poses['rest']['arm'], 'rest')]
         if plan:
             via = list(plan.get('via') or [])
             return [Step('arm', poses['up']['arm'], 'up'),

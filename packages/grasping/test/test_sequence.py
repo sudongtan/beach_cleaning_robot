@@ -214,6 +214,20 @@ def test_physics_store_and_ground_open_the_jaws_to_let_go():
     assert not any(e[0] == 'detach' for e in io.log)
 
 
+def test_physics_release_at_above_opens_over_the_spot():
+    plan = {'above': ['above'], 'release': ['low'], 'via': [['v']]}
+    io = FakeIo()
+    assert runner(io).run(store_steps(POSES, 'recyclable', 0.075, 'a', plan, PHYS))[0]
+    assert ('arm', 'low') in io.log                                              # off: lowered first
+    io = FakeIo()
+    r = runner(io)
+    r.held, r.gripped = 'a', True
+    assert r.run(store_steps(POSES, 'recyclable', 0.075, 'a', plan, dict(PHYS, release_at='above')))[0]
+    assert io.log == [('arm', 'up'), ('arm', 'above'), ('fingers', 0.075), ('fingers', 0.01), ('arm', 'up'),
+                      ('arm', 'rest')]                                           # open at the point above the spot
+    assert r.held is None and not r.gripped
+
+
 def test_physics_release_counts_as_placed():
     class FailLastUp(FakeIo):
         def move_arm(self, q, secs):

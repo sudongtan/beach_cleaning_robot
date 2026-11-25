@@ -31,6 +31,7 @@ grasping:
     grasp_tip_height_m: 0.005
     grip_wait_s: 0.5
     release_wait_s: 0.5
+    release_at: lowered          # store: open the jaws at the release pose (lowered) | above the spot (above)
     candidates: null
     tries: 3
     miss_gap_m: 0.03
