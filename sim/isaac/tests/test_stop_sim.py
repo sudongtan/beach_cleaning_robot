@@ -85,3 +85,13 @@ def test_domain_scope_spares_other_stacks(env):
         for p in mine + other:
             if alive(p):
                 p.kill()
+
+
+def test_parallel_rtf_staggers_the_starts():
+    """2026-11-25: two Isaac apps starting together needed 344 s, past the attach server's 240 s limit, and
+    stack 2 never stepped. parallel_rtf.sh starts stack k+1 only once stack k steps."""
+    text = (SCRIPT.parent / 'parallel_rtf.sh').read_text()
+    loop = text[text.index('for k in $(seq "$N"); do\n    start "$k"'):]
+    loop = loop[:loop.index('\ndone\n')]
+    assert 'isaac_app: stepping' in loop and 'sleep 5' in loop        # waits inside the start loop
+    assert 'for k in $(seq "$N"); do start "$k"; done' not in text     # no all-at-once start

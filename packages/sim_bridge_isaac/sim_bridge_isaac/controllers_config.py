@@ -76,6 +76,16 @@ def build(gazebo_yaml, arm_yaml, gains_yaml, bridge, locomotion='legubiao_robot_
 
     leg = copy.deepcopy(gazebo_yaml[leg_name])
     leg['ros__parameters']['command_prefix'] = chain
+    rate = bridge['controllers'].get('policy_rate_hz')
+    if rate is not None:
+        # legubiao's default (use_rl_thread: true) runs the policy in a thread paced by the WALL clock at
+        # update_rate / decimation, so its rate in sim time is 50 Hz / RTF (Gazebo b5_single ~165-196 Hz, Isaac
+        # ~300 Hz): with use_rl_thread false the policy runs once per controller update, in sim time, so the
+        # controller's update_rate is the policy rate (decisions 2026-11-25 "policy rate")
+        if int(rate) <= 0 or int(bridge['controllers']['manager_update_hz']) % int(rate):
+            raise ValueError(f'controllers.policy_rate_hz {rate}: must divide manager_update_hz')
+        leg['ros__parameters']['use_rl_thread'] = False
+        leg['ros__parameters']['update_rate'] = int(rate)
     leg_joints = list(leg['ros__parameters']['joints'])
     if set(leg['ros__parameters']['command_interfaces']) != {'effort', 'position', 'velocity', 'kp', 'kd'}:
         raise ValueError(f'{leg_name}: expected the five hybrid command interfaces')

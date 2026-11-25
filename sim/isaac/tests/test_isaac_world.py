@@ -21,6 +21,7 @@ class FakeRigid:
     def __init__(self, xyz=(0, 0, 0), wxyz=(1, 0, 0, 0)):
         self.p, self.q = np.asarray(xyz, float), np.asarray(wxyz, float)
         self.lin, self.ang = np.zeros(3), np.zeros(3)
+        self.velocity_writes = 0
 
     def get_world_poses(self):
         return self.p[None, :], self.q[None, :]
@@ -32,6 +33,7 @@ class FakeRigid:
         self.p, self.q = np.asarray(p, float)[0], np.asarray(q, float)[0]
 
     def set_velocities(self, lin, ang):
+        self.velocity_writes += 1
         self.lin, self.ang = np.asarray(lin, float)[0], np.asarray(ang, float)[0]
 
 
@@ -93,6 +95,9 @@ def test_attach_follow_detach(sync):
     r['/grip'].p = r['/grip'].p + np.array([0.0, 0.2, 0.3])                          # the gripper moves
     w.follow()
     assert r['/World/Trash/trash_00'].p == pytest.approx((1.0, 0.2, 0.35))           # the item keeps its offset
+    # held = kinematic: PhysX rejects velocity writes on it ("Body must be non-kinematic", 49 140 errors in the
+    # 2026-11-25 attach check), so following the gripper sets the pose only
+    assert r['/World/Trash/trash_00'].velocity_writes == 0
     usd_xyz, _ = render_sync.world_pose(stage, '/World/Trash/trash_00')
     if sync:
         assert usd_xyz == pytest.approx((1.0, 0.2, 0.35))                            # the renderer sees it

@@ -106,8 +106,11 @@ def main():
     check('sim time 2 s', abs(res.get('sim_s', 0) - 2.0) < 1e-6, str(res.get('sim_s')))
     calls = json.loads((out / 'stub_calls.json').read_text())
     sets = {c[1]: c[2] for c in calls['calls'] if c[0] == 'carb.set'}
-    check('no PhysX -> USD write-back (D1-2)', sets.get('/physics/updateToUsd') is False, str(sets))
-    check('carb set before play', order_of(calls, 'carb.set') < order_of(calls, 'play'))
+    # bridge.yaml usd_writeback: true since 2026-11-25 (with it off the IMU's orientation stayed identity): Kit's
+    # defaults, so the app sets no write-back flag; a run with usd_writeback false sets them before play
+    check('PhysX -> USD write-back left on (IMU, 2026-11-25)', '/physics/updateToUsd' not in sets, str(sets))
+    if sets:
+        check('carb set before play', order_of(calls, 'carb.set') < order_of(calls, 'play'))
     setup = [c for c in calls['calls'] if c[0] == 'Ros2ControlManager.setup']
     check('controller manager set up once', len(setup) == 1, str(setup))
     if setup:

@@ -5,7 +5,9 @@
 physics_hz: 1000                 # Gazebo: max_step_size 0.001. Fallback if too slow: 200 x substeps (log it)
 physics:                         # D1-2 (sim/isaac/physics_bench.py: ms per step 18.6 as is -> 3.0 with both)
   gpu_dynamics: false            # CPU dynamics + MBP broadphase (GPU dynamics: ~12 ms fixed cost per step here)
-  usd_writeback: false           # no PhysX -> USD transform / velocity write-back (the app reads tensors)
+  usd_writeback: true            # PhysX -> USD write-back ON: with it off (D1-2's speed fix) the IMU sensor's orientation
+                                 # stayed identity and its axes never turned (2026-11-25: policy and fall detection blind);
+                                 # decisions 2026-11-25 "IMU". false = 3.0 instead of ~6.9 ms per step (physics_bench)
 
 clock:
   topic: /clock                  # every physics step (Gazebo: 1 kHz, ros_gz_bridge)
@@ -63,6 +65,10 @@ controllers:
   mode: chain
   manager_update_hz: 1000                 # Gazebo: update_rate 1000; capped at physics_hz by Isaac
   chain_name: isaac_pd_chain
+  # walking policy rate in SIM time (Hz; null = legubiao's default thread, paced by the wall clock: 50 Hz / RTF in
+  # sim time). 200 = what Gazebo's reference row b5_single ran (50 / RTF 0.255-0.305 = 165-196 Hz); the C.7 walk
+  # check uses 100 (Gazebo's c7/seed3 ran at RTF ~0.5). Decisions 2026-11-25 "policy rate" (the user: match Gazebo).
+  policy_rate_hz: 200
 
 log:
   # lines the bench reads in the launch log (bench.yaml startup_ok / startup_fail); keep them

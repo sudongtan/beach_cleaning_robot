@@ -63,6 +63,31 @@ def judge(res, rules):
     return fails
 
 
+def base_shift(before, after):
+    """(dx, dy, dz, dyaw, planar distance) between two base poses (x, y, z, yaw): 2026-11-25's drive-mode check
+    left the item 0.6-1.7 m from the base's last walk pose and nothing logged whether the base had moved."""
+    dyaw = math.atan2(math.sin(after[3] - before[3]), math.cos(after[3] - before[3]))
+    dx, dy, dz = (after[i] - before[i] for i in range(3))
+    return dx, dy, dz, dyaw, math.hypot(dx, dy)
+
+
+def base_pose():
+    """Base (x, y, z, yaw) from one /sim/ground_truth/pose message."""
+    import rclpy
+    from nav_msgs.msg import Odometry
+    from rclpy.node import Node
+    rclpy.init()
+    n = Node('attach_check_base')
+    got = {}
+    n.create_subscription(Odometry, '/sim/ground_truth/pose', lambda m: got.setdefault('pose', m), 10)
+    while rclpy.ok() and not got:
+        rclpy.spin_once(n, timeout_sec=0.1)
+    p, q = got['pose'].pose.pose.position, got['pose'].pose.pose.orientation
+    n.destroy_node()
+    rclpy.try_shutdown()
+    return p.x, p.y, p.z, math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+
+
 def ground_truth():
     """Robot (x, y) and {item: (x, y)} from /sim/ground_truth/{pose,objects} (one message each)."""
     import rclpy
@@ -101,9 +126,14 @@ def main():
     if g.returncode != 0:
         print(f'FAIL: goto.py exit {g.returncode} (1 fall, 2 stale ground truth)')
         return 1
+    before = base_pose()
+    print('base before the arm part: x %.3f y %.3f z %.3f yaw %.3f' % before, flush=True)
     t = subprocess.run([sys.executable, str(GZ_TOOLS / 'attach_test.py'), item, '--variant', a.variant],
                        capture_output=True, text=True)
     print(t.stdout, end='')
+    after = base_pose()
+    print('base after the arm part:  x %.3f y %.3f z %.3f yaw %.3f; moved %.3f m (dz %+.3f, dyaw %+.3f rad)'
+          % (*after, base_shift(before, after)[4], base_shift(before, after)[2], base_shift(before, after)[3]))
     print(t.stderr[-2000:], end='', file=sys.stderr)
     fails = judge(parse_result(t.stdout), rules)
     print('PASS' if not fails else 'FAIL: ' + '; '.join(fails))

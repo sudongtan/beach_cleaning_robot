@@ -46,8 +46,9 @@ class AttachIO:
 
     def hold_item(self, name, xyz, wxyz):
         r = self.w.items[name]
+        # pose only: the held item is kinematic and PhysX rejects velocity writes on it (2026-11-25: 49 140
+        # "PxRigidDynamic::setLinearVelocity: Body must be non-kinematic!" errors in one attach check)
         r.set_world_poses(np.asarray(xyz, np.float32)[None, :], np.asarray(wxyz, np.float32)[None, :])
-        r.set_velocities(np.zeros((1, 3), np.float32), np.zeros((1, 3), np.float32))
         if self.w.render_sync:
             rsync.author_world_pose(self.w.stage, self.w.item_paths[name], xyz, wxyz)
 

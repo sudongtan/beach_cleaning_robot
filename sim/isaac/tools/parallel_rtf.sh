@@ -7,6 +7,9 @@
 #
 #   parallel_rtf.sh N OUT [WINDOW_S]        (seeds PAR_SEEDS 3 5 7 ..., domains 81..; env as gpu_session_d1_2.sh)
 set -uo pipefail
+# the stage (d1_stage.py) reads the URDF from the laptop files; the bench runner and the stacks inherit this
+# (2026-11-25: unset in step C -> FileNotFoundError /root/d0_from_laptop/urdf/...)
+export BEACH_D0_LAPTOP_DIR=${BEACH_D0_LAPTOP_DIR:-/workspace/d0_from_laptop}
 N=${1:?N stacks}
 OUT=${2:?out dir}
 WINDOW_S=${3:-120}
@@ -32,8 +35,18 @@ start() {   # start K: stack K in the background
 rtf() { python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['rtf'])" "$1" 2>/dev/null; }
 simt() { python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d['sim_t'], d['wall_s'])" "$1" 2>/dev/null; }
 
-for k in $(seq "$N"); do start "$k"; done
+# staggered: each stack starts once the one before is stepping. 2026-11-25: two apps starting together needed 344 s
+# to be ready, past the attach server's 240 s start-up limit; stack 2 never stepped. The RTF window below still
+# starts only once every stack steps, so staggering changes nothing in the measurement.
 t0=$SECONDS
+for k in $(seq "$N"); do
+    start "$k"
+    for _ in $(seq $(( START_WAIT_S / 5 ))); do
+        grep -q "isaac_app: stepping" "$OUT/stack$k/launch.log" 2>/dev/null && break
+        sleep 5
+    done
+    echo "stack$k stepping after $(( SECONDS - t0 )) s"
+done
 for _ in $(seq $(( START_WAIT_S / 5 ))); do
     ready=0
     for k in $(seq "$N"); do grep -q "isaac_app: stepping" "$OUT/stack$k/launch.log" 2>/dev/null && ready=$(( ready + 1 )); done

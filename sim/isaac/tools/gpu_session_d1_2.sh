@@ -14,12 +14,17 @@ set -uo pipefail
 OUT=${1:-/workspace/d1_2}
 REPO=${REPO:-/workspace/beach}
 WS=${WS:-/workspace/ros2_ws}
-L=${BEACH_D0_LAPTOP_DIR:-/workspace/d0_from_laptop}
+export BEACH_D0_LAPTOP_DIR=${BEACH_D0_LAPTOP_DIR:-/workspace/d0_from_laptop}   # the stage reads the URDF there
+L="$BEACH_D0_LAPTOP_DIR"
 ROBOT_USD=${ROBOT_USD:-/workspace/d1/robot_usd}
 SEED=${SEED:-3}
 STEPS=${STEPS:-"0,0,0;0.2,0,0;0,0,0.3;0,0,0"}   # C.7: stand, 0.2 m/s, 0.3 rad/s, stop (5 s each)
 # walk variants "name=JSON overrides" separated by |; default first (bridge.yaml as committed)
-VARIANTS=${VARIANTS:-'default={}|no_joint_model={"controllers":{"gazebo_joint_model":false}}|gpu_dynamics={"physics":{"gpu_dynamics":true}}'}
+# 2026-11-25: the policy rate in sim time decides the walk speed (legubiao's wall-clock thread: 50 Hz / RTF); Gazebo's
+# c7/seed3 reference ran at RTF ~0.5 = ~100 Hz, so c7_rate is the variant judged against it (decisions 2026-11-25)
+# c7_rate_no_writeback: the 2026-11-25 IMU defect (orientation frozen with PhysX -> USD write-back off) shown directly
+VARIANTS=${VARIANTS:-'c7_rate={"controllers":{"policy_rate_hz":100}}|row_rate={}|c7_rate_no_writeback={"controllers":{"policy_rate_hz":100},"physics":{"usd_writeback":false}}'}
+ATTACH_VARIANTS=${ATTACH_VARIANTS:-'chain={}|drive={"controllers":{"mode":"drive"}}'}   # "name=JSON" separated by |; both arm paths (2026-11-25)
 GZ_SUMMARY=${GZ_SUMMARY:-$L/c7/seed${SEED}/summary.yaml}
 STANDUP_WAIT_S=${STANDUP_WAIT_S:-600}           # wall s for "stand-up done" (the container rehearsal uses less)
 mkdir -p "$OUT/.done"
@@ -68,7 +73,7 @@ walk() {   # walk NAME OVERRIDES [TOOL]: the C.7 stack on seed $SEED; TOOL=walk 
           else
           CI=$(ros2 topic list | grep -m1 'control_input$' || echo /locomotion/control_input)
           ros2 topic list > "$d/topics.txt"
-          setsid ros2 bag record -s mcap -o "$d/bag" --use-sim-time /clock /joint_states /imu /cmd_vel /cmd_vel_nav \
+          setsid ros2 bag record -s mcap -o "$d/bag" --use-sim-time /clock /joint_states /imu /imu_sensor_broadcaster/imu /cmd_vel /cmd_vel_nav \
               "$CI" /safety/state /sim/ground_truth/pose /tf /tf_static > "$d/bag.log" 2>&1 &
           BAG=$!
           sleep 4
@@ -102,6 +107,8 @@ EOF
     elif [ -f "$d/summary.yaml" ]; then
         stamp "$name vs Gazebo ($GZ_SUMMARY):"
         python3 "$REPO/sim/isaac/walk_compare.py" "$d/summary.yaml" "$GZ_SUMMARY" --test-log "$d/test.log"
+        ( ros; python3 "$REPO/sim/isaac/tools/imu_check.py" "$d/bag" 2>&1 | tee "$d/imu_check.log" )   # the IMU sees the tilt?
+        ( ros; python3 "$REPO/sim/isaac/tools/bag_gait.py" "$d/bag" --json "$d/gait.json" > "$d/gait.log" 2>&1 )
         mark "$name"
     else
         stamp "$name: no summary (not marked; see $d/launch.log, summary.log)"
@@ -109,7 +116,8 @@ EOF
 }
 IFS='|' read -r -a VLIST <<< "$VARIANTS"
 for v in "${VLIST[@]}"; do walk "walk_seed${SEED}_${v%%=*}" "${v#*=}"; done
-walk "attach_seed${SEED}" '{}' attach
+IFS='|' read -r -a ALIST <<< "$ATTACH_VARIANTS"
+for v in "${ALIST[@]}"; do walk "attach_seed${SEED}_${v%%=*}" "${v#*=}" attach; done
 
 stamp "tarball (download and look before any destroy)"
 tar -czf "$OUT.tgz" --exclude='*.usd' --exclude='*.usda' -C "$(dirname "$OUT")" "$(basename "$OUT")"

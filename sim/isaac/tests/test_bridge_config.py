@@ -57,7 +57,9 @@ def test_leg_controller_unchanged_but_prefix(inputs, bridge):
     out = build(inputs, bridge)
     leg, ref = out['rl_robot_lab_controller']['ros__parameters'], gz['rl_robot_lab_controller']['ros__parameters']
     assert leg.pop('command_prefix') == bridge['controllers']['chain_name']
-    assert leg == ref
+    assert leg.pop('use_rl_thread') is False                     # policy in sim time (decisions 2026-11-25)
+    assert leg.pop('update_rate') == bridge['controllers']['policy_rate_hz']
+    assert leg == {k: v for k, v in ref.items() if k != 'update_rate'}
     assert out['controller_manager']['ros__parameters']['rl_robot_lab_controller'] == \
         gz['controller_manager']['ros__parameters']['rl_robot_lab_controller']
     assert out['imu_sensor_broadcaster'] == gz['imu_sensor_broadcaster']
@@ -148,15 +150,16 @@ def test_attach_startup_timeout_covers_isaac_startup(bridge):
 
 def test_physics_backend_settings(bridge):
     """D1-2 physics_bench.py on seed 3 (ms per step at 1 kHz): as is 18.6, CPU 6.9, no USD write-back 8.9,
-    both 3.0. bridge.yaml picks CPU dynamics without write-back; the app turns the carb flags off."""
+    both 3.0. bridge.yaml picks CPU dynamics WITH write-back since 2026-11-25: without it the IMU sensor's
+    orientation stayed identity and its axes never turned (imu_check.py on the D1-2 bags; decisions "IMU")."""
     ph = bridge['physics']
-    assert ph['gpu_dynamics'] is False and ph['usd_writeback'] is False
+    assert ph['gpu_dynamics'] is False and ph['usd_writeback'] is True
     sys.path.insert(0, str(REPO / 'sim' / 'isaac'))
     import isaac_settings
-    assert isaac_settings.carb_settings(ph) == {
+    assert isaac_settings.carb_settings(ph) == {}                      # Kit's defaults: write-back on
+    assert isaac_settings.carb_settings(dict(ph, usd_writeback=False)) == {
         '/physics/updateToUsd': False, '/physics/updateVelocitiesToUsd': False,
         '/physics/updateParticlesToUsd': False, '/physics/updateForceSensorsToUsd': False}
-    assert isaac_settings.carb_settings(dict(ph, usd_writeback=True)) == {}
 
 
 def test_gazebo_joint_model_from_urdf(inputs, bridge):
@@ -187,7 +190,7 @@ def test_bridge_overrides_from_env(monkeypatch):
     bridge.yaml by the one loader that the launch, d1_stage and the app use."""
     monkeypatch.setenv('BEACH_BRIDGE_OVERRIDES', '{"physics": {"gpu_dynamics": true}, "controllers": {"gazebo_joint_model": false}}')
     b = cc.load_bridge(PKG / 'config' / 'bridge.yaml')
-    assert b['physics'] == {'gpu_dynamics': True, 'usd_writeback': False}       # merged, not replaced
+    assert b['physics'] == {'gpu_dynamics': True, 'usd_writeback': True}        # merged, not replaced
     assert b['controllers']['gazebo_joint_model'] is False and b['controllers']['chain_name']
     assert b['overrides'] == {'physics': {'gpu_dynamics': True}, 'controllers': {'gazebo_joint_model': False}}
     monkeypatch.setenv('BEACH_BRIDGE_OVERRIDES', '{"nope": 1}')
@@ -204,3 +207,32 @@ def test_every_reader_uses_load_bridge():
               PKG / 'launch' / 'isaac.launch.py'):
         t = f.read_text()
         assert 'load_bridge(' in t and 'safe_load(BRIDGE_YAML' not in t and 'safe_load(d1_stage.BRIDGE_YAML' not in t, f.name
+
+
+def test_policy_rate_in_sim_time(inputs, bridge):
+    """legubiao's RL thread paces the policy by the wall clock (rate in sim time = 50 Hz / RTF): Gazebo's
+    b5_single ran it at ~165-196 Hz, Isaac at ~300 Hz, and the walk speed followed the rate (D1 log 2026-11-25).
+    policy_rate_hz runs it once per controller update instead, in sim time; null keeps legubiao's thread."""
+    assert bridge['controllers']['policy_rate_hz'] == 200          # b5_single: 50 / RTF 0.255-0.305
+    for rate in (100, 200, 50):
+        b = dict(bridge, controllers=dict(bridge['controllers'], policy_rate_hz=rate))
+        leg = cc.build(*inputs, b)['rl_robot_lab_controller']['ros__parameters']
+        assert leg['use_rl_thread'] is False and leg['update_rate'] == rate
+    b = dict(bridge, controllers=dict(bridge['controllers'], policy_rate_hz=None))
+    leg = cc.build(*inputs, b)['rl_robot_lab_controller']['ros__parameters']
+    assert 'use_rl_thread' not in leg and leg['update_rate'] == inputs[0]['rl_robot_lab_controller']['ros__parameters']['update_rate']
+    for bad in (0, 300, 7):                                        # must divide the manager's 1 kHz
+        b = dict(bridge, controllers=dict(bridge['controllers'], policy_rate_hz=bad))
+        with pytest.raises(ValueError, match='policy_rate_hz'):
+            cc.build(*inputs, b)
+
+
+def test_policy_rate_parameter_names_match_legubiao():
+    """The two parameters the bridge sets are the ones legubiao's controller reads (source in the laptop files)."""
+    import os
+    src = Path(os.environ.get('BEACH_D0_LAPTOP_DIR', Path.home() / 'd0_from_laptop')) / 'policy' / 'rl_quadruped_controller_src'
+    if not src.is_dir():
+        pytest.skip('no laptop files')
+    rl = (src / 'src' / 'FSM' / 'StateRL.cpp').read_text()
+    assert 'declare_parameter("use_rl_thread"' in rl and 'if (!use_rl_thread_)' in rl
+    assert 'get_parameter("update_rate", ctrl_interfaces_.frequency_)' in (src / 'src' / 'RlQuadrupedController.cpp').read_text()

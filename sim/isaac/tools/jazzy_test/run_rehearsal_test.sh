@@ -27,7 +27,7 @@ REPO=$S WS=/ws ROBOT_USD=/tmp/d1/robot_usd STANDUP_WAIT_S=90 SEED=3 \
   timeout 1500 bash $S/sim/isaac/tools/gpu_session_d1_2.sh $OUT > /tmp/rehearsal.log 2>&1 || true
 rc=0
 chk() { if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; rc=1; fi; }
-for run in walk_seed3_default walk_seed3_no_joint_model attach_seed3; do
+for run in walk_seed3_default walk_seed3_no_joint_model attach_seed3_chain; do
   d=$OUT/$run
   chk "$run: step ran" "grep -q 'step: $run' $OUT/session.log"
   chk "$run: app started and stepped" "grep -q 'isaac_app: stepping' $d/launch.log"

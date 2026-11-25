@@ -8,6 +8,9 @@
 #
 #   cd /workspace/beach && bash sim/isaac/tools/gpu_session_d1_3.sh /workspace/d1_3
 set -uo pipefail
+# the stage (d1_stage.py) reads the URDF from the laptop files; the bench runner and the stacks inherit this
+# (2026-11-25: unset in step C -> FileNotFoundError /root/d0_from_laptop/urdf/...)
+export BEACH_D0_LAPTOP_DIR=${BEACH_D0_LAPTOP_DIR:-/workspace/d0_from_laptop}
 OUT=${1:-/workspace/d1_3}
 REPO=${REPO:-/workspace/beach}
 WS=${WS:-/workspace/ros2_ws}
@@ -15,12 +18,16 @@ SIM_CAP=${SIM_CAP:-300}            # sim s per dev run (RTF ~0.15 expected: ~35 
 SEEDS=${SEEDS:-"101 3"}
 PAR=${PAR:-"1 2 3"}
 WINDOW_S=${WINDOW_S:-180}
+# b5_single's recorded components (results/runs/b5_single_s*.json): ground-truth localization; bench.yaml's default
+# is ekf, so the 2026-11-25 dev runs ran ekf by mistake
+COMPONENTS=${COMPONENTS:-localization=ground_truth}
 mkdir -p "$OUT/.done"
 exec > >(tee -a "$OUT/session.log") 2>&1
 stamp() { echo "=== $(date -u +%Y-%m-%dT%H:%M:%SZ) $*"; }
 done_() { [ -f "$OUT/.done/$1" ]; }
 mark() { date -u +%Y-%m-%dT%H:%M:%SZ > "$OUT/.done/$1"; }
 export WS_SETUP="$WS/install/setup.bash"           # Makefile `make run` (default ~/ros2_ws)
+ROS_SETUP=${ROS_SETUP:-/opt/ros/jazzy/setup.bash}
 
 stamp "D1-3 session start; repo $REPO; out $OUT; seeds $SEEDS; sim cap $SIM_CAP s"
 
@@ -33,11 +40,14 @@ fi
 for seed in $SEEDS; do
     done_ "run_$seed" && continue
     stamp "step: full stack, seed $seed (bench runner, row d1_3_dev, sim cap $SIM_CAP s)"
-    ( set +u; source /opt/ros/jazzy/setup.bash && source "$WS_SETUP"; set -u
-      cd "$REPO" && python3 bench/runner.py --sim isaac --seeds "$seed" --row d1_3_dev --no-report \
-          --sim-cap "$SIM_CAP" > "$OUT/runner_$seed.log" 2>&1 )
-    tail -5 "$OUT/runner_$seed.log"
     J="$REPO/results/runs/d1_3_dev_s$seed.json"
+    # no marker but an earlier run JSON (a cleared marker = a deliberate rerun): the runner would skip the seed
+    # ("run JSON exists, skipped"; 2026-11-25), so keep the old one apart
+    if [ -f "$J" ]; then mv "$J" "$J.prev_$(date -u +%Y%m%dT%H%M%SZ)"; stamp "earlier $J kept as .prev_*"; fi
+    ( set +u; source "$ROS_SETUP" && source "$WS_SETUP"; set -u
+      cd "$REPO" && python3 bench/runner.py --sim isaac --seeds "$seed" --row d1_3_dev --no-report \
+          --sim-cap "$SIM_CAP" --components "$COMPONENTS" > "$OUT/runner_$seed.log" 2>&1 )
+    tail -5 "$OUT/runner_$seed.log"
     if python3 "$REPO/sim/isaac/tools/judge_run.py" "$J"; then mark "run_$seed"; else stamp "run $seed: not passed (see $J)"; mark "run_$seed"; fi
 done
 

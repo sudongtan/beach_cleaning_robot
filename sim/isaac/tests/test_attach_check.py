@@ -47,3 +47,10 @@ def test_attach_test_waits_in_sim_time():
     """At RTF ~0.15 a 2 s wall sleep is 0.3 s of sim: the item hadn't landed when measured (D1-2)."""
     t = (ISAAC.parents[1] / 'sim' / 'gazebo' / 'tools' / 'attach_test.py').read_text()
     assert 'time.sleep(2.0)' not in t and 'sleep_sim(' in t and "Parameter('use_sim_time'" in t
+
+
+def test_base_shift():
+    """The check logs how far the base moved during the arm part (2026-11-25: item 0.6-1.7 m off, base unknown)."""
+    dx, dy, dz, dyaw, d = ac.base_shift((8.0, 16.5, 0.45, 3.1), (6.5, 16.5, 0.30, -3.1))
+    assert (dx, dy, d) == pytest.approx((-1.5, 0.0, 1.5)) and dz == pytest.approx(-0.15)
+    assert dyaw == pytest.approx(2 * math.pi - 6.2)              # wrapped across +-pi

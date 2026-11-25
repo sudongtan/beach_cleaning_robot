@@ -207,3 +207,18 @@ bash sim/isaac/tools/gpu_session_d1_3.sh /workspace/d1_3       # full stack 101 
 Download `/workspace/d1.tgz`, `/workspace/d1_2.tgz`, `/workspace/d1_3.tgz`; look at the visual sheet; then the
 user decides about the instance. Each script is restartable (markers); a failed step is debugged on the Mac, not
 on the running instance, unless it takes minutes.
+
+**D1 check session after 2026-11-25** (policy rate, IMU write-back, attach in both arm modes; `notes/logs/D1.md`
+"2026-11-25"). Mac first as above. On a fresh host, in tmux:
+```bash
+cd /workspace/beach
+# step A without what already passed (visual check) or isn't needed (pick frames / video, system ROS env)
+SKIP=pick_frames,pick_video,visual,controllers_system bash sim/isaac/tools/gpu_session_d1.sh /workspace/d1    # ~20 min
+bash sim/isaac/tools/gpu_session_d1_2.sh /workspace/d1_2   # walks c7_rate / row_rate / c7_rate_no_writeback (+ IMU check,
+                                                           # gait) and attach chain / drive (~50 min)
+PAR="1" bash sim/isaac/tools/gpu_session_d1_3.sh /workspace/d1_3   # full stack 101 + 3 (ground truth), 1-stack RTF (~1.2 h)
+```
+Read after B: `walk_compare` PASS for `c7_rate` (D0b rules), `IMU PASS` for `c7_rate` and `row_rate` and `IMU FAIL` for
+`c7_rate_no_writeback` (confirms the cause), `gait.json` thigh frequency near Gazebo's 4.05 Hz, attach `PASS` (both
+modes, or the base-pose lines say why not). The scripts export `BEACH_D0_LAPTOP_DIR` themselves (default
+`/workspace/d0_from_laptop`). Parallel stacks gave no gain on an RTX 4090 host (2026-11-25: 1 stack 0.255, 2 sum 0.265).
