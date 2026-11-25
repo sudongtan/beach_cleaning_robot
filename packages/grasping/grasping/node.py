@@ -681,7 +681,8 @@ class GraspingNode(Node):
                 return self.check('pick', steps, start, state)[0]
         return plan_pick(self.arm, grasp_c, height, self.cfg, check,
                          None if self.physics is None else self.physics['grasp_tip_height_m'],
-                         None if cand is None else cand['axis'])
+                         None if cand is None else cand['axis'],
+                         keep_jaws=self.physics is not None and bool(self.physics.get('keep_jaws')))
 
     def execute_place(self, goal_handle):
         g, result = goal_handle.request, PlaceObject.Result()

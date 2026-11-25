@@ -1,6 +1,7 @@
 """Graspability, IK reach envelope, pick plans, compartments and the bin (robot model from the
 xacro; needs a sourced ROS environment with beach_description built and Pinocchio)."""
 
+import math
 from pathlib import Path
 
 import numpy as np
@@ -112,6 +113,26 @@ def test_jaw_axis_turns_every_pick_phase(arm, deg):
         assert arm.fk(q, TIPS)[0] == pytest.approx(arm.fk(off[p], TIPS)[0], abs=0.002), p
     for p in ('above', 'lift', 'grasp'):                  # no half turn of the wrist between the phases
         assert abs(plan[p][-1] - plan['hover'][-1]) <= np.radians(10), p
+
+
+def test_keep_jaws_descends_without_turning_the_jaws(arm):
+    """keep_jaws (C6 step 0): above, lift and grasp open along hover's jaw direction; off: the IK's own wrist."""
+    turned = []
+    grid = [(x, y, -0.252) for x in np.arange(0.36, 0.62, 0.04) for y in np.arange(-0.24, 0.25, 0.06)]
+    for centre in [c for c in grid if in_envelope(c[0], c[1], CFG)]:
+        for keep in (False, True):
+            arm.rng = np.random.default_rng(0)
+            ok, why, plan = plan_pick(arm, centre, 0.066, CFG, grasp_tip_height=0.005, keep_jaws=keep)
+            assert ok, why
+            h = arm.jaw_axis(plan['hover'])
+            worst = max(math.degrees(math.acos(min(1.0, abs(float(h[:2] @ arm.jaw_axis(plan[p])[:2])) /
+                                                   np.linalg.norm(h[:2]) / np.linalg.norm(arm.jaw_axis(plan[p])[:2]))))
+                        for p in ('above', 'lift', 'grasp'))
+            if keep:
+                assert worst <= 5, (centre, worst)
+            else:
+                turned.append(worst)
+    assert max(turned) > 5                                 # off: some plan turns the jaws on the way down
 
 
 @pytest.mark.parametrize('spread', ['config', None])

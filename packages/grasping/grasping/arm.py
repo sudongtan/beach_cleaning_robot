@@ -570,7 +570,7 @@ def in_envelope(x, y, cfg):
     return cfg['reach_x_m'][0] <= x <= cfg['reach_x_m'][1] and abs(y) <= cfg['reach_y_max_m']
 
 
-def plan_pick(arm, centre, height, cfg, check=None, grasp_tip_height=None, jaw_axis=None):
+def plan_pick(arm, centre, height, cfg, check=None, grasp_tip_height=None, jaw_axis=None, keep_jaws=False):
     """Arm joint targets for a top-down attach-mode pick of an item whose bbox centre (base_link)
     and height are given. Returns (ok, reason, {phase: arm_q}) with phases above, hover, lift.
     grasp_tip_height (physics mode, C6; None = off): also phase grasp, the jaw tips this far above the
@@ -579,7 +579,9 @@ def plan_pick(arm, centre, height, cfg, check=None, grasp_tip_height=None, jaw_a
     hover pose from a random seed within the bounds, at most collision.restarts times.
     jaw_axis (C6 step 1, a horizontal direction in base_link; None = off: the jaws open where the IK leaves
     the wrist): every phase's wrist turned so the jaws open along it (align_jaws, the turn nearest `up`'s
-    wrist for hover, nearest hover's for the others); 'jaw_yaw_limit' if the wrist limit forbids it."""
+    wrist for hover, nearest hover's for the others); 'jaw_yaw_limit' if the wrist limit forbids it.
+    keep_jaws (C6 step 0, physics keep_jaws; False = off): without jaw_axis, above, lift and grasp keep hover's
+    jaw direction (the descent to grasp turned the open jaws ~1 rad into the item: step0 seed 5 case 4)."""
     if not in_envelope(centre[0], centre[1], cfg):
         return False, 'outside_envelope', {}
     hover = np.array([centre[0], centre[1], centre[2] + height / 2 + cfg['hover_above_item_m']])
@@ -609,6 +611,10 @@ def plan_pick(arm, centre, height, cfg, check=None, grasp_tip_height=None, jaw_a
                 break
             if jaw_axis is not None:
                 q = align_jaws(arm, q, jaw_axis, (up if phase == 'hover' else plan['hover'])[-1])
+                if q is None:
+                    return False, 'jaw_yaw_limit', {}
+            elif keep_jaws and phase != 'hover':
+                q = align_jaws(arm, q, arm.jaw_axis(plan['hover'])[:2], plan['hover'][-1])
                 if q is None:
                     return False, 'jaw_yaw_limit', {}
             plan[phase] = q
