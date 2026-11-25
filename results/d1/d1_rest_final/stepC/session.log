@@ -1,0 +1,66 @@
+=== 2026-11-25T12:59:14Z D1-3 session start; repo /workspace/beach; out /workspace/d1_3; seeds 101 3; sim cap 300 s
+=== 2026-11-25T12:59:14Z step 1: rebuild the workspace (setup_ros_host.sh)
+  rosdep: 171 s
+  workspace: 13 s
+SETUP OK
+=== 2026-11-25T12:59:25Z step: full stack, seed 101 (bench runner, row d1_3_dev, sim cap 300 s)
+[2026-11-25T12:59:40Z] d1_3_dev_s101: startup_failed ([isaac_app-1] 2026-11-25T12:59:29Z [74ms] [Warning] [carb.crashreporter-breakpad.plugin] [previous crash]   'PythonTracebackStatus' = 'No traceback binary specified'): infrastructure, retrying once
+[2026-11-25T12:59:41Z] d1_3_dev_s101: launching (attempt 2), logs in /workspace/beach/results/bench/d1_3_dev/d1_3_dev_s101_20261125T125941Z
+[2026-11-25T13:00:11Z] d1_3_dev_s101: end startup_failed ([isaac_app-1] 2026-11-25T13:00:09Z [25,808ms] [Error] [omni.kit.app._impl] [py stderr]: Traceback (most recent call last):)
+[2026-11-25T13:00:20Z] d1_3_dev_s101: stop_sim.sh: remaining: 0
+[2026-11-25T13:00:20Z] d1_3_dev_s101: startup_failed, 0/6 collected, sim None s, wall 1 min
+FAIL normal end               startup_failed: [isaac_app-1] 2026-11-25T13:00:09Z [25,808ms] [Error] [omni.kit.app._impl] [py stderr]: Traceback (most recent call last):
+FAIL recorder JSON final      False
+FAIL 0 tracebacks while live  None
+FAIL d1_3_dev_s101 sim None s, wall 39.2 s
+=== 2026-11-25T13:00:20Z run 101: not passed (see /workspace/beach/results/runs/d1_3_dev_s101.json)
+=== 2026-11-25T13:00:20Z step: full stack, seed 3 (bench runner, row d1_3_dev, sim cap 300 s)
+=== 2026-11-25T13:01:03Z D1-3 session start; repo /workspace/beach; out /workspace/d1_3; seeds 101 3; sim cap 300 s
+=== 2026-11-25T13:01:03Z step: full stack, seed 101 (bench runner, row d1_3_dev, sim cap 300 s)
+[2026-11-25T13:01:03Z] bench row d1_3_dev, seeds [101], commit , limits {'sim_s': 300.0, 'wall_min': 200, 'stall_s': 600, 'stall_move_m': 0.5, 'startup_s': 300, 'dead_after_s': 120}
+[2026-11-25T13:01:03Z] d1_3_dev_s101: run JSON exists, skipped
+FAIL normal end               startup_failed: [isaac_app-1] 2026-11-25T13:00:09Z [25,808ms] [Error] [omni.kit.app._impl] [py stderr]: Traceback (most recent call last):
+FAIL recorder JSON final      False
+FAIL 0 tracebacks while live  None
+FAIL d1_3_dev_s101 sim None s, wall 39.2 s
+=== 2026-11-25T13:01:03Z run 101: not passed (see /workspace/beach/results/runs/d1_3_dev_s101.json)
+=== 2026-11-25T13:01:03Z step: full stack, seed 3 (bench runner, row d1_3_dev, sim cap 300 s)
+=== 2026-11-25T13:01:27Z D1-3 session start; repo /workspace/beach; out /workspace/d1_3; seeds 101 3; sim cap 300 s
+=== 2026-11-25T13:01:27Z step: full stack, seed 101 (bench runner, row d1_3_dev, sim cap 300 s)
+[2026-11-25T13:01:28Z] d1_3_dev_s101: launching (attempt 1), logs in /workspace/beach/results/bench/d1_3_dev/d1_3_dev_s101_20261125T130128Z
+[2026-11-25T13:04:52Z] d1_3_dev_s101: stood up after 204 s, starting the recorder
+[2026-11-25T13:15:53Z] d1_3_dev_s101: end stall (no task state change and < 0.5 m movement for 600 s wall)
+[2026-11-25T13:16:00Z] d1_3_dev_s101: stop_sim.sh: remaining: 0
+[2026-11-25T13:16:00Z] d1_3_dev_s101: stall, 0/6 collected, sim 136.92 s, wall 15 min
+FAIL normal end               stall: no task state change and < 0.5 m movement for 600 s wall
+ok   recorder JSON final      True
+ok   0 tracebacks while live  0
+FAIL d1_3_dev_s101 sim 136.92 s, wall 871.4 s
+=== 2026-11-25T13:16:00Z run 101: not passed (see /workspace/beach/results/runs/d1_3_dev_s101.json)
+=== 2026-11-25T13:16:00Z step: full stack, seed 3 (bench runner, row d1_3_dev, sim cap 300 s)
+[2026-11-25T13:16:02Z] d1_3_dev_s3: launching (attempt 1), logs in /workspace/beach/results/bench/d1_3_dev/d1_3_dev_s3_20261125T131602Z
+[2026-11-25T13:18:18Z] d1_3_dev_s3: stood up after 136 s, starting the recorder
+[2026-11-25T13:44:33Z] d1_3_dev_s3: end stall (no task state change and < 0.5 m movement for 600 s wall)
+[2026-11-25T13:44:41Z] d1_3_dev_s3: stop_sim.sh: remaining: 0
+[2026-11-25T13:44:42Z] d1_3_dev_s3: stall, 0/9 collected, sim 296.78 s, wall 29 min
+FAIL normal end               stall: no task state change and < 0.5 m movement for 600 s wall
+ok   recorder JSON final      True
+ok   0 tracebacks while live  0
+FAIL d1_3_dev_s3 sim 296.78 s, wall 1719.9 s
+=== 2026-11-25T13:44:42Z run 3: not passed (see /workspace/beach/results/runs/d1_3_dev_s3.json)
+=== 2026-11-25T13:44:42Z step: 1 stack(s) in parallel, RTF over 180 s
+stacks stepping: 1 / 1 after 70 s
+stack1 seed 3 domain 81: RTF over the window 0.2552 (whole run 0.2551)
+N=1 sum of RTF 0.2552
+remaining: 0
+=== 2026-11-25T13:49:01Z step: 2 stack(s) in parallel, RTF over 180 s
+stacks stepping: 1 / 2 after 904 s
+=== 2026-11-25T14:06:19Z D1-3 session start; repo /workspace/beach; out /workspace/d1_3; seeds 101 3; sim cap 300 s
+=== 2026-11-25T14:06:19Z step: 2 stack(s) in parallel, RTF over 180 s
+stacks stepping: 2 / 2 after 70 s
+stack1 seed 3 domain 81: RTF over the window 0.1318 (whole run 0.1318)
+stack2 seed 5 domain 82: RTF over the window 0.1327 (whole run 0.1327)
+N=2 sum of RTF 0.2645
+remaining: 0
+remaining: 0
+=== 2026-11-25T14:10:48Z step: 3 stack(s) in parallel, RTF over 180 s

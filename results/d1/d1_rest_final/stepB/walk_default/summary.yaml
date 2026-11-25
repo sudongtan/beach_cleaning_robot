@@ -1,0 +1,36 @@
+bag: /workspace/d1_2/walk_seed3_default/bag
+seed: 3
+scenes: /workspace/beach/bench/scenes.yaml
+sim_t: [12.6, 39.08]
+safety_states:
+- [12.6, ok]
+- [35.8, stop]
+- [37.05, ok]
+control_input_samples:
+- [-0.0, 0.0, 1.0243337154388428, 0.0]
+- [-0.0, 0.0, 0.6079190969467163, 0.0]
+- [3.614007103754913e-18, 0.1041666641831398, 0.05106210708618164, 0.0]
+- [-3.614007103754913e-18, 0.1041666641831398, 0.11363115906715393, 0.0]
+- [-0.0, 0.0, -0.7037034034729004, 0.0]
+- [-0.0, 0.0, -0.7231163382530212, 0.0]
+- [-0.0, 0.0, -1.4410001039505005, 0.0]
+- [-0.0, 0.0, -1.1953792572021484, 0.0]
+standing:
+  window_s: [12.6, 18.18]
+  trunk_above_ground_m: {mean: 0.2934445011546651, min: 0.2839404523471176, max: 0.29747071043199813}
+  yaw_rate_radps: -0.0012449811428733232
+  leg_joints_rad: {FL_calf_joint: -1.9135, FL_hip_joint: -0.005, FL_thigh_joint: 0.8831, FR_calf_joint: -1.5343, FR_hip_joint: -0.1136, FR_thigh_joint: 0.7867,
+    RL_calf_joint: -1.7537, RL_hip_joint: 0.0759, RL_thigh_joint: 0.8519, RR_calf_joint: -1.4688, RR_hip_joint: -0.0416, RR_thigh_joint: 0.7553}
+commands:
+  walk_0.2_s: [18.687, 23.689]
+  turn_0.3_s: [23.689, 28.687]
+walk_0.2:
+  window_s: [21.188000000000002, 23.689]
+  speed_mps: 0.29868977456255186
+  yaw_rate_radps: 0.0022388807956258672
+  trunk_above_ground_m: 0.2990222050679192
+turn_0.3:
+  window_s: [26.188000000000002, 28.687]
+  speed_mps: 0.083651287699243
+  yaw_rate_radps: 0.24769496646105366
+  trunk_above_ground_m: 0.2999999197515647

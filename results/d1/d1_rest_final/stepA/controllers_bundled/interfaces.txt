@@ -1,0 +1,233 @@
+[INFO] [1795609856.003701002] [_ros2cli_20534]: waiting for service /controller_manager/list_hardware_interfaces to become available...
+command interfaces
+	FL_calf_joint/effort [available] [claimed]
+	FL_calf_joint/position [available] [unclaimed]
+	FL_calf_joint/velocity [available] [unclaimed]
+	FL_hip_joint/effort [available] [claimed]
+	FL_hip_joint/position [available] [unclaimed]
+	FL_hip_joint/velocity [available] [unclaimed]
+	FL_thigh_joint/effort [available] [claimed]
+	FL_thigh_joint/position [available] [unclaimed]
+	FL_thigh_joint/velocity [available] [unclaimed]
+	FR_calf_joint/effort [available] [claimed]
+	FR_calf_joint/position [available] [unclaimed]
+	FR_calf_joint/velocity [available] [unclaimed]
+	FR_hip_joint/effort [available] [claimed]
+	FR_hip_joint/position [available] [unclaimed]
+	FR_hip_joint/velocity [available] [unclaimed]
+	FR_thigh_joint/effort [available] [claimed]
+	FR_thigh_joint/position [available] [unclaimed]
+	FR_thigh_joint/velocity [available] [unclaimed]
+	RL_calf_joint/effort [available] [claimed]
+	RL_calf_joint/position [available] [unclaimed]
+	RL_calf_joint/velocity [available] [unclaimed]
+	RL_hip_joint/effort [available] [claimed]
+	RL_hip_joint/position [available] [unclaimed]
+	RL_hip_joint/velocity [available] [unclaimed]
+	RL_thigh_joint/effort [available] [claimed]
+	RL_thigh_joint/position [available] [unclaimed]
+	RL_thigh_joint/velocity [available] [unclaimed]
+	RR_calf_joint/effort [available] [claimed]
+	RR_calf_joint/position [available] [unclaimed]
+	RR_calf_joint/velocity [available] [unclaimed]
+	RR_hip_joint/effort [available] [claimed]
+	RR_hip_joint/position [available] [unclaimed]
+	RR_hip_joint/velocity [available] [unclaimed]
+	RR_thigh_joint/effort [available] [claimed]
+	RR_thigh_joint/position [available] [unclaimed]
+	RR_thigh_joint/velocity [available] [unclaimed]
+	arm_elbow/effort [available] [claimed]
+	arm_elbow/position [available] [unclaimed]
+	arm_elbow/velocity [available] [unclaimed]
+	arm_forearm_roll/effort [available] [claimed]
+	arm_forearm_roll/position [available] [unclaimed]
+	arm_forearm_roll/velocity [available] [unclaimed]
+	arm_left_finger/effort [available] [claimed]
+	arm_left_finger/position [available] [unclaimed]
+	arm_left_finger/velocity [available] [unclaimed]
+	arm_right_finger/effort [available] [claimed]
+	arm_right_finger/position [available] [unclaimed]
+	arm_right_finger/velocity [available] [unclaimed]
+	arm_shoulder/effort [available] [claimed]
+	arm_shoulder/position [available] [unclaimed]
+	arm_shoulder/velocity [available] [unclaimed]
+	arm_waist/effort [available] [claimed]
+	arm_waist/position [available] [unclaimed]
+	arm_waist/velocity [available] [unclaimed]
+	arm_wrist_angle/effort [available] [claimed]
+	arm_wrist_angle/position [available] [unclaimed]
+	arm_wrist_angle/velocity [available] [unclaimed]
+	arm_wrist_rotate/effort [available] [claimed]
+	arm_wrist_rotate/position [available] [unclaimed]
+	arm_wrist_rotate/velocity [available] [unclaimed]
+	isaac_pd_chain/FL_calf_joint/effort [available] [claimed]
+	isaac_pd_chain/FL_calf_joint/kd [available] [claimed]
+	isaac_pd_chain/FL_calf_joint/kp [available] [claimed]
+	isaac_pd_chain/FL_calf_joint/position [available] [claimed]
+	isaac_pd_chain/FL_calf_joint/velocity [available] [claimed]
+	isaac_pd_chain/FL_hip_joint/effort [available] [claimed]
+	isaac_pd_chain/FL_hip_joint/kd [available] [claimed]
+	isaac_pd_chain/FL_hip_joint/kp [available] [claimed]
+	isaac_pd_chain/FL_hip_joint/position [available] [claimed]
+	isaac_pd_chain/FL_hip_joint/velocity [available] [claimed]
+	isaac_pd_chain/FL_thigh_joint/effort [available] [claimed]
+	isaac_pd_chain/FL_thigh_joint/kd [available] [claimed]
+	isaac_pd_chain/FL_thigh_joint/kp [available] [claimed]
+	isaac_pd_chain/FL_thigh_joint/position [available] [claimed]
+	isaac_pd_chain/FL_thigh_joint/velocity [available] [claimed]
+	isaac_pd_chain/FR_calf_joint/effort [available] [claimed]
+	isaac_pd_chain/FR_calf_joint/kd [available] [claimed]
+	isaac_pd_chain/FR_calf_joint/kp [available] [claimed]
+	isaac_pd_chain/FR_calf_joint/position [available] [claimed]
+	isaac_pd_chain/FR_calf_joint/velocity [available] [claimed]
+	isaac_pd_chain/FR_hip_joint/effort [available] [claimed]
+	isaac_pd_chain/FR_hip_joint/kd [available] [claimed]
+	isaac_pd_chain/FR_hip_joint/kp [available] [claimed]
+	isaac_pd_chain/FR_hip_joint/position [available] [claimed]
+	isaac_pd_chain/FR_hip_joint/velocity [available] [claimed]
+	isaac_pd_chain/FR_thigh_joint/effort [available] [claimed]
+	isaac_pd_chain/FR_thigh_joint/kd [available] [claimed]
+	isaac_pd_chain/FR_thigh_joint/kp [available] [claimed]
+	isaac_pd_chain/FR_thigh_joint/position [available] [claimed]
+	isaac_pd_chain/FR_thigh_joint/velocity [available] [claimed]
+	isaac_pd_chain/RL_calf_joint/effort [available] [claimed]
+	isaac_pd_chain/RL_calf_joint/kd [available] [claimed]
+	isaac_pd_chain/RL_calf_joint/kp [available] [claimed]
+	isaac_pd_chain/RL_calf_joint/position [available] [claimed]
+	isaac_pd_chain/RL_calf_joint/velocity [available] [claimed]
+	isaac_pd_chain/RL_hip_joint/effort [available] [claimed]
+	isaac_pd_chain/RL_hip_joint/kd [available] [claimed]
+	isaac_pd_chain/RL_hip_joint/kp [available] [claimed]
+	isaac_pd_chain/RL_hip_joint/position [available] [claimed]
+	isaac_pd_chain/RL_hip_joint/velocity [available] [claimed]
+	isaac_pd_chain/RL_thigh_joint/effort [available] [claimed]
+	isaac_pd_chain/RL_thigh_joint/kd [available] [claimed]
+	isaac_pd_chain/RL_thigh_joint/kp [available] [claimed]
+	isaac_pd_chain/RL_thigh_joint/position [available] [claimed]
+	isaac_pd_chain/RL_thigh_joint/velocity [available] [claimed]
+	isaac_pd_chain/RR_calf_joint/effort [available] [claimed]
+	isaac_pd_chain/RR_calf_joint/kd [available] [claimed]
+	isaac_pd_chain/RR_calf_joint/kp [available] [claimed]
+	isaac_pd_chain/RR_calf_joint/position [available] [claimed]
+	isaac_pd_chain/RR_calf_joint/velocity [available] [claimed]
+	isaac_pd_chain/RR_hip_joint/effort [available] [claimed]
+	isaac_pd_chain/RR_hip_joint/kd [available] [claimed]
+	isaac_pd_chain/RR_hip_joint/kp [available] [claimed]
+	isaac_pd_chain/RR_hip_joint/position [available] [claimed]
+	isaac_pd_chain/RR_hip_joint/velocity [available] [claimed]
+	isaac_pd_chain/RR_thigh_joint/effort [available] [claimed]
+	isaac_pd_chain/RR_thigh_joint/kd [available] [claimed]
+	isaac_pd_chain/RR_thigh_joint/kp [available] [claimed]
+	isaac_pd_chain/RR_thigh_joint/position [available] [claimed]
+	isaac_pd_chain/RR_thigh_joint/velocity [available] [claimed]
+	isaac_pd_chain/arm_elbow/effort [available] [unclaimed]
+	isaac_pd_chain/arm_elbow/kd [available] [unclaimed]
+	isaac_pd_chain/arm_elbow/kp [available] [unclaimed]
+	isaac_pd_chain/arm_elbow/position [available] [claimed]
+	isaac_pd_chain/arm_elbow/velocity [available] [claimed]
+	isaac_pd_chain/arm_forearm_roll/effort [available] [unclaimed]
+	isaac_pd_chain/arm_forearm_roll/kd [available] [unclaimed]
+	isaac_pd_chain/arm_forearm_roll/kp [available] [unclaimed]
+	isaac_pd_chain/arm_forearm_roll/position [available] [claimed]
+	isaac_pd_chain/arm_forearm_roll/velocity [available] [claimed]
+	isaac_pd_chain/arm_left_finger/effort [available] [unclaimed]
+	isaac_pd_chain/arm_left_finger/kd [available] [unclaimed]
+	isaac_pd_chain/arm_left_finger/kp [available] [unclaimed]
+	isaac_pd_chain/arm_left_finger/position [available] [claimed]
+	isaac_pd_chain/arm_left_finger/velocity [available] [claimed]
+	isaac_pd_chain/arm_right_finger/effort [available] [unclaimed]
+	isaac_pd_chain/arm_right_finger/kd [available] [unclaimed]
+	isaac_pd_chain/arm_right_finger/kp [available] [unclaimed]
+	isaac_pd_chain/arm_right_finger/position [available] [claimed]
+	isaac_pd_chain/arm_right_finger/velocity [available] [claimed]
+	isaac_pd_chain/arm_shoulder/effort [available] [unclaimed]
+	isaac_pd_chain/arm_shoulder/kd [available] [unclaimed]
+	isaac_pd_chain/arm_shoulder/kp [available] [unclaimed]
+	isaac_pd_chain/arm_shoulder/position [available] [claimed]
+	isaac_pd_chain/arm_shoulder/velocity [available] [claimed]
+	isaac_pd_chain/arm_waist/effort [available] [unclaimed]
+	isaac_pd_chain/arm_waist/kd [available] [unclaimed]
+	isaac_pd_chain/arm_waist/kp [available] [unclaimed]
+	isaac_pd_chain/arm_waist/position [available] [claimed]
+	isaac_pd_chain/arm_waist/velocity [available] [claimed]
+	isaac_pd_chain/arm_wrist_angle/effort [available] [unclaimed]
+	isaac_pd_chain/arm_wrist_angle/kd [available] [unclaimed]
+	isaac_pd_chain/arm_wrist_angle/kp [available] [unclaimed]
+	isaac_pd_chain/arm_wrist_angle/position [available] [claimed]
+	isaac_pd_chain/arm_wrist_angle/velocity [available] [claimed]
+	isaac_pd_chain/arm_wrist_rotate/effort [available] [unclaimed]
+	isaac_pd_chain/arm_wrist_rotate/kd [available] [unclaimed]
+	isaac_pd_chain/arm_wrist_rotate/kp [available] [unclaimed]
+	isaac_pd_chain/arm_wrist_rotate/position [available] [claimed]
+	isaac_pd_chain/arm_wrist_rotate/velocity [available] [claimed]
+state interfaces
+	FL_calf_joint/effort
+	FL_calf_joint/position
+	FL_calf_joint/velocity
+	FL_hip_joint/effort
+	FL_hip_joint/position
+	FL_hip_joint/velocity
+	FL_thigh_joint/effort
+	FL_thigh_joint/position
+	FL_thigh_joint/velocity
+	FR_calf_joint/effort
+	FR_calf_joint/position
+	FR_calf_joint/velocity
+	FR_hip_joint/effort
+	FR_hip_joint/position
+	FR_hip_joint/velocity
+	FR_thigh_joint/effort
+	FR_thigh_joint/position
+	FR_thigh_joint/velocity
+	RL_calf_joint/effort
+	RL_calf_joint/position
+	RL_calf_joint/velocity
+	RL_hip_joint/effort
+	RL_hip_joint/position
+	RL_hip_joint/velocity
+	RL_thigh_joint/effort
+	RL_thigh_joint/position
+	RL_thigh_joint/velocity
+	RR_calf_joint/effort
+	RR_calf_joint/position
+	RR_calf_joint/velocity
+	RR_hip_joint/effort
+	RR_hip_joint/position
+	RR_hip_joint/velocity
+	RR_thigh_joint/effort
+	RR_thigh_joint/position
+	RR_thigh_joint/velocity
+	arm_elbow/effort
+	arm_elbow/position
+	arm_elbow/velocity
+	arm_forearm_roll/effort
+	arm_forearm_roll/position
+	arm_forearm_roll/velocity
+	arm_left_finger/effort
+	arm_left_finger/position
+	arm_left_finger/velocity
+	arm_right_finger/effort
+	arm_right_finger/position
+	arm_right_finger/velocity
+	arm_shoulder/effort
+	arm_shoulder/position
+	arm_shoulder/velocity
+	arm_waist/effort
+	arm_waist/position
+	arm_waist/velocity
+	arm_wrist_angle/effort
+	arm_wrist_angle/position
+	arm_wrist_angle/velocity
+	arm_wrist_rotate/effort
+	arm_wrist_rotate/position
+	arm_wrist_rotate/velocity
+	imu_sensor/angular_velocity.x
+	imu_sensor/angular_velocity.y
+	imu_sensor/angular_velocity.z
+	imu_sensor/linear_acceleration.x
+	imu_sensor/linear_acceleration.y
+	imu_sensor/linear_acceleration.z
+	imu_sensor/orientation.w
+	imu_sensor/orientation.x
+	imu_sensor/orientation.y
+	imu_sensor/orientation.z

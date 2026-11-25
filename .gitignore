@@ -70,5 +70,10 @@ results/d0/dbg/
 results/d0/s[0-9]/
 results/d0/*/session.log
 
-# D1 GPU session downloads (raw frames, tarballs, evidence); the kept results are in results/d1/d1_1_final/
+# D1 GPU session downloads (raw frames, tarballs, evidence); the kept results are in results/d1/d1_1_final/ and results/d1/d1_rest_final/
 results/d1/d1_1/
+results/d1/d1_2/
+results/d1/d1_rest/
+# the D1 visual-check stage (rebuilt by sim/isaac/visual_check.py build) and its raw Blender frames
+results/d1/visual_check/visual_check.usda
+results/d1/visual_check/blender/rgb/

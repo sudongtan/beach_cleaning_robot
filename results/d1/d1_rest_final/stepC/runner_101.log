@@ -1,0 +1,6 @@
+[2026-11-25T13:01:27Z] bench row d1_3_dev, seeds [101], commit , limits {'sim_s': 300.0, 'wall_min': 200, 'stall_s': 600, 'stall_move_m': 0.5, 'startup_s': 300, 'dead_after_s': 120}
+[2026-11-25T13:01:28Z] d1_3_dev_s101: launching (attempt 1), logs in /workspace/beach/results/bench/d1_3_dev/d1_3_dev_s101_20261125T130128Z
+[2026-11-25T13:04:52Z] d1_3_dev_s101: stood up after 204 s, starting the recorder
+[2026-11-25T13:15:53Z] d1_3_dev_s101: end stall (no task state change and < 0.5 m movement for 600 s wall)
+[2026-11-25T13:16:00Z] d1_3_dev_s101: stop_sim.sh: remaining: 0
+[2026-11-25T13:16:00Z] d1_3_dev_s101: stall, 0/6 collected, sim 136.92 s, wall 15 min

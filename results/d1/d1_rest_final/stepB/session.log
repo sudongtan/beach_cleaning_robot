@@ -1,0 +1,86 @@
+=== 2026-11-25T12:31:27Z D1-2 session start; repo /workspace/beach; out /workspace/d1_2; seed 3
+=== 2026-11-25T12:31:27Z step 1: rebuild the workspace (setup_ros_host.sh: finished steps skipped, build always runs)
+  rosdep: 171 s
+  workspace: 13 s
+SETUP OK
+=== 2026-11-25T12:31:38Z step: walk_seed3_default (seed 3, tool walk, overrides {})
+stand-up done after 143 s wall
+cmd (+0.00,+0.00,+0.00)  passed (+0.00,+0.00,+0.00)  meas (-0.00,+0.00,-0.00)  z 0.465 tilt 7.4
+cmd (+0.20,+0.00,+0.00)  passed (+0.20,+0.00,+0.00)  meas (+0.30,-0.01,+0.00)  z 0.476 tilt 1.9
+cmd (+0.00,+0.00,+0.30)  passed (+0.00,+0.00,+0.30)  meas (+0.02,+0.03,+0.25)  z 0.525 tilt 6.1
+cmd (+0.00,+0.00,+0.00)  passed (+0.00,+0.00,+0.00)  meas (-0.63,-0.12,+0.11)  z 0.386 tilt 9.4
+RESULT fell=False max_tilt=22.2
+app: ok True sim_s 39.082 rtf 0.1705 loop_ms {'spin': 1.174, 'physics': 3.642, 'bridge': 1.033}
+=== 2026-11-25T12:36:49Z walk_seed3_default vs Gazebo (/workspace/d0_from_laptop/c7/seed3/summary.yaml):
+ok   standing trunk height m    isaac 0.29344450 gazebo 0.29193272 +-0.02
+FAIL walk 0.2 speed m/s         isaac 0.29868977 gazebo 0.21003991 +42% (+-30%)
+ok   turn 0.3 yaw rate rad/s    isaac 0.24769496 gazebo 0.30209709 -18% (+-30%)
+ok   fell                       isaac      False gazebo      False 
+FAIL
+=== 2026-11-25T12:36:50Z step: walk_seed3_no_joint_model (seed 3, tool walk, overrides {"controllers":{"gazebo_joint_model":false}})
+stand-up done after 141 s wall
+cmd (+0.00,+0.00,+0.00)  passed (+0.00,+0.00,+0.00)  meas (+0.00,+0.01,+0.00)  z 0.468 tilt 9.3
+cmd (+0.20,+0.00,+0.00)  passed (+0.20,+0.00,+0.00)  meas (+0.28,-0.01,+0.00)  z 0.481 tilt 1.8
+cmd (+0.00,+0.00,+0.30)  passed (+0.00,+0.00,+0.30)  meas (+0.02,-0.02,+0.24)  z 0.495 tilt 2.5
+FELL at sim t 30.7, tilt 35 deg
+RESULT fell=True max_tilt=35.4
+app: ok True sim_s 36.418 rtf 0.181 loop_ms {'spin': 1.108, 'physics': 3.434, 'bridge': 0.97}
+=== 2026-11-25T12:41:33Z walk_seed3_no_joint_model vs Gazebo (/workspace/d0_from_laptop/c7/seed3/summary.yaml):
+ok   standing trunk height m    isaac 0.29393685 gazebo 0.29193272 +-0.02
+FAIL walk 0.2 speed m/s         isaac 0.28426137 gazebo 0.21003991 +35% (+-30%)
+ok   turn 0.3 yaw rate rad/s    isaac 0.24427931 gazebo 0.30209709 -19% (+-30%)
+FAIL fell                       isaac       True gazebo      False 
+FAIL
+=== 2026-11-25T12:41:33Z step: walk_seed3_gpu_dynamics (seed 3, tool walk, overrides {"physics":{"gpu_dynamics":true}})
+stand-up done after 295 s wall
+cmd (+0.00,+0.00,+0.00)  passed (+0.00,+0.00,+0.00)  meas (+0.02,+0.05,+0.02)  z 0.468 tilt 13.7
+cmd (+0.20,+0.00,+0.00)  passed (+0.20,+0.00,+0.00)  meas (+0.36,+0.01,+0.00)  z 0.515 tilt 1.4
+cmd (+0.00,+0.00,+0.30)  passed (+0.00,+0.00,+0.30)  meas (-0.11,+0.01,+0.25)  z 0.563 tilt 4.5
+FELL at sim t 33.2, tilt 31 deg
+RESULT fell=True max_tilt=31.5
+app: ok True sim_s 35.721 rtf 0.0826 loop_ms {'spin': 1.735, 'physics': 9.001, 'bridge': 1.347}
+=== 2026-11-25T12:50:01Z walk_seed3_gpu_dynamics vs Gazebo (/workspace/d0_from_laptop/c7/seed3/summary.yaml):
+ok   standing trunk height m    isaac 0.29575750 gazebo 0.29193272 +-0.02
+FAIL walk 0.2 speed m/s         isaac 0.35952579 gazebo 0.21003991 +71% (+-30%)
+ok   turn 0.3 yaw rate rad/s    isaac 0.24570795 gazebo 0.30209709 -19% (+-30%)
+FAIL fell                       isaac       True gazebo      False 
+FAIL
+=== 2026-11-25T12:50:01Z step: attach_seed3 (seed 3, tool attach, overrides {})
+stand-up done after 135 s wall
+attach_check exit 1
+gripper down (ground_front)          trash_00 at (  8.467,  16.777,  0.272)
+/sim/attach -> success=True "trash_00 attached"
+lifted (up)                          trash_00 at (  8.639,  17.571,  0.249)
+over the residual compartment        trash_00 at (  7.487,  17.432,  0.731)
+over the recyclable compartment      trash_00 at (  8.308,  17.656, -0.054)
+/sim/detach -> success=True "trash_00 detached"
+2 s after detach                     trash_00 at (  8.308,  17.656, -21.634)
+arm back at rest                     trash_00 at (  8.308,  17.656, -615.103)
+attach unknown id: success=False "unknown or not attachable: 'nonexistent'"
+detach when already detached: success=True "trash_00 already detached"
+RESULT (custom) lifted -0.023 m, moved 0.89 m while attached; final item position in base_link: x +0.172 y +0.552 z -615.563 m (recyclable compartment = +y half of the basket)
+FAIL: lifted -0.023 < 0.1 m; final x +0.172 outside [-0.3, 0.05]; final y +0.552 outside [0.0, 0.2]; final z -615.563 outside [0.05, 0.3]
+app: ok True sim_s 79.33 rtf 0.1727 loop_ms {'spin': 1.065, 'physics': 3.311, 'bridge': 1.402}
+=== 2026-11-25T12:58:54Z attach_seed3: FAIL (see /workspace/d1_2/attach_seed3/attach.log)
+=== 2026-11-25T12:58:54Z tarball (download and look before any destroy)
+-rw-r--r-- 1 root root 25837027 Nov 25 12:58 /workspace/d1_2.tgz
+=== 2026-11-25T12:58:58Z done
+=== 2026-11-25T14:10:54Z D1-2 session start; repo /workspace/beach; out /workspace/d1_2; seed 3
+=== 2026-11-25T14:10:54Z step: attach_seed3_drive (seed 3, tool attach, overrides {"controllers":{"mode":"drive"}})
+stand-up done after 131 s wall
+attach_check exit 1
+gripper down (ground_front)          trash_00 at (  8.467,  16.777,  0.272)
+/sim/attach -> success=True "trash_00 attached"
+lifted (up)                          trash_00 at (  8.426,  16.832,  1.037)
+over the residual compartment        trash_00 at (  7.409,  16.442,  0.813)
+over the recyclable compartment      trash_00 at (  6.297,  16.802,  0.272)
+/sim/detach -> success=True "trash_00 detached"
+2 s after detach                     trash_00 at (  6.284,  16.880,  0.298)
+arm back at rest                     trash_00 at (  6.252,  16.907,  0.299)
+attach unknown id: success=False "unknown or not attachable: 'nonexistent'"
+detach when already detached: success=True "trash_00 already detached"
+RESULT (custom) lifted +0.765 m, moved 2.17 m while attached; final item position in base_link: x +0.239 y +0.640 z -0.133 m (recyclable compartment = +y half of the basket)
+FAIL: final x +0.239 outside [-0.3, 0.05]; final y +0.640 outside [0.0, 0.2]; final z -0.133 outside [0.05, 0.3]
+app: ok True sim_s 69.729 rtf 0.176 loop_ms {'spin': 1.045, 'physics': 3.248, 'bridge': 1.373}
+=== 2026-11-25T14:18:42Z attach_seed3_drive: FAIL (see /workspace/d1_2/attach_seed3_drive/attach.log)
+=== 2026-11-25T14:18:42Z tarball (download and look before any destroy)
