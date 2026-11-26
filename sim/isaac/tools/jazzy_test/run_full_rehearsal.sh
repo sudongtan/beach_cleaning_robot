@@ -45,5 +45,13 @@ chk "no traceback / Error 1 / died before the stop" "! grep -E 'Traceback|Error 
 chk "parallel: 2 stacks stepping" "grep -q 'stacks stepping: 2 / 2' /tmp/full.log"
 chk "session finished" "grep -q '=== .* done' $OUT/session.log"
 [ $rc -ne 0 ] && { tail -25 /tmp/full.log; grep -E 'Traceback|Error|died' "$L" | head -20; }
+if [ $rc -ne 0 ]; then    # self-documenting (debug_notes.md "Full rehearsal intermittently loses ..."): 2 of 6 runs failed
+  echo "--- evidence: the failing attempt ($L) and the run's attempts"
+  python3 -c "import json; d=json.load(open('$J')); print('attempts', d.get('infra_attempts'), 'end', d.get('end_reason'), d.get('wall_s'))" 2>/dev/null
+  grep -nE "process started|process has died|supervisor|attach_server|Traceback|Error|exit code" "$L" 2>/dev/null | grep -v OmniHub | head -60
+  echo "--- previous attempt"
+  for P in $(ls -d $S/results/bench/d1_3_dev/*/ 2>/dev/null | head -n -1); do
+    grep -nE "process has died|supervisor.*started|detached all|Traceback" "$P/launch.log" | head -15; done
+fi
 echo "FULL REHEARSAL: $([ $rc -eq 0 ] && echo PASS || echo FAIL)"
 exit $rc
