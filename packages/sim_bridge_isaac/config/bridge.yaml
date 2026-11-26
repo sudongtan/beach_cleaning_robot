@@ -62,7 +62,10 @@ controllers:
   friction_eps: 0.01                      # rad/s: explicit Coulomb friction smoothed below this speed (DART: a stopping constraint)
   # chain: legs + arm + fingers through isaac_pd_chain (Gazebo's hybrid PD at 1 kHz; decisions 2026-11-23)
   # drive: the arm and fingers on USD position drives with position-only JTCs (fallback); legs chained
-  mode: chain
+  # 2026-11-25 probe P3 (body held, same gains): chain = explicit effort PD on the arm chatters at every physics step
+  # (wrist |v| ~3 rad/s, sign flip 0.99 per step, JTC aborts); drive = PhysX's implicit drive, every arm joint settles
+  # (err <= 0.7 mrad, |v| <= 0.013 rad/s). Legs stay chained in both. decisions 2026-11-25 "arm drive"
+  mode: drive
   manager_update_hz: 1000                 # Gazebo: update_rate 1000; capped at physics_hz by Isaac
   chain_name: isaac_pd_chain
   # walking policy rate in SIM time (Hz; null = legubiao's default thread, paced by the wall clock: 50 Hz / RTF in

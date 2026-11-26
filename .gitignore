@@ -74,6 +74,7 @@ results/d0/*/session.log
 results/d1/d1_1/
 results/d1/d1_2/
 results/d1/d1_rest/
+results/d1/probes/
 # the D1 visual-check stage (rebuilt by sim/isaac/visual_check.py build) and its raw Blender frames
 results/d1/visual_check/visual_check.usda
 results/d1/visual_check/blender/rgb/

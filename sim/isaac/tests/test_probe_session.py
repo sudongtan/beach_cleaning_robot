@@ -66,5 +66,12 @@ def test_p1_p2_p3(tmp_path):
     a = tmp_path / 'p3' / 'arm_chain'
     a.mkdir(parents=True)
     (a / 'arm_probe.json').write_text(json.dumps({'arm_waist': {'ok': True}, 'arm_shoulder': {'ok': False}}))
-    ok, d = ps.p3(tmp_path)
+    ok, d = ps.p3(tmp_path, mode='chain')
     assert not ok and d['drive'] is None
+    ok, d = ps.p3(tmp_path, mode='drive')
+    assert not ok                                                        # no drive run: not judged as passed
+    d2 = tmp_path / 'p3' / 'arm_drive'
+    d2.mkdir()
+    (d2 / 'arm_probe.json').write_text(json.dumps({'arm_waist': {'ok': True}, 'arm_shoulder': {'ok': True}}))
+    assert ps.p3(tmp_path, mode='drive')[0] and not ps.p3(tmp_path, mode='chain')[0]
+    assert ps.bridge_mode() == 'drive'                                   # 2026-11-25 P3: the default judged run

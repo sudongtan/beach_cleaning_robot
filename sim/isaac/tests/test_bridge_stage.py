@@ -47,17 +47,22 @@ def test_chain_drives_effort_mode(urdf):
         assert d.GetMaxForceAttr().Get() == pytest.approx(urdf.joints[n]['effort'])
 
 
-def test_chain_drives_cover_the_chain_controller(urdf):
-    """Every joint isaac_pd_chain claims <joint>/effort for has a drive (else Isaac exports no command)."""
+@pytest.mark.parametrize('mode', ['chain', 'drive'])
+def test_chain_drives_cover_the_chain_controller(urdf, mode):
+    """Every joint isaac_pd_chain claims <joint>/effort for has a drive (else Isaac exports no command). chain: all 20
+    joints; drive (the default since the 2026-11-25 P3 probe): the 12 leg joints, the arm on USD position drives."""
     sys.path.insert(0, str(REPO / 'packages' / 'sim_bridge_isaac'))
     from sim_bridge_isaac import controllers_config as cc
     load = lambda p: yaml.safe_load(Path(p).read_text())  # noqa: E731
     bridge = load(REPO / 'packages' / 'sim_bridge_isaac' / 'config' / 'bridge.yaml')
+    bridge['controllers']['mode'] = mode
     out = cc.build(load(REPO / 'packages' / 'sim_bridge_gazebo' / 'config' / 'gazebo_controllers.yaml'),
                    load(REPO / 'packages' / 'beach_description' / 'config' / 'arm_controllers.yaml'),
                    load(REPO / 'packages' / 'beach_description' / 'config' / 'arm_gains.yaml'), bridge)
     chained = out[bridge['controllers']['chain_name']]['ros__parameters']['joints']
-    assert sorted(chained) == sorted(urdf.movable())
+    legs = [j for j in urdf.movable() if not j.startswith('arm_')]
+    assert sorted(chained) == sorted(urdf.movable() if mode == 'chain' else legs)
+    assert len(legs) == 12
     stage = joint_stage(urdf)
     bs.chain_drives(stage, urdf, chained)
 

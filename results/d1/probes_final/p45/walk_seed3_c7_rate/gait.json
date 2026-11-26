@@ -1,0 +1,36 @@
+{
+ "window_s": [
+  49.65,
+  53.6
+ ],
+ "joint_states": 3887,
+ "joint_states_hz": 984.3,
+ "joint_states_gaps": {
+  "median_ms": 1.0,
+  "p99_ms": 2.0,
+  "max_ms": 4.0
+ },
+ "thigh": {
+  "FL_thigh_joint": {
+   "swing_rad": 0.131,
+   "freq_hz": 3.29
+  },
+  "FR_thigh_joint": {
+   "swing_rad": 0.156,
+   "freq_hz": 3.29
+  },
+  "RL_thigh_joint": {
+   "swing_rad": 0.101,
+   "freq_hz": 1.52
+  },
+  "RR_thigh_joint": {
+   "swing_rad": 0.083,
+   "freq_hz": 3.29
+  }
+ },
+ "thigh_mean": {
+  "swing_rad": 0.118,
+  "freq_hz": 2.85
+ },
+ "control_input": 198
+}

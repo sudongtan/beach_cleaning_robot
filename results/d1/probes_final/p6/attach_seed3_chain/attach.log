@@ -1,0 +1,38 @@
+item trash_00 at (8.467, 16.777); stand at (8.064, 16.516) yaw 0.575
+t=  42.4 x=  4.07 y= 13.93 yaw=+0.77 roll= -0.6 pitch= -0.2
+t=  43.4 x=  4.17 y= 13.99 yaw=+0.56 roll= +0.3 pitch= -1.1
+t=  44.4 x=  4.34 y= 14.09 yaw=+0.57 roll= +0.6 pitch= +0.2
+t=  45.4 x=  4.53 y= 14.21 yaw=+0.56 roll= -0.2 pitch= +0.4
+t=  46.4 x=  4.73 y= 14.33 yaw=+0.59 roll= +0.6 pitch= +0.2
+t=  47.4 x=  4.92 y= 14.46 yaw=+0.58 roll= -0.1 pitch= -0.1
+t=  48.4 x=  5.11 y= 14.57 yaw=+0.59 roll= +0.6 pitch= +0.2
+t=  49.4 x=  5.31 y= 14.70 yaw=+0.57 roll= -0.3 pitch= +0.2
+t=  50.4 x=  5.50 y= 14.82 yaw=+0.60 roll= +0.7 pitch= +0.3
+t=  51.4 x=  5.70 y= 14.95 yaw=+0.57 roll= -0.5 pitch= +0.2
+t=  52.4 x=  5.89 y= 15.07 yaw=+0.59 roll= +0.6 pitch= +0.1
+t=  53.4 x=  6.08 y= 15.19 yaw=+0.59 roll= +0.1 pitch= +0.3
+t=  54.4 x=  6.28 y= 15.32 yaw=+0.58 roll= -0.2 pitch= +0.1
+t=  55.4 x=  6.47 y= 15.45 yaw=+0.60 roll= +0.7 pitch= +0.1
+t=  56.4 x=  6.66 y= 15.57 yaw=+0.59 roll= +0.1 pitch= +0.1
+t=  57.4 x=  6.86 y= 15.70 yaw=+0.58 roll= -0.4 pitch= +0.1
+t=  58.4 x=  7.03 y= 15.81 yaw=+0.61 roll= +0.8 pitch= +0.2
+t=  59.4 x=  7.22 y= 15.94 yaw=+0.59 roll= -0.4 pitch= +0.4
+t=  60.4 x=  7.41 y= 16.06 yaw=+0.61 roll= +0.6 pitch= +0.3
+t=  61.4 x=  7.60 y= 16.19 yaw=+0.62 roll= +1.4 pitch= +0.3
+t=  62.4 x=  7.80 y= 16.33 yaw=+0.62 roll= +0.3 pitch= +0.1
+RESULT ok: reached 1/1 waypoints, final (7.94, 16.43), max tilt 1.7 deg
+base before the arm part: x 7.965 y 16.442 z 0.569 yaw 0.619
+start                                trash_00 at (  8.467,  16.777,  0.272)
+gripper down (ground_front)          trash_00 at (  8.467,  16.777,  0.272)
+/sim/attach -> success=True "trash_00 attached"
+lifted (up)                          trash_00 at (  8.446,  16.790,  1.087)
+over the residual compartment        trash_00 at (  7.712,  16.216,  0.858)
+over the recyclable compartment      trash_00 at (  7.598,  16.434,  0.851)
+/sim/detach -> success=True "trash_00 detached"
+2 s after detach                     trash_00 at (  7.478,  16.201,  0.249)
+arm back at rest                     trash_00 at (  7.478,  16.201,  0.249)
+attach unknown id: success=False "unknown or not attachable: 'nonexistent'"
+detach when already detached: success=True "trash_00 already detached"
+RESULT (custom) lifted +0.815 m, moved 0.93 m while attached; final item position in base_link: x -0.482 y +0.152 z -0.302 m (recyclable compartment = +y half of the basket)
+base after the arm part:  x 7.931 y 16.426 z 0.551 yaw 0.767; moved 0.038 m (dz -0.018, dyaw +0.147 rad)
+FAIL: final x -0.482 outside [-0.3, 0.05]; final z -0.302 outside [0.05, 0.3]

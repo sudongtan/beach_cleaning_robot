@@ -60,12 +60,20 @@ def p2(out, **_):
                                                                'health': h and {k: h.get(k) for k in ('pass', 'imu_frozen', 'tilt_err_max_deg', 'physx_errors')}}
 
 
-def p3(out, **_):
+def bridge_mode():
+    """The arm mode the stack runs with by default (bridge.yaml controllers.mode): P3 judges that run."""
+    b = yaml.safe_load((ISAAC.parents[1] / 'packages' / 'sim_bridge_isaac' / 'config' / 'bridge.yaml').read_text())
+    return b['controllers']['mode']
+
+
+def p3(out, mode=None, **_):
     res = {}
-    for mode in ('chain', 'drive'):
-        r = _json(_run_dir(out, 'p3', f'arm_{mode}') / 'arm_probe.json')
-        res[mode] = None if r is None else {j: v['ok'] for j, v in r.items()}
-    ok = bool(res['chain']) and all(res['chain'].values())
+    for m in ('chain', 'drive'):
+        r = _json(_run_dir(out, 'p3', f'arm_{m}') / 'arm_probe.json')
+        res[m] = None if r is None else {j: v['ok'] for j, v in r.items()}
+    judged = mode or bridge_mode()
+    res['judged'] = judged
+    ok = bool(res[judged]) and all(res[judged].values())
     return ok, res
 
 

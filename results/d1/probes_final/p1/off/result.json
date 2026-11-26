@@ -1,0 +1,211 @@
+{
+ "stage": "/workspace/probes/p1/stage/d1_101.usda",
+ "writeback": "off",
+ "ok": true,
+ "gravity_off_bodies": 36,
+ "paths": {
+  "body": "/World/Robot/Geometry/base_link/base/trunk",
+  "imu_link": "/World/Robot/Geometry/base_link/base/trunk/imu_link",
+  "root": "/World/Robot/Geometry/base_link/base"
+ },
+ "carb_physics": {
+  "/physics/updateToUsd": false,
+  "/physics/updateVelocitiesToUsd": false,
+  "/physics/updateParticlesToUsd": false,
+  "/physics/updateForceSensorsToUsd": false
+ },
+ "rows": [
+  {
+   "axis": "roll",
+   "deg": 0,
+   "body_wxyz": [
+    1.0,
+    -1.1732481652870774e-10,
+    3.410605131648481e-13,
+    -1.1550582712516189e-10
+   ],
+   "imu_wxyz": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "accel": [
+    0.0,
+    1.270565799057579e-17,
+    9.8100004196167
+   ],
+   "valid": true
+  },
+  {
+   "axis": "roll",
+   "deg": 15,
+   "body_wxyz": [
+    0.9914448857307434,
+    0.13052617013454437,
+    -6.184563972055912e-10,
+    6.275513442233205e-11
+   ],
+   "imu_wxyz": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "accel": [
+    0.0,
+    2.3715814101099588e-17,
+    9.8100004196167
+   ],
+   "valid": true
+  },
+  {
+   "axis": "roll",
+   "deg": 30,
+   "body_wxyz": [
+    0.9659258127212524,
+    0.258819043636322,
+    1.2369127944111824e-09,
+    -2.1827872842550278e-10
+   ],
+   "imu_wxyz": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "accel": [
+    0.0,
+    0.0,
+    9.8100004196167
+   ],
+   "valid": true
+  },
+  {
+   "axis": "roll",
+   "deg": 60,
+   "body_wxyz": [
+    0.866025447845459,
+    0.5,
+    -5.820766091346741e-11,
+    3.637978807091713e-10
+   ],
+   "imu_wxyz": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "accel": [
+    0.0,
+    0.0,
+    9.8100004196167
+   ],
+   "valid": true
+  },
+  {
+   "axis": "roll",
+   "deg": 90,
+   "body_wxyz": [
+    0.7071067690849304,
+    0.7071068286895752,
+    -1.7462298274040222e-10,
+    -2.128217602148652e-10
+   ],
+   "imu_wxyz": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "accel": [
+    0.0,
+    0.0,
+    9.8100004196167
+   ],
+   "valid": true
+  },
+  {
+   "axis": "pitch",
+   "deg": 30,
+   "body_wxyz": [
+    0.9659258127212524,
+    -1.0822986951097846e-10,
+    0.258819043636322,
+    -5.820766091346741e-11
+   ],
+   "imu_wxyz": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "accel": [
+    0.0,
+    0.0,
+    9.8100004196167
+   ],
+   "valid": true
+  }
+ ],
+ "pass": false,
+ "judge": {
+  "rows": [
+   {
+    "axis": "roll",
+    "deg": 0,
+    "body_tilt": 0.0,
+    "err_orientation": 0.0,
+    "err_accel": 0.0,
+    "valid": true,
+    "ok": true
+   },
+   {
+    "axis": "roll",
+    "deg": 15,
+    "body_tilt": 15.0,
+    "err_orientation": 15.0,
+    "err_accel": 15.0,
+    "valid": true,
+    "ok": false
+   },
+   {
+    "axis": "roll",
+    "deg": 30,
+    "body_tilt": 30.0,
+    "err_orientation": 30.0,
+    "err_accel": 30.0,
+    "valid": true,
+    "ok": false
+   },
+   {
+    "axis": "roll",
+    "deg": 60,
+    "body_tilt": 60.0,
+    "err_orientation": 60.0,
+    "err_accel": 60.0,
+    "valid": true,
+    "ok": false
+   },
+   {
+    "axis": "roll",
+    "deg": 90,
+    "body_tilt": 90.0,
+    "err_orientation": 90.0,
+    "err_accel": 90.0,
+    "valid": true,
+    "ok": false
+   },
+   {
+    "axis": "pitch",
+    "deg": 30,
+    "body_tilt": 30.0,
+    "err_orientation": 30.0,
+    "err_accel": 30.0,
+    "valid": true,
+    "ok": false
+   }
+  ]
+ },
+ "total_s": 34.0
+}
