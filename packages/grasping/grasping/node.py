@@ -57,6 +57,7 @@ from tf2_ros import Buffer, TransformException, TransformListener
 from trajectory_msgs.msg import JointTrajectoryPoint
 from vision_msgs.msg import Detection3DArray
 
+from perception import config as perception_config
 from perception.true_pose import TruePose
 from grasping.candidates import candidates as grasp_candidates
 from grasping.relook import depth_excess
@@ -212,7 +213,7 @@ class GraspingNode(Node):
         if self.mode not in GRASP_MODES:
             raise RuntimeError(f'grasp_mode {self.mode}: one of {GRASP_MODES}')
         self.base_frame = self.declare_parameter('base_frame', 'base_link').value
-        self.cfg = yaml.safe_load(open(repo / 'config' / 'grasping.yaml'))['grasping']
+        self.cfg = perception_config.read(repo, 'grasping.yaml')['grasping']
         self.limits = yaml.safe_load(open(repo / 'config' / 'robot_limits.yaml'))['robot_limits']
         objects = yaml.safe_load(open(repo / 'sim' / 'common' / 'objects.yaml'))
         self.bin_models = objects['bins']

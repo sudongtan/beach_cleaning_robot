@@ -183,6 +183,16 @@ def test_physics_pick_and_store_hold_by_contact(physics_system):
     assert fakes.sim_calls == []
 
 
+@pytest.mark.parametrize('profile', ['', 'c_all'])
+def test_row_profile_reaches_the_physics_store(monkeypatch, profile):
+    """c_all: PROFILE=c_all (BEACH_PROFILE) opens above the spot with hover's jaws (C6 step0_above); without a
+    profile grasping.yaml's lowered release stays."""
+    monkeypatch.setenv('BEACH_PROFILE', profile)
+    for grasping, _, _ in make_system(GraspingNode, 'physics'):
+        phys = grasping.cfg['physics']
+        assert (phys['release_at'], phys['keep_jaws']) == (('above', True) if profile else ('lowered', False))
+
+
 def test_arm_holds_while_not_ok_and_resumes(system):
     grasping, node, fakes = system
     set_safety(grasping, fakes, 'slow')                      # someone within 3 m: no arm motion at all

@@ -51,6 +51,7 @@ from vision_msgs.msg import Detection3DArray
 
 from mapping.ground_truth import load as load_map
 from mapping.grid import lethal_at
+from perception import config as perception_config
 from perception.logic import BIN_CLASSES
 from perception.true_pose import PoseHistory, pose_matrix, to_transform_stamped, transform_matrix
 from task.fsm import Capacity, ItemView, Snapshot, Task
@@ -196,7 +197,7 @@ class TaskNode(Node):
         self.seed = self.declare_parameter('seed', 0).value
         run_id = self.declare_parameter('run_id', '').value or datetime.now(timezone.utc).strftime(
             f'%Y%m%dT%H%M%SZ_seed{self.seed}')
-        cfg = yaml.safe_load(open(repo / 'config' / 'task.yaml'))['task']
+        cfg = perception_config.read(repo, 'task.yaml')['task']
         locomotion = self.declare_parameter('locomotion', 'legubiao_robot_lab').value
         inspect = self.declare_parameter('inspect', '').value     # launch arg inspect:= (C4); '' = task.yaml
         if inspect:
@@ -204,7 +205,7 @@ class TaskNode(Node):
         fa = cfg['fsm']['final_approach']
         fa['min_speed_mps'] = fa.get('min_speed_by_locomotion_mps', {}).get(locomotion, 0.0)
         self.get_logger().info(f"locomotion {locomotion}: own moves at least {fa['min_speed_mps']} m/s (0 = off)")
-        grasp = yaml.safe_load(open(repo / 'config' / 'grasping.yaml'))['grasping']
+        grasp = perception_config.read(repo, 'grasping.yaml')['grasping']
         wmc = yaml.safe_load(open(repo / 'config' / 'world_model.yaml'))['world_model']
         limits = yaml.safe_load(open(repo / 'config' / 'robot_limits.yaml'))['robot_limits']
         sorting = yaml.safe_load(open(repo / 'config' / 'sorting_rules.yaml'))['sorting']

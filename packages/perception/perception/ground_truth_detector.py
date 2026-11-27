@@ -55,7 +55,7 @@ class GroundTruthDetector(Node):
         from terrain import ground_z
         scene = next(s for s in yaml.safe_load(open(repo / 'bench' / 'scenes.yaml'))['scenes'] if s['seed'] == seed)
         objects = yaml.safe_load(open(repo / 'sim' / 'common' / 'objects.yaml'))
-        radius = yaml.safe_load(open(repo / 'config' / 'task.yaml'))['task']['fsm']['bin_ground_radius_m']
+        radius = config.read(repo, 'task.yaml')['task']['fsm']['bin_ground_radius_m']
         out = []
         for cls, (x, y, z), yaw, size in scene_bins(scene, objects,
                                                     lambda bx, by: ground_z(scene['terrain'], bx, by, radius, 'min'),

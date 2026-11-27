@@ -1,0 +1,14 @@
+# Row c_all (notes/briefs/c_all.md): the config keys the row needs that are not today's defaults.
+# Merged over config/<file> by perception/config.py read() when PROFILE=c_all (BEACH_PROFILE); the defaults
+# themselves stay as they are. The row's launch components (bench.yaml components, `make bench COMPONENTS=`):
+#   localization=ekf,perception=far_classical,classifier=ground_truth,grasp_mode=physics,planner=b5,
+#   inspect=ground_truth,profile=c_all   (locomotion legubiao_robot_lab, mapping ground_truth, navigation nav2)
+task.yaml:
+  task:
+    fsm:
+      # C1 log "Bin-side escape diagnosis": record and retrace the escape trail in odom with localization ekf
+      escape: {trail_frame: odom}
+grasping.yaml:
+  grasping:
+    # C6 step 0 as replayed (variant step0_above): open above the spot, keep hover's jaw direction
+    physics: {release_at: above, keep_jaws: true}
