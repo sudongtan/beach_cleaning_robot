@@ -11,7 +11,9 @@ task.yaml:
 grasping.yaml:
   grasping:
     # C6 step 0 as replayed (variant step0_above): open above the spot, keep hover's jaw direction
-    physics: {release_at: above, keep_jaws: true}
+    physics: {release_at: above, keep_jaws: true, report_miss: true}
+    # devcall 1 (2026-11-27): every candidate's store was refused no_sim_object (no scene id)
+    object_from_pick: true
 world_model.yaml:
   world_model:
     # far_classical (C3) sends class `candidate` only; INSPECT (C4 interface) gives it its class. The default

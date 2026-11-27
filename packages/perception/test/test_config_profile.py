@@ -28,11 +28,14 @@ def test_c_all_profile_sets_the_rows_keys_only(monkeypatch):
     assert raw('task.yaml')['task']['fsm']['escape']['trail_frame'] == 'map'      # the default stays
     assert task['task']['fsm']['escape']['trail_frame'] == 'odom'
     phys, phys0 = grasp['grasping']['physics'], raw('grasping.yaml')['grasping']['physics']
-    assert (phys['release_at'], phys['keep_jaws']) == ('above', True)
-    assert (phys0['release_at'], phys0['keep_jaws']) == ('lowered', False)
+    row = ('release_at', 'keep_jaws', 'report_miss')
+    assert tuple(phys[k] for k in row) == ('above', True, True)
+    assert tuple(phys0[k] for k in row) == ('lowered', False, False)
+    assert (grasp['grasping']['object_from_pick'], raw('grasping.yaml')['grasping']['object_from_pick']) == (True, False)
     # everything else is the file's
-    assert {k: v for k, v in phys.items() if k not in ('release_at', 'keep_jaws')} == {
-        k: v for k, v in phys0.items() if k not in ('release_at', 'keep_jaws')}
+    assert {k: v for k, v in phys.items() if k not in row} == {k: v for k, v in phys0.items() if k not in row}
+    assert {k: v for k, v in grasp['grasping'].items() if k not in ('physics', 'object_from_pick')} == {
+        k: v for k, v in raw('grasping.yaml')['grasping'].items() if k not in ('physics', 'object_from_pick')}
     esc, esc0 = task['task']['fsm']['escape'], raw('task.yaml')['task']['fsm']['escape']
     assert {**esc, 'trail_frame': 'map'} == esc0
     assert {k: v for k, v in task['task']['fsm'].items() if k != 'escape'} == {

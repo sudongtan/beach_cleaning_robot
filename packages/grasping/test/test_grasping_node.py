@@ -786,3 +786,40 @@ def test_physics_relook_empty_jaws_try_the_next_candidate(physics_system, tol_m)
     assert r.success, r.message
     assert ('(relook 117.' in r.message) == (tol_m is None), r.message
     assert len(fakes.arm_goals) == 6
+
+
+@pytest.mark.parametrize('on', [False, True])
+def test_physics_step0_reports_an_empty_pick_as_missed(physics_system, on):
+    """c_all (physics.report_miss): step 0 has no miss check; with it on, a finger gap under miss_gap_m at the
+    end of the pick fails the pick and opens the jaws (off: ok, the empty jaws are stored and marked collected)."""
+    grasping, node, fakes = physics_system
+    grasping.physics['report_miss'] = on
+    set_safety(grasping, fakes, 'ok')
+    gap_at(grasping, fakes, 5, 0.020)                       # fully closed: nothing between the jaws
+    r = send(node, PickObject, '/grasp/pick', yawed_goal(45))
+    assert r.success != on, r.message
+    assert r.message.startswith('missed (finger gap 20.0 mm)' if on else 'ok (finger gap 20.0 mm)'), r.message
+    if on:
+        assert not grasping.runner.gripped
+    fakes.arm_goals.clear()
+    gap_at(grasping, fakes, 5, 0.066)                       # the can between the jaws
+    r = send(node, PickObject, '/grasp/pick', yawed_goal(45))
+    assert r.success and r.message.startswith('ok (finger gap 66.0 mm)'), r.message
+
+
+@pytest.mark.parametrize('on', [False, True])
+def test_item_without_scene_id_is_placed_as_the_object_its_pick_took(physics_system, on):
+    """c_all (object_from_pick): a far_classical candidate has no scene id; its store, put-back and unload use
+    the sim object its pick resolved (off: '' -> refused no_sim_object)."""
+    grasping, node, fakes = physics_system
+    grasping.cfg['object_from_pick'] = on
+    set_safety(grasping, fakes, 'ok')
+    r = send(node, PickObject, '/grasp/pick', pick_goal())
+    assert r.success, r.message
+    assert grasping.pick_objects['wm_000'] == 'trash_03'
+    grasping.pick_objects['wm_007'] = 'trash_05'            # a candidate picked before: no scene id
+    assert grasping.sim_object('wm_007') == ('trash_05' if on else '')
+    assert grasping.sim_object('wm_000') == 'trash_03'      # a scene id still wins
+    r = send(node, PlaceObject, '/grasp/place',
+             PlaceObject.Goal(target=PlaceObject.Goal.COMPARTMENT, item_id='wm_008', bin_id='recyclable'))
+    assert not r.success and r.message == 'no_sim_object'   # never picked: nothing to place

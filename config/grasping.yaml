@@ -36,6 +36,9 @@ grasping:
     candidates: null
     tries: 3
     miss_gap_m: 0.03
+    # step 0 (candidates null): a finger gap under miss_gap_m at the end of the pick fails it ('missed ...'),
+    # jaws opened; false = off (the pick reports ok whatever it holds; c_all profile: true)
+    report_miss: false
     # C6 step 2 (each null / false = off: step 1). guard: the last descend stops once the wrist force
     # (/arm/wrist_ft, launch wrist_ft:=true) has changed by more than force_n from its free-air mean at the move's
     # start (force_n null: measure only, the peaks go into the pick result). check_after_close: the gap is also
@@ -139,6 +142,9 @@ grasping:
   # centre_nudge_m: placement centre, the middle rejected for a basket contact: try it this far off in +-y, +-x
   # before compartment_full (B5b S4 run 2: two empty-compartment stores refused by 0.1 mm; off-ideal held poses
   # 310/336 stored without, 323/336 with 0.005, none lost; ~/wt/logs/b5b_perturb2_*; null or 0 = off).
+  # The sim object of an item without a scene id (far_classical candidates, C3) for its store, put-back and
+  # unload: the one its pick resolved near the jaw tips (false = off: refused no_sim_object; c_all profile: true)
+  object_from_pick: false
   store: {placement: centre, max_items: 1, check_unload_margin: true, landing_margin_m: [0.015, 0.039], margin_clip_walls: true,
           centre_nudge_m: 0.005,
           slots_x: 8, slots_y: 3, wall_clearance_m: 0.005, wall_retry_m: 0.005, wall_retries: 3, lower_vias: 2, fill_corner: [1, 1], seeded_ik: true, inside_walls: true,

@@ -239,6 +239,7 @@ class GraspingNode(Node):
         self.scene_ids = {}
         self.gt = None
         self.picks = {}                            # item id -> pick plan (for putting it back)
+        self.pick_objects = {}                     # item id -> sim object its pick held (object_from_pick)
         self.busy = threading.Lock()
 
         cb = ReentrantCallbackGroup()
@@ -350,7 +351,8 @@ class GraspingNode(Node):
         it there dragged it out through the basket wall (A2b)."""
         scene_id = self.scene_ids.get(item_id, '')
         if near_base is None:
-            return scene_id
+            # an item without a scene id (far_classical candidates, C3): the object its pick took (c_all)
+            return scene_id or (self.pick_objects.get(item_id, '') if self.cfg.get('object_from_pick') else '')
         if self.gt is None:
             return scene_id
         try:
@@ -392,6 +394,12 @@ class GraspingNode(Node):
         if ok and self.physics is not None and isinstance(goal_handle.request, PickObject.Goal):
             gap = self.finger_gap()
             message += ' (finger gap ' + ('unknown' if gap is None else f'{gap * 1000:.1f} mm') + ')'
+            if (self.physics.get('report_miss') and not self.physics.get('candidates') and gap is not None
+                    and gap < self.physics['miss_gap_m']):
+                # step 0 has no miss check of its own: an empty pick would be stored and marked collected
+                if self.runner.io.fingers(self.arm.finger_open, self.cfg['finger_time_s']):
+                    self.runner.held, self.runner.gripped = None, False
+                ok, message = False, 'missed' + message[len('ok'):] if message.startswith('ok') else 'missed ' + message
         if self.relook_log and isinstance(goal_handle.request, PickObject.Goal):
             message += ' (relook ' + ', '.join('none' if e is None else f'{e * 100:.1f} cm' for e in self.relook_log) \
                 + ')'
@@ -499,6 +507,7 @@ class GraspingNode(Node):
             if not obj:
                 return self.refuse(goal_handle, result, 'no_sim_object')
             self.picks[g.id] = plan
+            self.pick_objects[g.id] = obj
             steps = pick_steps(plan, self.arm.poses, self.cfg['show_pose'], self.arm.finger_open,
                                self.arm.finger_closed, obj, self.physics)
             reaim = self.cfg.get('pick_reaim_m')
