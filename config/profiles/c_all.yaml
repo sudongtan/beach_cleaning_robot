@@ -12,3 +12,8 @@ grasping.yaml:
   grasping:
     # C6 step 0 as replayed (variant step0_above): open above the spot, keep hover's jaw direction
     physics: {release_at: above, keep_jaws: true}
+world_model.yaml:
+  world_model:
+    # far_classical (C3) sends class `candidate` only; INSPECT (C4 interface) gives it its class. The default
+    # [trash, distractor] drops every candidate, so no item is ever made (c_all launch check, 2026-11-27)
+    item_classes: [trash, distractor, candidate]

@@ -150,3 +150,41 @@ def test_planar_pose_detection():
     assert planar(t)
     t.translation.z = 0.31
     assert not planar(t)
+
+
+@pytest.mark.parametrize('profile, made', [('', False), ('c_all', True)])
+def test_candidate_detections_become_items_only_with_the_c_all_profile(monkeypatch, profile, made):
+    monkeypatch.setenv('BEACH_PROFILE', profile)       # far_classical (C3) sends class candidate only
+    rclpy.init()
+    try:
+        node = WorldModelNode(parameter_overrides=[Parameter('repo', value=REPO), Parameter('seed', value=3)])
+        fake = rclpy.create_node('fake')
+        stamp = fake.get_clock().now().to_msg()
+        cam, map_odom = tf('camera_link', (10.0, 15.0, 0.34)), tf('odom', (0.0, 0.0, 0.0))
+        cam.header.stamp = map_odom.header.stamp = stamp
+        StaticTransformBroadcaster(fake).sendTransform([cam, map_odom])
+        pub = fake.create_publisher(Detection3DArray, '/detections', 10)
+        global_pub = fake.create_publisher(Odometry, '/odom/global', 10)
+        got = []
+        fake.create_subscription(WorldModel, '/world_model', got.append, 10)
+        ex = SingleThreadedExecutor()
+        ex.add_node(node)
+        ex.add_node(fake)
+        end = time.monotonic() + 2.5
+        while time.monotonic() < end:
+            if not node.hold.open:
+                for age in (10.0, 6.5, 2.0):
+                    odom = Odometry()
+                    odom.header.stamp = (fake.get_clock().now() - Duration(seconds=age)).to_msg()
+                    global_pub.publish(odom)
+            msg = detections([('', 'candidate', (3.0, 0.0, -0.3))])
+            msg.header.stamp = fake.get_clock().now().to_msg()
+            pub.publish(msg)
+            ex.spin_once(timeout_sec=0.05)
+        assert got
+        items = got[-1].items
+        assert len(items) == (1 if made else 0)
+        if made:
+            assert items[0].object_class == 'candidate'
+    finally:
+        rclpy.try_shutdown()

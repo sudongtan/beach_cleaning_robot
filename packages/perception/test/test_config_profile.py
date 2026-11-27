@@ -47,6 +47,15 @@ def test_merge_rejects_keys_the_config_lacks():
 
 def test_profile_naming_an_unwired_file_is_an_error(tmp_path):
     (tmp_path / 'config' / 'profiles').mkdir(parents=True)
-    (tmp_path / 'config' / 'profiles' / 'p.yaml').write_text('world_model.yaml: {world_model: {startup_hold_s: 1}}\n')
-    with pytest.raises(RuntimeError, match='world_model.yaml'):
+    (tmp_path / 'config' / 'profiles' / 'p.yaml').write_text('sensors.yaml: {camera: {fps: 1}}\n')
+    with pytest.raises(RuntimeError, match='sensors.yaml'):
         config.profile(tmp_path, 'p')
+
+
+def test_c_all_profile_lets_far_classical_candidates_into_the_world_model(monkeypatch):
+    monkeypatch.delenv('BEACH_PROFILE', raising=False)
+    assert 'candidate' not in config.read(REPO, 'world_model.yaml')['world_model']['item_classes']
+    monkeypatch.setenv('BEACH_PROFILE', 'c_all')
+    wm, wm0 = config.read(REPO, 'world_model.yaml')['world_model'], raw('world_model.yaml')['world_model']
+    assert wm['item_classes'] == ['trash', 'distractor', 'candidate']
+    assert {**wm, 'item_classes': wm0['item_classes']} == wm0

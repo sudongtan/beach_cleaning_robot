@@ -28,6 +28,7 @@ from rclpy.time import Time
 from tf2_geometry_msgs import do_transform_pose
 from tf2_ros import Buffer, TransformException, TransformListener
 from nav_msgs.msg import Odometry
+from perception import config as perception_config
 from vision_msgs.msg import Detection3DArray
 
 from mapping.grid import inside_polygon
@@ -62,7 +63,7 @@ class WorldModelNode(Node):
         self.base_frame = self.declare_parameter('base_frame', 'base_link').value
         self.odom_frame = self.declare_parameter('odom_frame', 'odom').value
         self.tcp_frame = self.declare_parameter('tcp_frame', 'arm_ee_gripper_link').value
-        cfg = yaml.safe_load(open(repo / 'config' / 'world_model.yaml'))['world_model']
+        cfg = perception_config.read(repo, 'world_model.yaml')['world_model']   # row profile (c_all: candidates)
         limits = yaml.safe_load(open(repo / 'config' / 'robot_limits.yaml'))['robot_limits']
         objects = yaml.safe_load(open(repo / 'sim' / 'common' / 'objects.yaml'))
         scene = next(s for s in yaml.safe_load(open(repo / 'bench' / 'scenes.yaml'))['scenes'] if s['seed'] == seed)

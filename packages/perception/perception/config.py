@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-PROFILED = ('task.yaml', 'grasping.yaml')   # the files whose readers use read()
+PROFILED = ('task.yaml', 'grasping.yaml', 'world_model.yaml')   # the files whose readers use read()
 
 
 def merge(base, over, path=''):
