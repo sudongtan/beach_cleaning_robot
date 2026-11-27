@@ -16,7 +16,7 @@ bench:
   ac_path: /sys/class/power_supply/AC/online
   env:                          # own transport partition / domain, loopback only (notes/logs/A2.md)
     GZ_PARTITION: bench
-    ROS_DOMAIN_ID: "71"
+    ROS_DOMAIN_ID: "76"           # c_all: 71 holds R2 orphans stop_sim.sh can't kill (c_all_questions 5)
     GZ_IP: 127.0.0.1
     ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST
   # components of the stack the row was run with (launch defaults; reported in the row)
