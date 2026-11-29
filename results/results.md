@@ -205,8 +205,8 @@ Columns (per-run values; "mean (min–max)" over the 10 runs unless it says sum)
 | 8 | wall_cap | 3403 | 200 | 2/11 | 1.00 | 0 | 0 | 8/22 | – (max 12°) | 0 | 224 | 0 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
 | 9 | wall_cap | 3534 | 200 | 2/8 | 1.00 | 0 | 0 | 5/16 | – (max 6°) | 0 | 205 | 0 | 1.00 | 1 (1 / 0 / 0) | 0.07 | 0.011 | 0 |
 
-**`c_all` FAILED: 3 safety violations** (s5 person, s3 arm, s9 person; `0 / 1 / 10` column = falls / stall / wall_cap
-ends, violations column = 3). Components: localization `ekf` (C1) + perception `far_classical` (C3) + grasp
+**`c_all` FAILED: 3 safety violations** (s5 person, s3 arm, s9 person;
+`Falls / stuck / timeouts` 0 / 1 / 10). Components: localization `ekf` (C1) + perception `far_classical` (C3) + grasp
 `physics`, `release_at: above` (C6 step 0) + planner `b5`, inspect / classifier ground truth (C4, C5 failed),
 profile `c_all`. The grasp column's "simulated attach" is a fixed label in `bench/metrics.py` (the runs used
 physics). Reference `b5_single`: 89/110, 0 violations. Loss per part (`call_attrib.py`, events + recorder pose
