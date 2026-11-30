@@ -235,3 +235,23 @@ tracks, items vs `b5_single`, loss +60, +71.0 normalised to equal sim time):
 | 7 | wall_cap | 3204 | 200 | 7/13 | 1.00 | 0 | 0 | 10/24 | – (max 6°) | 0 | 284 | 4 | 1.00 | 0 (0 / 0 / 0) | 0.21 | 0.016 | 0 |
 | 8 | wall_cap | 3338 | 200 | 7/11 | 1.00 | 0 | 0 | 15/26 | – (max 6°) | 1 | 326 | 9 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
 | 9 | done | 2615 | 156 | 2/8 | 1.00 | 0 | 0 | 5/11 | – (max 5°) | 2 | 300 | 6 | 1.00 | 1 (1 / 0 / 0) | 0.07 | 0.013 | 0 |
+
+**`c_all_no_c3` FAILED: 1 safety violation** (s9 person: 0.069 m/s with cmd 0 while the supervisor was in `stop`,
+during an escape turn, person at 0.31 m; the robot_lab run-on class of `c_all` s5 / s9 and `b6_moveit` s3).
+Leave-one-out of `c_all` (its largest excess part, C3): perception ground truth, everything else as `c_all`
+(localization `ekf`, grasp `physics` step 0, planner `b5`, profile `c_all`); same seeds and order. 58/110 (`c_all`
+29/110, `b5_single` 89/110): taking C3 out recovers 29 items. Loss per part (`call_attrib.py` with a `bin_block`
+part, items vs `b5_single`, loss +31, +29.9 normalised to equal sim time):
+
+| part | share | single cost | difference |
+|---|---|---|---|
+| C6 physics (missed picks, slower stores, 3 items fell out of the basket) | +16.1 | 4.7 | +11.4 |
+| bin block (a bin's final approach fails 3 times: its items stay in the basket, later picks for it refused) | +8.8 | – | +8.8 |
+| search (walking without a target) | +5.4 | – | +5.4 |
+| C1 localization | +2.5 | 1 | +1.5 |
+| other / sim-time difference / unexplained | -1.1 / +1.1 / -1.8 | | |
+
+Bin block: 4 seeds (s1 recyclable, s2, s3, s6 residual); 15 of the 19 failed bin approaches stood at a true
+0.832-0.847 m from the bin (target 0.87, the settle accepts a mean >= 0.85): a 2-4 cm backward move that robot_lab
+doesn't make. The task's bin estimate is right (settle error vs truth p90 2 mm over 62 settles). With the same
+part, `c_all`'s split reads C3 +53.2, C1 x C3 +15.0, C6 +7.8, bin block +2.3, C1 -3.8.
