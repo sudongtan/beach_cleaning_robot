@@ -5,6 +5,8 @@ Expects the robot standing next to the item (e.g. after goto.py). Sequence:
 gripper down (ground_front), /sim/attach, close the jaws, lift (up), over each
 compartment in turn (the item is detached over the last one), back to rest.
 Prints the item's ground-truth pose after each step and checks the error cases.
+At the attach it prints the jaw tips and the item's top centre in the map frame
+(ATTACH_TIPS line; sim/isaac/tools/attach_check.py turns it into a distance).
 With the custom robot every move goes through the `up` waypoint (arm_pose.py).
 
     attach_test.py <item_id> [--variant custom|stock] [--show q1,...,q6 --image out.png]
@@ -24,10 +26,18 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from sensor_msgs.msg import Image
+from tf2_ros import Buffer, TransformListener
 from vision_msgs.msg import Detection3DArray
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import arm_pose  # noqa: E402
+
+
+def rotate(q, v):
+    """Vector v rotated by the quaternion q (x, y, z, w attributes)."""
+    x, y, z, w = q.x, q.y, q.z, q.w
+    tx, ty, tz = 2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])
+    return (v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx)
 
 
 class T(Node):
@@ -39,20 +49,43 @@ class T(Node):
         self.create_subscription(Odometry, '/sim/ground_truth/pose', lambda m: setattr(self, 'base', m), 10)
         self.create_subscription(Detection3DArray, '/sim/ground_truth/objects', self.cb, 10)
         self.create_subscription(Image, '/camera/rgb', lambda m: setattr(self, 'img', m), 10)
+        self.tf = Buffer()
+        self.tf_listener = TransformListener(self.tf, self)
         self.att = self.create_client(SimAttach, '/sim/attach')
         self.det = self.create_client(SimAttach, '/sim/detach')
 
     def cb(self, m):
         self.objs = m
 
-    def item(self, oid):
+    def detection(self, oid):
         self.objs = None
         while self.objs is None:
             rclpy.spin_once(self, timeout_sec=0.1)
         for d in self.objs.detections:
             if d.id == oid:
-                return d.results[0].pose.pose.position
+                return d
         return None
+
+    def item(self, oid):
+        d = self.detection(oid)
+        return d.results[0].pose.pose.position if d else None
+
+    def tips_and_item_top(self, oid, tips_link):
+        """Jaw tips and the item's top centre, both (x, y, z) in the map: the true base pose composed with
+        TF base_link -> tips_link, and the item's base pose raised by its height along its own z axis."""
+        while not self.tf.can_transform('base_link', tips_link, rclpy.time.Time()):
+            rclpy.spin_once(self, timeout_sec=0.1)
+        t = self.tf.lookup_transform('base_link', tips_link, rclpy.time.Time()).transform.translation
+        self.base = None
+        while self.base is None:
+            rclpy.spin_once(self, timeout_sec=0.1)
+        b = self.base.pose.pose
+        bp = b.position
+        tips = [c + o for c, o in zip((bp.x, bp.y, bp.z), rotate(b.orientation, (t.x, t.y, t.z)))]
+        d = self.detection(oid)
+        ip, iq = d.results[0].pose.pose.position, d.results[0].pose.pose.orientation
+        top = [c + o for c, o in zip((ip.x, ip.y, ip.z), rotate(iq, (0.0, 0.0, d.bbox.size.z)))]
+        return tips, top
 
     def sleep_sim(self, secs):
         """Wait `secs` of sim time (Isaac runs well below real time; D1-2)."""
@@ -73,6 +106,7 @@ def main():
     ap.add_argument('--variant', choices=arm_pose.VARIANTS, default='custom')
     ap.add_argument('--show', help='arm joints to hold the lifted item at (comma-separated)')
     ap.add_argument('--image', default='held_item.png')
+    ap.add_argument('--tips-link', default='arm_jaw_tips_link', help='sim/isaac/robot.yaml robot.tips_link')
     a = ap.parse_args()
     poses = arm_pose.load_poses(a.variant)
     closed, _ = arm_pose.finger_limits(a.variant)
@@ -92,6 +126,8 @@ def main():
     p0 = show('start')
     move('ground_front')
     show('gripper down (ground_front)')
+    tips, top = n.tips_and_item_top(a.item, a.tips_link)
+    print('ATTACH_TIPS tips (%.3f, %.3f, %.3f) item_top (%.3f, %.3f, %.3f) map' % (*tips, *top), flush=True)
     r = n.call(n.att, a.item)
     print(f'/sim/attach -> success={r.success} "{r.message}"')
     arm_pose.set_fingers(n, closed)                       # close the jaws (visual in attach mode)

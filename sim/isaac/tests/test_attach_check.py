@@ -54,3 +54,21 @@ def test_base_shift():
     dx, dy, dz, dyaw, d = ac.base_shift((8.0, 16.5, 0.45, 3.1), (6.5, 16.5, 0.30, -3.1))
     assert (dx, dy, d) == pytest.approx((-1.5, 0.0, 1.5)) and dz == pytest.approx(-0.15)
     assert dyaw == pytest.approx(2 * math.pi - 6.2)              # wrapped across +-pi
+
+
+def test_stand_error_short_and_lateral():
+    """P6 (2026-11-25): goto stopped 0.151 m short of the stand point; the check didn't log it."""
+    d, short, lat, dyaw = ac.stand_error((5.0, 2.0, 0.0), (4.849, 2.0, 0.45, 0.1))
+    assert (d, short, lat, dyaw) == pytest.approx((0.151, 0.151, 0.0, 0.1))
+    d, short, lat, _ = ac.stand_error((0.0, 0.0, math.pi / 2), (0.05, -0.10, 0.45, math.pi / 2))
+    assert (short, lat) == pytest.approx((0.10, -0.05)) and d == pytest.approx(math.hypot(0.05, 0.10))
+
+
+def test_tips_line_parsed_into_distances():
+    out = ('gripper down (ground_front)  trash_00 at (...)\n'
+           'ATTACH_TIPS tips (1.000, 2.000, 0.100) item_top (1.120, 2.090, 0.050) map\n' + LINE)
+    tips, top = ac.parse_tips(out)
+    assert tips == (1.0, 2.0, 0.1) and top == (1.12, 2.09, 0.05)
+    d3, dxy = ac.tips_distance(tips, top)
+    assert dxy == pytest.approx(0.15) and d3 == pytest.approx(math.hypot(0.15, 0.05))
+    assert ac.parse_tips(LINE) is None

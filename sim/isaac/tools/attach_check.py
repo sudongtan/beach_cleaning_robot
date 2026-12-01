@@ -22,6 +22,8 @@ GZ_TOOLS = REPO / 'sim' / 'gazebo' / 'tools'
 RESULT = re.compile(r'RESULT \((?P<variant>\w+)\) lifted (?P<lifted>[-+\d.]+) m, moved (?P<moved>[-+\d.]+) m '
                     r'while attached; final item position in base_link: x (?P<x>[-+\d.]+) y (?P<y>[-+\d.]+) '
                     r'z (?P<z>[-+\d.]+) m')
+_F = r'([-+\d.]+)'
+TIPS = re.compile(rf'ATTACH_TIPS tips \({_F}, {_F}, {_F}\) item_top \({_F}, {_F}, {_F}\)')
 
 
 def stand_pose(robot_xy, item_xy, reach):
@@ -37,6 +39,30 @@ def nearest_trash(robot_xy, items):
     if not trash:
         raise ValueError('no trash items in the ground truth')
     return min(trash, key=lambda k: math.dist(robot_xy, trash[k]))
+
+
+def stand_error(stand, base):
+    """Where goto stopped against the stand point (x, y, yaw): (distance, short, lateral, dyaw). `short` is
+    along the approach heading, + = stopped before the stand point (P6 2026-11-25: 0.151 m short, at goto.py's
+    default --tol 0.15); `lateral` + = to the left of it."""
+    dx, dy = stand[0] - base[0], stand[1] - base[1]
+    c, s = math.cos(stand[2]), math.sin(stand[2])
+    dyaw = math.atan2(math.sin(base[3] - stand[2]), math.cos(base[3] - stand[2]))
+    return math.hypot(dx, dy), c * dx + s * dy, -(-s * dx + c * dy), dyaw
+
+
+def parse_tips(text):
+    """attach_test.py's ATTACH_TIPS line -> (tips xyz, item top xyz), or None."""
+    m = TIPS.search(text)
+    if m is None:
+        return None
+    v = [float(g) for g in m.groups()]
+    return tuple(v[:3]), tuple(v[3:])
+
+
+def tips_distance(tips, top):
+    """(3-D, horizontal) distance from the jaw tips to the item's top centre (Isaac's app logs the 3-D one)."""
+    return math.dist(tips, top), math.dist(tips[:2], top[:2])
 
 
 def parse_result(text):
@@ -128,9 +154,14 @@ def main():
         return 1
     before = base_pose()
     print('base before the arm part: x %.3f y %.3f z %.3f yaw %.3f' % before, flush=True)
+    print('goto stopped %.3f m from the stand point (short %+.3f, lateral %+.3f m, dyaw %+.3f rad)'
+          % stand_error((x, y, yaw), before), flush=True)
     t = subprocess.run([sys.executable, str(GZ_TOOLS / 'attach_test.py'), item, '--variant', a.variant],
                        capture_output=True, text=True)
     print(t.stdout, end='')
+    tips = parse_tips(t.stdout)
+    if tips:
+        print('jaw tips %.3f m from the item top at the attach (horizontal %.3f m)' % tips_distance(*tips))
     after = base_pose()
     print('base after the arm part:  x %.3f y %.3f z %.3f yaw %.3f; moved %.3f m (dz %+.3f, dyaw %+.3f rad)'
           % (*after, base_shift(before, after)[4], base_shift(before, after)[2], base_shift(before, after)[3]))
