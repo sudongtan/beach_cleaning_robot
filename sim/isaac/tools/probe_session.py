@@ -38,8 +38,22 @@ def p0(out, d1, **_):
     except OSError as e:
         return False, {'reason': str(e)}
     active = sum(1 for line in ctrl.splitlines() if line.rstrip().endswith(' active'))
-    hw = sum(1 for line in itf.splitlines() if '/effort [available] [claimed]' in line and 'isaac_pd_chain/' not in line)
-    return active == 6 and hw == 20, {'controllers_active': active, 'hardware_effort_claimed': hw}
+    # hardware interfaces claimed (not the chain's own): every one of the 20 joints once, effort or position. The
+    # legs always on effort (the policy through isaac_pd_chain); arm + gripper on effort in chain mode, on position in
+    # drive mode (PhysX position drives, bridge.yaml controllers.mode: drive since the 2026-11-25 P3 fix). The first
+    # rule (20 effort claims) was written in chain mode: drive mode failed it on 2026-12-01 with all 20 claimed.
+    claims = {}
+    for line in itf.splitlines():
+        m = re.match(r'\s*([^/\s]+)/(effort|position) \[available\] \[claimed\]', line)
+        if m and 'isaac_pd_chain/' not in line:
+            claims.setdefault(m.group(1), []).append(m.group(2))
+    legs = [j for j in claims if re.match(r'(FL|FR|RL|RR)_(hip|thigh|calf)_joint$', j)]
+    legs_effort = sum(1 for j in legs if claims[j] == ['effort'])
+    once = all(len(v) == 1 for v in claims.values())
+    by_type = {t: sum(1 for v in claims.values() if v == [t]) for t in ('effort', 'position')}
+    ok = active == 6 and len(claims) == 20 and once and legs_effort == 12
+    return ok, {'controllers_active': active, 'joints_claimed': len(claims), 'legs_effort': legs_effort,
+                'claimed_once': once, 'hardware_claims': by_type}
 
 
 def p1(out, **_):

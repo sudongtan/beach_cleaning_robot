@@ -21,7 +21,8 @@ GZ = Path.home() / 'd0_from_laptop' / 'c7' / 'seed3' / 'summary.yaml'
 
 def test_p0_on_step_a():
     ok, d = ps.p0('unused', d1=FINAL / 'stepA')
-    assert ok and d == {'controllers_active': 6, 'hardware_effort_claimed': 20}
+    assert ok and d['controllers_active'] == 6 and d['joints_claimed'] == 20     # chain mode (2026-11-25):
+    assert d['hardware_claims'] == {'effort': 20, 'position': 0}                 # every joint on effort
 
 
 @pytest.mark.skipif(not RAW.is_dir() or not GZ.is_file(), reason='raw 2026-11-25 downloads / laptop files')
@@ -75,3 +76,26 @@ def test_p1_p2_p3(tmp_path):
     (d2 / 'arm_probe.json').write_text(json.dumps({'arm_waist': {'ok': True}, 'arm_shoulder': {'ok': True}}))
     assert ps.p3(tmp_path, mode='drive')[0] and not ps.p3(tmp_path, mode='chain')[0]
     assert ps.bridge_mode() == 'drive'                                   # 2026-11-25 P3: the default judged run
+
+
+def test_p0_drive_mode(tmp_path):
+    """2026-12-01 (instance 63530092): drive mode claims the arm and gripper on position, the legs on effort; the
+    old rule (20 effort claims) failed it with all 20 joints claimed."""
+    c = tmp_path / 'controllers_bundled'
+    c.mkdir()
+    (c / 'controllers.txt').write_text('\n'.join(f'c{i}  type  active' for i in range(6)) + '\n')
+    legs = [f'{l}_{p}_joint' for l in ('FL', 'FR', 'RL', 'RR') for p in ('hip', 'thigh', 'calf')]
+    arm = ['arm_waist', 'arm_shoulder', 'arm_elbow', 'arm_forearm_roll', 'arm_wrist_angle', 'arm_wrist_rotate',
+           'arm_left_finger', 'arm_right_finger']
+    lines = ['command interfaces'] + [f'\t{j}/effort [available] [claimed]' for j in legs] + \
+            [f'\t{j}/position [available] [claimed]' for j in arm] + \
+            [f'\tisaac_pd_chain/{j}/effort [available] [claimed]' for j in legs] + \
+            [f'\t{j}/effort [available] [unclaimed]' for j in arm]
+    (c / 'interfaces.txt').write_text('\n'.join(lines) + '\n')
+    ok, d = ps.p0('unused', d1=tmp_path)
+    assert ok, d
+    assert d['hardware_claims'] == {'effort': 12, 'position': 8}
+    missing = [x for x in lines if not ('_finger/position' in x and '[claimed]' in x)]
+    (c / 'interfaces.txt').write_text('\n'.join(missing) + '\n')
+    ok, d = ps.p0('unused', d1=tmp_path)                                  # the gripper's position claims missing
+    assert not ok and d['joints_claimed'] == 18
