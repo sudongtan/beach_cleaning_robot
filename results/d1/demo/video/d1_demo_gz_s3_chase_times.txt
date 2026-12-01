@@ -1,0 +1,13 @@
+2026-12-01T17:06:18Z start clip seed 3 until sim 400, b80a437
+2026-12-01T17:55:02Z recorder exit 0
+recording to /home/xd/wt/clips_d1/d1_demo_gz_s3_chase_full.mp4 (chase), gz_t0 0.7050000000000001
+sim 400.00 s >= --until-sim 400.0
+gz_t0 0.7050000000000001, stop at sim 400.004: /home/xd/wt/clips_d1/d1_demo_gz_s3_chase_full.mp4.json
+stopped: saved /home/xd/wt/clips_d1/d1_demo_gz_s3_chase_full.mp4
+stand-up done at sim ~23 s
+{"event": "servers_ready", "t": 8.8}
+{"t": 67.61, "event": "pick", "item": "wm_003", "success": true, "message": "ok"}
+{"t": 112.61, "event": "store", "item": "wm_003", "bin": "residual", "success": true, "message": "ok"}
+{"t": 142.71, "event": "pick", "item": "wm_005", "success": true, "message": "ok"}
+{"t": 243.31, "event": "place", "item": "wm_003", "bin": "residual", "success": true, "message": "ok"}
+{"t": 291.81, "event": "pick", "item": "wm_005", "success": true, "message": "ok"}

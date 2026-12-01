@@ -1,0 +1,9 @@
+{
+ "gz_t0": 0.7050000000000001,
+ "stop_sim": 400.004,
+ "until_sim": 400.0,
+ "mode": "chase",
+ "distance": 2.6,
+ "height": 1.5,
+ "clock_topic": "/sim/clock_throttled"
+}

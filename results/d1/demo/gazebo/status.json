@@ -1,0 +1,17 @@
+{
+ "row": "d1_demo_gz",
+ "pid": 401419,
+ "started": "2026-12-01T11:39:32Z",
+ "seeds": [
+  3,
+  6
+ ],
+ "finished": {
+  "3": "done",
+  "6": "done"
+ },
+ "current": null,
+ "paused": null,
+ "updated": "2026-12-01T16:58:49Z",
+ "done": true
+}

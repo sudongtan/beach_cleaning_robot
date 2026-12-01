@@ -1,0 +1,185 @@
+{"event": "run_start", "run_id": "b5_single_s6", "seed": 6, "waypoints": 39, "wall_time": "2026-11-17T03:40:58.331792+00:00", "t": 0.0}
+{"event": "servers_ready", "t": 22.1}
+{"t": 22.1, "event": "target", "item": "wm_001", "x": 12.564, "y": 9.885, "z": 0.057, "robot": [3.975, 15.249, 0.015]}
+{"t": 22.1, "event": "state", "state": "APPROACH", "item": "wm_001"}
+{"t": 74.3, "event": "state", "state": "PICK", "item": "wm_001"}
+{"t": 100.0, "event": "pick", "item": "wm_001", "success": true, "message": "ok"}
+{"t": 100.0, "event": "state", "state": "CLASSIFY", "item": "wm_001"}
+{"t": 100.2, "event": "classify", "item": "wm_001", "material": "glass", "bin": "recyclable", "confidence": 1.0}
+{"t": 100.2, "event": "state", "state": "STORE", "item": "wm_001"}
+{"t": 151.31, "event": "store", "item": "wm_001", "bin": "recyclable", "success": true, "message": "ok"}
+{"event": "update", "item": "wm_001", "status": 1, "ok": true, "material": "glass", "bin": "recyclable", "reason": "", "t": 151.31}
+{"t": 151.31, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 151.41, "event": "target", "item": "wm_003", "x": 13.405, "y": 8.869, "z": 0.068, "robot": [12.153, 10.173, -0.498]}
+{"t": 151.41, "event": "state", "state": "APPROACH", "item": "wm_003"}
+{"t": 159.8, "event": "state", "state": "PICK", "item": "wm_003"}
+{"t": 186.0, "event": "pick", "item": "wm_003", "success": true, "message": "ok"}
+{"t": 186.0, "event": "state", "state": "CLASSIFY", "item": "wm_003"}
+{"t": 186.2, "event": "classify", "item": "wm_003", "material": "metal", "bin": "recyclable", "confidence": 1.0}
+{"t": 186.2, "event": "state", "state": "PUT_BACK", "item": "wm_003"}
+{"t": 208.2, "event": "state", "state": "GO_TO_BIN", "item": ""}
+{"t": 255.21, "event": "bin_settled", "bin": "recyclable", "x": 0.87, "y": -0.03, "frame": "map", "seen_age": {}, "along": 0.871, "lateral": -0.01, "heading": -0.023}
+{"t": 255.21, "event": "state", "state": "PLACE", "item": ""}
+{"t": 311.4, "event": "place", "item": "wm_001", "bin": "recyclable", "success": true, "message": "ok"}
+{"event": "update", "item": "wm_001", "status": 2, "ok": true, "material": "", "bin": "recyclable", "reason": "", "t": 311.4}
+{"t": 311.5, "event": "state", "state": "PLACE", "item": ""}
+{"t": 313.91, "event": "state", "state": "GO_TO_BIN", "item": ""}
+{"t": 314.01, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 314.11, "event": "target", "item": "wm_016", "x": 2.382, "y": 11.102, "z": 0.095, "robot": [2.689, 14.6, 3.04]}
+{"t": 314.11, "event": "state", "state": "APPROACH", "item": "wm_016"}
+{"t": 331.51, "event": "state", "state": "PICK", "item": "wm_016"}
+{"t": 352.7, "event": "pick", "item": "wm_016", "success": true, "message": "ok"}
+{"t": 352.7, "event": "state", "state": "CLASSIFY", "item": "wm_016"}
+{"t": 352.9, "event": "classify", "item": "wm_016", "material": "glass", "bin": "recyclable", "confidence": 1.0}
+{"t": 352.9, "event": "state", "state": "STORE", "item": "wm_016"}
+{"t": 404.31, "event": "store", "item": "wm_016", "bin": "recyclable", "success": true, "message": "ok"}
+{"event": "update", "item": "wm_016", "status": 1, "ok": true, "material": "glass", "bin": "recyclable", "reason": "", "t": 404.31}
+{"t": 404.31, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 404.41, "event": "target", "item": "wm_003", "x": 13.405, "y": 8.869, "z": 0.068, "robot": [2.393, 11.614, -1.541]}
+{"t": 404.41, "event": "state", "state": "APPROACH", "item": "wm_003"}
+{"t": 444.61, "event": "state", "state": "PICK", "item": "wm_003"}
+{"t": 467.8, "event": "pick", "item": "wm_003", "success": true, "message": "ok"}
+{"t": 467.8, "event": "state", "state": "CLASSIFY", "item": "wm_003"}
+{"t": 468.0, "event": "classify", "item": "wm_003", "material": "metal", "bin": "recyclable", "confidence": 1.0}
+{"t": 468.0, "event": "state", "state": "PUT_BACK", "item": "wm_003"}
+{"t": 491.01, "event": "state", "state": "GO_TO_BIN", "item": ""}
+{"t": 537.01, "event": "bin_settled", "bin": "recyclable", "x": 0.883, "y": -0.044, "frame": "map", "seen_age": {}, "along": 0.884, "lateral": -0.012, "heading": -0.036}
+{"t": 537.01, "event": "state", "state": "PLACE", "item": ""}
+{"t": 592.71, "event": "place", "item": "wm_016", "bin": "recyclable", "success": true, "message": "ok"}
+{"event": "update", "item": "wm_016", "status": 2, "ok": true, "material": "", "bin": "recyclable", "reason": "", "t": 592.71}
+{"t": 592.81, "event": "state", "state": "PLACE", "item": ""}
+{"t": 595.01, "event": "state", "state": "GO_TO_BIN", "item": ""}
+{"t": 595.11, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 595.21, "event": "target", "item": "wm_003", "x": 13.406, "y": 8.87, "z": 0.068, "robot": [2.69, 14.594, 3.035]}
+{"t": 595.21, "event": "state", "state": "APPROACH", "item": "wm_003"}
+{"t": 640.71, "event": "state", "state": "PICK", "item": "wm_003"}
+{"t": 661.5, "event": "pick", "item": "wm_003", "success": true, "message": "ok"}
+{"t": 661.5, "event": "state", "state": "CLASSIFY", "item": "wm_003"}
+{"t": 661.7, "event": "classify", "item": "wm_003", "material": "metal", "bin": "recyclable", "confidence": 1.0}
+{"t": 661.7, "event": "state", "state": "STORE", "item": "wm_003"}
+{"t": 713.81, "event": "store", "item": "wm_003", "bin": "recyclable", "success": true, "message": "ok"}
+{"event": "update", "item": "wm_003", "status": 1, "ok": true, "material": "metal", "bin": "recyclable", "reason": "", "t": 713.81}
+{"t": 713.81, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 713.91, "event": "target", "item": "wm_008", "x": 21.294, "y": 11.368, "z": 0.058, "robot": [12.999, 9.185, -0.558]}
+{"t": 713.91, "event": "state", "state": "APPROACH", "item": "wm_008"}
+{"t": 744.8, "event": "state", "state": "PICK", "item": "wm_008"}
+{"t": 770.3, "event": "pick", "item": "wm_008", "success": true, "message": "ok"}
+{"t": 770.3, "event": "state", "state": "CLASSIFY", "item": "wm_008"}
+{"t": 770.5, "event": "classify", "item": "wm_008", "material": "glass", "bin": "recyclable", "confidence": 1.0}
+{"t": 770.5, "event": "state", "state": "PUT_BACK", "item": "wm_008"}
+{"t": 793.5, "event": "state", "state": "GO_TO_BIN", "item": ""}
+{"t": 793.6, "event": "escape", "robot": [20.828, 11.154, 0.511], "trail": 6}
+{"t": 799.21, "event": "escape_done", "turn_free": true, "stalled": false, "clear": true, "moved_m": 0.678, "stage": 1, "robot": [20.309, 10.979, 0.526]}
+{"t": 864.11, "event": "bin_settled", "bin": "recyclable", "x": 0.861, "y": -0.039, "frame": "map", "seen_age": {}, "along": 0.862, "lateral": -0.004, "heading": -0.041}
+{"t": 864.11, "event": "state", "state": "PLACE", "item": ""}
+{"t": 921.0, "event": "place", "item": "wm_003", "bin": "recyclable", "success": true, "message": "ok"}
+{"event": "update", "item": "wm_003", "status": 2, "ok": true, "material": "", "bin": "recyclable", "reason": "", "t": 921.0}
+{"t": 921.1, "event": "state", "state": "PLACE", "item": ""}
+{"t": 923.51, "event": "state", "state": "GO_TO_BIN", "item": ""}
+{"t": 923.61, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 923.7, "event": "target", "item": "wm_000", "x": 14.721, "y": 18.352, "z": 0.243, "robot": [2.684, 14.593, 2.998]}
+{"t": 923.7, "event": "state", "state": "APPROACH", "item": "wm_000"}
+{"t": 974.1, "event": "state", "state": "PICK", "item": "wm_000"}
+{"t": 998.2, "event": "pick", "item": "wm_000", "success": true, "message": "ok"}
+{"t": 998.2, "event": "state", "state": "CLASSIFY", "item": "wm_000"}
+{"t": 998.41, "event": "classify", "item": "wm_000", "material": "pet", "bin": "recyclable", "confidence": 1.0}
+{"t": 998.41, "event": "state", "state": "STORE", "item": "wm_000"}
+{"t": 1052.2, "event": "store", "item": "wm_000", "bin": "recyclable", "success": true, "message": "ok"}
+{"event": "update", "item": "wm_000", "status": 1, "ok": true, "material": "pet", "bin": "recyclable", "reason": "", "t": 1052.2}
+{"t": 1052.2, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 1052.3, "event": "target", "item": "wm_015", "x": 17.81, "y": 17.995, "z": 0.191, "robot": [14.326, 18.063, 0.67]}
+{"t": 1052.3, "event": "state", "state": "APPROACH", "item": "wm_015"}
+{"t": 1052.4, "event": "escape", "robot": [14.325, 18.063, 0.669], "trail": 7}
+{"t": 1057.21, "event": "escape_done", "turn_free": true, "stalled": false, "clear": true, "moved_m": 0.556, "stage": 0, "robot": [13.932, 17.982, 0.765]}
+{"t": 1076.5, "event": "state", "state": "PICK", "item": "wm_015"}
+{"t": 1101.61, "event": "pick", "item": "wm_015", "success": true, "message": "ok"}
+{"t": 1101.61, "event": "state", "state": "CLASSIFY", "item": "wm_015"}
+{"t": 1101.81, "event": "classify", "item": "wm_015", "material": "residual", "bin": "residual", "confidence": 1.0}
+{"t": 1101.81, "event": "state", "state": "STORE", "item": "wm_015"}
+{"t": 1153.01, "event": "store", "item": "wm_015", "bin": "residual", "success": true, "message": "ok"}
+{"event": "update", "item": "wm_015", "status": 1, "ok": true, "material": "residual", "bin": "residual", "reason": "", "t": 1153.01}
+{"t": 1153.01, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 1153.11, "event": "state", "state": "GO_TO_BIN", "item": ""}
+{"t": 1210.4, "event": "bin_settled", "bin": "recyclable", "x": 0.874, "y": -0.094, "frame": "map", "seen_age": {}, "along": 0.877, "lateral": 0.047, "heading": -0.16}
+{"t": 1210.4, "event": "state", "state": "PLACE", "item": ""}
+{"t": 1268.01, "event": "place", "item": "wm_000", "bin": "recyclable", "success": true, "message": "ok"}
+{"event": "update", "item": "wm_000", "status": 2, "ok": true, "material": "", "bin": "recyclable", "reason": "", "t": 1268.02}
+{"t": 1268.11, "event": "bin_step", "from": "recyclable", "to": "residual", "robot": [2.402, 14.714, -2.87]}
+{"t": 1268.11, "event": "state", "state": "PLACE", "item": ""}
+{"t": 1303.6, "event": "bin_step_done", "to": "residual", "robot": [2.337, 15.838, 3.101]}
+{"t": 1303.6, "event": "state", "state": "GO_TO_BIN", "item": ""}
+{"t": 1314.1, "event": "bin_approach_failed", "bin": "residual", "robot": [2.33, 15.845, -3.095]}
+{"t": 1314.1, "event": "state", "state": "GO_TO_BIN", "item": ""}
+{"t": 1314.2, "event": "escape", "robot": [2.329, 15.845, -3.088], "trail": 28}
+{"t": 1330.81, "event": "escape_done", "turn_free": false, "stalled": true, "clear": false, "moved_m": 0.67, "stage": 0, "robot": [2.323, 15.215, 3.139]}
+{"t": 1350.91, "event": "bin_nav_failed", "bin": "residual"}
+{"t": 1351.01, "event": "escape", "robot": [2.284, 15.254, 2.923], "trail": 0}
+{"t": 1353.7, "event": "escape_done", "turn_free": true, "stalled": false, "clear": true, "moved_m": 0.249, "stage": 1, "robot": [2.525, 15.198, 2.973]}
+{"t": 1368.0, "event": "bin_settled", "bin": "residual", "x": 0.838, "y": 0.126, "frame": "map", "seen_age": {}, "along": 0.847, "lateral": 0.007, "heading": 0.141}
+{"t": 1368.0, "event": "state", "state": "PLACE", "item": ""}
+{"t": 1424.11, "event": "place", "item": "wm_015", "bin": "residual", "success": true, "message": "ok"}
+{"event": "update", "item": "wm_015", "status": 2, "ok": true, "material": "", "bin": "residual", "reason": "", "t": 1424.12}
+{"t": 1424.21, "event": "state", "state": "PLACE", "item": ""}
+{"t": 1426.91, "event": "state", "state": "GO_TO_BIN", "item": ""}
+{"t": 1427.01, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 1427.11, "event": "target", "item": "wm_008", "x": 21.294, "y": 11.362, "z": 0.061, "robot": [2.7, 15.74, 2.85]}
+{"t": 1427.11, "event": "state", "state": "APPROACH", "item": "wm_008"}
+{"t": 1528.71, "event": "state", "state": "PICK", "item": "wm_008"}
+{"t": 1546.9, "event": "pick", "item": "wm_008", "success": false, "message": "reaim_outside_envelope"}
+{"t": 1546.9, "event": "state", "state": "APPROACH", "item": "wm_008"}
+{"t": 1548.61, "event": "state", "state": "PICK", "item": "wm_008"}
+{"t": 1570.61, "event": "pick", "item": "wm_008", "success": true, "message": "ok"}
+{"t": 1570.61, "event": "state", "state": "CLASSIFY", "item": "wm_008"}
+{"t": 1570.81, "event": "classify", "item": "wm_008", "material": "glass", "bin": "recyclable", "confidence": 1.0}
+{"t": 1570.81, "event": "state", "state": "STORE", "item": "wm_008"}
+{"t": 1573.71, "event": "store", "item": "wm_008", "bin": "recyclable", "success": false, "message": "compartment_full (pile nan; collision:lower:arm_right_finger_link/basket_link)"}
+{"t": 1573.71, "event": "state", "state": "PUT_BACK", "item": "wm_008"}
+{"event": "update", "item": "wm_008", "status": 3, "ok": true, "material": "", "bin": "", "reason": "compartment_full", "t": 1596.81}
+{"t": 1596.81, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 1596.91, "event": "target", "item": "wm_011", "x": 22.695, "y": 11.042, "z": 0.084, "robot": [21.695, 11.597, -2.58]}
+{"t": 1596.91, "event": "state", "state": "APPROACH", "item": "wm_011"}
+{"t": 1609.71, "event": "state", "state": "PICK", "item": "wm_011"}
+{"t": 1630.6, "event": "pick", "item": "wm_011", "success": true, "message": "ok"}
+{"t": 1630.6, "event": "state", "state": "CLASSIFY", "item": "wm_011"}
+{"t": 1630.8, "event": "classify", "item": "wm_011", "material": "glass", "bin": "recyclable", "confidence": 1.0}
+{"t": 1630.8, "event": "state", "state": "STORE", "item": "wm_011"}
+{"t": 1682.4, "event": "store", "item": "wm_011", "bin": "recyclable", "success": true, "message": "ok"}
+{"event": "update", "item": "wm_011", "status": 1, "ok": true, "material": "glass", "bin": "recyclable", "reason": "", "t": 1682.41}
+{"t": 1682.4, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 1682.5, "event": "target", "item": "wm_014", "x": 22.972, "y": 8.142, "z": 0.068, "robot": [22.221, 11.241, -0.338]}
+{"t": 1682.5, "event": "state", "state": "APPROACH", "item": "wm_014"}
+{"t": 1722.61, "event": "state", "state": "PICK", "item": "wm_014"}
+{"t": 1739.6, "event": "pick", "item": "wm_014", "success": false, "message": "reaim_outside_envelope"}
+{"t": 1739.6, "event": "state", "state": "APPROACH", "item": "wm_014"}
+{"t": 1741.61, "event": "state", "state": "PICK", "item": "wm_014"}
+{"t": 1759.1, "event": "pick", "item": "wm_014", "success": false, "message": "reaim_outside_envelope"}
+{"t": 1759.1, "event": "state", "state": "APPROACH", "item": "wm_014"}
+{"t": 1761.0, "event": "state", "state": "PICK", "item": "wm_014"}
+{"t": 1778.9, "event": "pick", "item": "wm_014", "success": false, "message": "reaim_outside_envelope"}
+{"event": "update", "item": "wm_014", "status": 3, "ok": true, "material": "", "bin": "", "reason": "grasp_failed", "t": 1778.9}
+{"t": 1778.9, "event": "skipped", "item": "wm_014", "reason": "grasp_failed"}
+{"t": 1778.9, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 1779.0, "event": "escape", "robot": [22.593, 8.372, -0.226], "trail": 7}
+{"t": 1793.81, "event": "escape_done", "turn_free": false, "stalled": false, "clear": false, "moved_m": 2.003, "stage": 1, "robot": [23.396, 8.888, 0.288]}
+{"t": 1814.31, "event": "escape", "robot": [23.404, 8.891, 0.454], "trail": 0}
+{"t": 1817.7, "event": "escape_done", "turn_free": true, "stalled": false, "clear": true, "moved_m": 0.408, "stage": 1, "robot": [23.77, 9.046, 0.45]}
+{"t": 2040.61, "event": "escape", "robot": [1.298, 13.8, 2.295], "trail": 0}
+{"t": 2042.3, "event": "escape_done", "turn_free": true, "stalled": false, "clear": true, "moved_m": 0.097, "stage": 1, "robot": [1.354, 13.73, 2.376]}
+{"t": 2065.2, "event": "escape", "robot": [1.339, 13.879, 1.104], "trail": 0}
+{"t": 2067.4, "event": "escape_done", "turn_free": true, "stalled": false, "clear": true, "moved_m": 0.171, "stage": 1, "robot": [1.265, 13.729, 1.165]}
+{"t": 2098.41, "event": "escape", "robot": [10.139, 13.807, 0.697], "trail": 0}
+{"t": 2100.11, "event": "escape_done", "turn_free": false, "stalled": false, "clear": true, "moved_m": 0.102, "stage": 1, "robot": [10.083, 13.768, 0.661]}
+{"t": 2305.81, "event": "escape", "robot": [19.143, 10.223, -0.512], "trail": 0}
+{"t": 2307.31, "event": "escape_done", "turn_free": true, "stalled": false, "clear": true, "moved_m": 0.09, "stage": 1, "robot": [19.072, 10.255, -0.476]}
+{"t": 2365.4, "event": "escape", "robot": [19.09, 8.184, 1.019], "trail": 0}
+{"t": 2367.61, "event": "escape_done", "turn_free": true, "stalled": false, "clear": true, "moved_m": 0.23, "stage": 1, "robot": [18.979, 7.991, 1.001]}
+{"t": 2520.3, "event": "state", "state": "GO_TO_BIN", "item": ""}
+{"t": 2601.71, "event": "bin_settled", "bin": "recyclable", "x": 0.889, "y": -0.011, "frame": "map", "seen_age": {}, "along": 0.889, "lateral": -0.011, "heading": -0.0}
+{"t": 2601.71, "event": "state", "state": "PLACE", "item": ""}
+{"t": 2657.41, "event": "place", "item": "wm_011", "bin": "recyclable", "success": true, "message": "ok"}
+{"event": "update", "item": "wm_011", "status": 2, "ok": true, "material": "", "bin": "recyclable", "reason": "", "t": 2657.41}
+{"t": 2657.5, "event": "state", "state": "PLACE", "item": ""}
+{"t": 2659.6, "event": "state", "state": "GO_TO_BIN", "item": ""}
+{"t": 2659.7, "event": "state", "state": "SEARCH", "item": ""}
+{"t": 2659.8, "event": "done"}
+{"t": 2659.8, "event": "state", "state": "DONE", "item": ""}
