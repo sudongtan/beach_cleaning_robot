@@ -33,6 +33,16 @@ def stand_pose(robot_xy, item_xy, reach):
     return item_xy[0] - reach * math.cos(yaw), item_xy[1] - reach * math.sin(yaw), yaw
 
 
+def goto_passes(x, y, yaw, rules):
+    """goto.py argument lists: the walk at goto.py's default tolerance, then (final_tol_m set) a short final
+    approach to final_tol_m from where the walk stopped, so the fixed ground_front pose reaches the item."""
+    stand = [f'{x:.3f},{y:.3f}', '--yaw', f'{yaw:.3f}', '--speed', str(rules['goto_speed'])]
+    passes = [stand + ['--timeout', str(rules['goto_timeout_s'])]]
+    if rules.get('final_tol_m') is not None:
+        passes.append(stand + ['--tol', str(rules['final_tol_m']), '--timeout', str(rules['final_timeout_s'])])
+    return passes
+
+
 def nearest_trash(robot_xy, items):
     """items: {id: (x, y)}; the nearest whose id starts with trash_."""
     trash = {k: v for k, v in items.items() if k.startswith('trash_')}
@@ -147,11 +157,15 @@ def main():
     x, y, yaw = stand_pose(robot, items[item], rules['reach_m'])
     print(f'item {item} at ({items[item][0]:.3f}, {items[item][1]:.3f}); stand at ({x:.3f}, {y:.3f}) yaw {yaw:.3f}',
           flush=True)
-    g = subprocess.run([sys.executable, str(GZ_TOOLS / 'goto.py'), f'{x:.3f},{y:.3f}', '--yaw', f'{yaw:.3f}',
-                        '--speed', str(rules['goto_speed']), '--timeout', str(rules['goto_timeout_s'])])
-    if g.returncode != 0:
-        print(f'FAIL: goto.py exit {g.returncode} (1 fall, 2 stale ground truth)')
-        return 1
+    for k, args in enumerate(goto_passes(x, y, yaw, rules)):
+        if k:
+            print('after the walk: goto stopped %.3f m from the stand point (short %+.3f, lateral %+.3f m, '
+                  'dyaw %+.3f rad); final approach to %s m' % (*stand_error((x, y, yaw), base_pose()),
+                                                              rules['final_tol_m']), flush=True)
+        g = subprocess.run([sys.executable, str(GZ_TOOLS / 'goto.py')] + args)
+        if g.returncode != 0:
+            print(f'FAIL: goto.py exit {g.returncode} (1 fall or timeout, 2 stale ground truth)')
+            return 1
     before = base_pose()
     print('base before the arm part: x %.3f y %.3f z %.3f yaw %.3f' % before, flush=True)
     print('goto stopped %.3f m from the stand point (short %+.3f, lateral %+.3f m, dyaw %+.3f rad)'

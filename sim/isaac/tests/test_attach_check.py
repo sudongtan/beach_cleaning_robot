@@ -72,3 +72,16 @@ def test_tips_line_parsed_into_distances():
     d3, dxy = ac.tips_distance(tips, top)
     assert dxy == pytest.approx(0.15) and d3 == pytest.approx(math.hypot(0.15, 0.05))
     assert ac.parse_tips(LINE) is None
+
+
+def test_final_approach_pass_to_final_tol():
+    """2026-12-01: one goto pass stops 0.10-0.15 m short and the fixed ground_front pose misses the item by that
+    much (Isaac P6 FAIL); the check walks a second, short pass to final_tol_m from where the first one stopped."""
+    passes = ac.goto_passes(8.062, 16.519, 0.565, RULES)
+    assert RULES['final_tol_m'] <= 0.05 and len(passes) == 2
+    walk, final = passes
+    assert '--tol' not in walk and walk[:3] == ['8.062,16.519', '--yaw', '0.565']
+    assert final[final.index('--tol') + 1] == str(RULES['final_tol_m']) and final[:3] == walk[:3]
+    assert final[final.index('--timeout') + 1] == str(RULES['final_timeout_s'])
+    one = ac.goto_passes(1.0, 2.0, 0.0, {**RULES, 'final_tol_m': None})
+    assert len(one) == 1 and '--tol' not in one[0]                        # null = today's single pass

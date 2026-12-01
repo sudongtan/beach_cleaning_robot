@@ -78,6 +78,11 @@ attach_check:
   reach_m: 0.48                  # item ahead of base_link at ground_front (D0c pick spot x)
   goto_speed: 0.2                # m/s, goto.py
   goto_timeout_s: 1800           # wall s (Isaac runs slower than real time)
+  # Final approach: a second goto.py pass to this tolerance (m). The first pass stops at goto.py's default
+  # --tol 0.15, i.e. 0.10-0.15 m short, and ground_front is fixed to the body, so the jaws came down that far
+  # from the item (Gazebo 0.08-0.12 m, Isaac P6 0.188 m: FAIL; notes/logs/D1.md 2026-12-01). null = one pass.
+  final_tol_m: 0.03
+  final_timeout_s: 600            # wall s, the second pass
   lifted_min_m: 0.10             # item z rise at `up`
   moved_min_m: 0.5               # item travel while attached (A1: 0.99 m)
   basket_base_link:              # final item position after detach over the recyclable half (D0c: -0.127, 0.109, 0.138)
