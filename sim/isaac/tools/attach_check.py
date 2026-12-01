@@ -43,6 +43,22 @@ def goto_passes(x, y, yaw, rules):
     return passes
 
 
+def waist_aim(base, axis_b, item_xy, max_rad):
+    """Waist angle that points ground_front at the item: the item's bearing from the waist axis in the body frame
+    (base (x, y, z, yaw); axis_b = the axis' (x, y) in base_link; + = left), clamped to +-max_rad.
+    Returns (angle, unclamped angle, radial distance from the axis)."""
+    dx, dy = item_xy[0] - base[0], item_xy[1] - base[1]
+    c, s = math.cos(base[3]), math.sin(base[3])
+    bx, by = c * dx + s * dy - axis_b[0], -s * dx + c * dy - axis_b[1]
+    a = math.atan2(by, bx)
+    return max(-max_rad, min(max_rad, a)), a, math.hypot(bx, by)
+
+
+def attach_test_args(item, variant, waist=None):
+    """attach_test.py arguments; waist (rad) is added to ground_front's waist joint only."""
+    return [item, '--variant', variant] + ([] if waist is None else ['--waist', f'{waist:.4f}'])
+
+
 def nearest_trash(robot_xy, items):
     """items: {id: (x, y)}; the nearest whose id starts with trash_."""
     trash = {k: v for k, v in items.items() if k.startswith('trash_')}
@@ -124,6 +140,25 @@ def base_pose():
     return p.x, p.y, p.z, math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
 
 
+def link_in_base(link):
+    """(x, y, z) of `link`'s origin in base_link, from TF (robot_state_publisher)."""
+    import rclpy
+    from rclpy.node import Node
+    from rclpy.parameter import Parameter
+    from rclpy.time import Time
+    from tf2_ros import Buffer, TransformListener
+    rclpy.init()
+    n = Node('attach_check_tf', parameter_overrides=[Parameter('use_sim_time', value=True)])
+    buf = Buffer()
+    TransformListener(buf, n)
+    while rclpy.ok() and not buf.can_transform('base_link', link, Time()):
+        rclpy.spin_once(n, timeout_sec=0.1)
+    tr = buf.lookup_transform('base_link', link, Time()).transform.translation
+    n.destroy_node()
+    rclpy.try_shutdown()
+    return tr.x, tr.y, tr.z
+
+
 def ground_truth():
     """Robot (x, y) and {item: (x, y)} from /sim/ground_truth/{pose,objects} (one message each)."""
     import rclpy
@@ -170,7 +205,13 @@ def main():
     print('base before the arm part: x %.3f y %.3f z %.3f yaw %.3f' % before, flush=True)
     print('goto stopped %.3f m from the stand point (short %+.3f, lateral %+.3f m, dyaw %+.3f rad)'
           % stand_error((x, y, yaw), before), flush=True)
-    t = subprocess.run([sys.executable, str(GZ_TOOLS / 'attach_test.py'), item, '--variant', a.variant],
+    waist = None
+    if rules.get('aim_waist'):
+        axis = link_in_base(rules['waist_link'])
+        waist, raw, radial = waist_aim(before, axis, ground_truth()[1][item], rules['aim_max_rad'])
+        print('aim: waist %+.3f rad (item bearing %+.3f rad%s), item %.3f m from the waist axis'
+              % (waist, raw, ', CLAMPED' if waist != raw else '', radial), flush=True)
+    t = subprocess.run([sys.executable, str(GZ_TOOLS / 'attach_test.py')] + attach_test_args(item, a.variant, waist),
                        capture_output=True, text=True)
     print(t.stdout, end='')
     tips = parse_tips(t.stdout)

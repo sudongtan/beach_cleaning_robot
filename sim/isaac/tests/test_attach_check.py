@@ -85,3 +85,25 @@ def test_final_approach_pass_to_final_tol():
     assert final[final.index('--timeout') + 1] == str(RULES['final_timeout_s'])
     one = ac.goto_passes(1.0, 2.0, 0.0, {**RULES, 'final_tol_m': None})
     assert len(one) == 1 and '--tol' not in one[0]                        # null = today's single pass
+
+
+def test_waist_aim_points_ground_front_at_the_item():
+    """Gazebo s5 (2026-12-01): robot_lab ran on 0.135 rad after the align turn and the fixed ground_front came down
+    0.125 m beside the item; the check turns the waist by the item's bearing from the waist axis instead."""
+    axis = (0.10, 0.0)
+    a, raw, r = ac.waist_aim((0.0, 0.0, 0.3, 0.0), axis, (0.58, 0.0), 0.5)          # dead ahead
+    assert a == pytest.approx(0.0) and r == pytest.approx(0.48)
+    yaw = -0.252                                                                     # s5: stopped 0.135 rad off
+    item = (0.48 * math.cos(yaw + 0.135) + 0.10 * math.cos(yaw), 0.48 * math.sin(yaw + 0.135) + 0.10 * math.sin(yaw))
+    a, raw, r = ac.waist_aim((0.0, 0.0, 0.3, yaw), axis, item, RULES['aim_max_rad'])
+    assert a == pytest.approx(0.135) and r == pytest.approx(0.48)                   # + = turn left
+    a, raw, _ = ac.waist_aim((0.0, 0.0, 0.3, 0.0), axis, (0.10, 1.0), 0.5)           # 90 deg left: clamped
+    assert raw == pytest.approx(math.pi / 2) and a == 0.5
+
+
+def test_attach_test_gets_the_waist_aim():
+    assert ac.attach_test_args('trash_00', 'custom') == ['trash_00', '--variant', 'custom']
+    assert ac.attach_test_args('trash_00', 'custom', 0.135)[-2:] == ['--waist', '0.1350']
+    assert RULES['aim_waist'] is True and RULES['waist_link'] == 'arm_shoulder_link'
+    t = (ISAAC.parents[1] / 'sim' / 'gazebo' / 'tools' / 'attach_test.py').read_text()
+    assert "poses['ground_front']['arm'][0] += a.waist" in t                       # ground_front only

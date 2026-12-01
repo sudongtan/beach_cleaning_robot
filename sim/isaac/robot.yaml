@@ -83,6 +83,13 @@ attach_check:
   # from the item (Gazebo 0.08-0.12 m, Isaac P6 0.188 m: FAIL; notes/logs/D1.md 2026-12-01). null = one pass.
   final_tol_m: 0.03
   final_timeout_s: 600            # wall s, the second pass
+  # Re-aim: turn the arm's waist at ground_front by the item's bearing from the waist axis (true base pose,
+  # ground-truth item), so a heading error left after the walk doesn't move the jaws sideways (Gazebo s5
+  # 2026-12-01: robot_lab ran on 0.135 rad after the align turn, jaws 0.125 m off, FAIL). false = D0c's
+  # fixed ground_front. The angle is clamped to aim_max_rad (jaws stay in front of the forelegs).
+  aim_waist: true
+  aim_max_rad: 0.5
+  waist_link: arm_shoulder_link   # its origin lies on the waist axis (wx250s_arm.xacro arm_waist)
   lifted_min_m: 0.10             # item z rise at `up`
   moved_min_m: 0.5               # item travel while attached (A1: 0.99 m)
   basket_base_link:              # final item position after detach over the recyclable half (D0c: -0.127, 0.109, 0.138)

@@ -107,8 +107,11 @@ def main():
     ap.add_argument('--show', help='arm joints to hold the lifted item at (comma-separated)')
     ap.add_argument('--image', default='held_item.png')
     ap.add_argument('--tips-link', default='arm_jaw_tips_link', help='sim/isaac/robot.yaml robot.tips_link')
+    ap.add_argument('--waist', type=float, default=0.0,
+                    help='rad added to ground_front\'s waist joint (aim at the item; attach_check.py)')
     a = ap.parse_args()
     poses = arm_pose.load_poses(a.variant)
+    poses['ground_front']['arm'][0] += a.waist                # arm_waist is the first ARM joint
     closed, _ = arm_pose.finger_limits(a.variant)
     rclpy.init()
     n = T()
