@@ -13,13 +13,13 @@ In this project a *baseline* reads the simulator's ground truth. Each baseline i
 | Locomotion | [legubiao/quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control) (pinned, two small patches) running the pretrained `robot_lab` policy (B4, see [B4](#b4-walking-controller-done-row-b4_robot_lab_flip)); fall detection makes the legs go passive. The basic model-based controller stays selectable (`locomotion:=legubiao`) | Later: an own Isaac Lab RL policy, trained with slow commands and the arm's weight |
 | Robot | Go2 + Interbotix WidowX 250 6DOF + custom wide jaws (2–15 cm) + 34 × 30 cm basket, own xacro | — |
 | World | 10 seeded scenes (25 × 20 m, 8–15 trash items, 6–12 distractors, a walking person in 5 of them), textured procedural meshes (A1 add-on) | — |
-| Localization | Ground-truth pose published as `/odom`, `/odom/global` and TFs (default). C1's dual EKF + `navsat_transform` over noisy GNSS, leg odometry and IMU (`localization:=ekf`, own EKF `localization:=own_ekf`) is on `main`; its latest fixes and row are on branch [`c1-localization`](https://github.com/sudongtan/beach_cleaning_robot/tree/c1-localization) | Diagnose the two causes of C1's failed row before the final all-real row |
+| Localization | Ground-truth pose published as `/odom`, `/odom/global` and TFs (default). C1's dual EKF + `navsat_transform` over noisy GNSS, leg odometry and IMU (`localization:=ekf`, own EKF `localization:=own_ekf`), merged into `main` with its fixes; its row is on branch [`c1-localization`](https://github.com/sudongtan/beach_cleaning_robot/tree/c1-localization) | — (C1 done) |
 | Mapping | Static traversability grid from the terrain (steep slopes and water are blocked) | — |
-| Perception | Ground-truth detections from the simulator | C3: a pretrained open-vocabulary model prompted with text (YOLOE), with no training, plus depth for 3D position; compared with a classical segmentation of our own |
-| Classifier | Ground-truth material + sorting rules from config | C5: zero-shot classifier on close-up crops; confusion matrix and contamination rate |
+| Perception | Ground-truth detections from the simulator (default). Far look: our depth detector (`perception:=far_classical`, C3 passed). Close look: `inspect:=ground_truth` (the real one, C4, failed) | A bin class in the far look (the final row found the bins without a camera reference); fewer flags that turn out to be nothing |
+| Classifier | Ground-truth material + sorting rules from config | C5 failed (zero-shot MobileCLIP and an own colour classifier); a prompt or threshold per class, and crops of physics-held items in the fit |
 | World model | Removes duplicate detections, tracks the coverage grid and what is in each compartment | — |
 | Navigation | Nav2 (NavFn planner + Regulated Pure Pursuit) plus a camera-relative final approach | — |
-| Grasping | Own IK and reach-envelope module, scripted top-down pick, "attach on contact" in simulation | C6: picks by contact physics: segment the item, estimate its geometry, generate grasp candidates (`simple_grasping` and our own), plan the motion (MoveIt 2 / MTC and our own planner), guarded descent, check that the grasp worked |
+| Grasping | Own IK and reach-envelope module, scripted top-down pick, collision-checked moves (B5), "attach on contact" in simulation (default). Picks by contact physics (`grasp_mode:=physics`, C6) on branch `c-all`, with grasp candidates (own and `simple_grasping`), a close check, a force guard and a second look as switches | A store release that keeps an off-centre item inside its compartment |
 | Safety | Rule-based supervisor, the only publisher of `/cmd_vel`: person slow/stop, e-stop, geofence, arm interlock | — |
 | Task | State machine with retries, skips, pause on a safety state and fall handling; one event log per run | — |
 | Benchmark | `make bench`: 10 seeded scenes headless, one JSON per run, metrics from the final ground truth, one row per configuration in `results/results.md` | A row per upgrade |
@@ -141,9 +141,13 @@ Every item above is a config switch that can be turned off. The row measures all
 
 **Result.** 89 of 110 items collected (B4: 75), all in the right bin, no falls, no safety violations, no compartment blocked. 5 runs finished their scene and 5 hit the 200-minute wall-clock cap; none ended stuck (B4: 3). The robot is slower per item (0.17 items per simulated minute, B4 0.24), because it walks to the bins every one or two items. Items still left on the sand by the check: 7 flat cigarette packs and 3 glass bottles whose store or unload move came within 5 mm of the basket. The row doesn't show that the check prevents the arm safety violations seen in C1: those all happened with the EKF on, and B4 on ground truth already had none. That test comes when C1 resumes on top of B5.
 
-### B6 Arm planner comparison (planned)
+### B6 Arm planner comparison (done, row `b6_moveit`, failed)
 
-MoveIt 2 against our own collision-checked planner, same ground-truth inputs, judged against B5's row.
+MoveIt 2 against our own collision-checked planner, same ground-truth inputs, judged against B5's row. With `planner:=b6`, MoveIt 2 plans every arm move (Pilz PTP, then RRTConnect) and B5's check re-checks each path. Every path the robot actually ran was a PTP path, the same straight joint line our planner takes. The row collected 90 of 110 items (B5: 89) in 14 % more simulated time, and failed on one person-rule violation that no planner explains: after a stop the walking policy swayed about 2.6 cm, which the benchmark read as motion near the person. Our planner stays the default (`planner:=b5`); MoveIt stays selectable.
+
+### B7 Settling sway in the stop model (offline only)
+
+The supervisor's stop model now adds 0.5 s of stopping time while the robot moves or moved within the last 0.5 s, to cover the sway B6 showed (`settle_time_s`). Checked offline on 182 recorded stops (the worst ended 0.40 s past the old model); no row of its own. It is on in every later row (`c1_b5_ekf`, `c_all`, `c_all_no_c3`).
 
 ## Part C: Ground truth → real
 
@@ -187,7 +191,9 @@ What it shows:
 - **The violation and the stuck run share one cause.** Under the EKF, an escape from the residual bin can end 0.62–0.74 m from it, inside the 0.84 m where the folded arm clears the rim. On one scene the rim then pushed the arm (the violation); on another the robot kept escaping and got stuck. Ground-truth rows haven't shown this since B5.
 - **Wasted picks.** 107 picks found no item at the target: the world model held entries 0.2–1 m from any real item, while the filter's own error at those moments was only 0.10–0.19 m, so the entries were made off rather than drifting later. About half sit next to items already picked. Each such pick costs a few seconds, so the collected count barely moved. Cause not traced; the first suspect is detections transformed with a pose from a slightly different time while the robot turns.
 
-**Why it stays on its branch.** C1 is closed with this row (an upgrade counts once its row is recorded). `main` keeps ground-truth localization as the default, so C3–C6 are each measured with only their own component real. The EKF joins again in the final row with every passed component, after the two causes above are diagnosed. Code, tests and run files: branch [`c1-localization`](https://github.com/sudongtan/beach_cleaning_robot/tree/c1-localization).
+**Why it stays on its branch.** C1 is closed with this row (an upgrade counts once its row is recorded). `main` keeps ground-truth localization as the default, so C3–C6 are each measured with only their own component real. The EKF joins again in the final row with every passed component. Code, tests and run files: branch [`c1-localization`](https://github.com/sudongtan/beach_cleaning_robot/tree/c1-localization); the EKF itself is merged into `main` as `localization:=ekf`.
+
+**Before the final row.** The misplaced world-model entries were traced: the EKF's map pose jumps 0.5–1.3 m in its first ~30 s, while the GNSS fixes pull it in. The world model now holds detections until that pose is steady (`world_model.startup_steady`; under ground-truth localization the pose is always steady, so it changes nothing there). Escapes can record and retrace their trail in odometry instead of the jumping map frame (`escape.trail_frame`, default `map`). The bin-side stuck run was not fixed: there the folded arm was pinned on the bin wall after the body slid toward it during a place, and a different escape command wouldn't free it.
 
 ### C3 Far detection (done: passed with the depth detector)
 
@@ -210,13 +216,70 @@ Standing 0.6-1.1 m from a candidate and facing it, the robot takes one look. The
 
 C4 has no pose variant for the later steps; its verdict half is kept for a later combination. Physics grasping (C6) is measured with ground-truth poses.
 
-### C5 Classifier (built, narrowly failing its check)
+### C5 Classifier (done: failed, both classifiers)
 
-A zero-shot classifier (MobileCLIP-S2 through OpenCLIP) on close-up crops of the held item, compared with an own classifier on colour features and nearest centroids. On 48 held-out crops, 13.0 % (own) and 12.0 % (MobileCLIP) of the items reaching the recyclable bin were wrong, against a limit of 10 %, one item too many in each case. No benchmark row yet.
+A zero-shot classifier (MobileCLIP-S2 through OpenCLIP) on close-up crops of the held item, compared with an own classifier on colour features and nearest centroids. The rule: at most 10 % of the items in the recyclable bin are not recyclable (contamination), and at least 50 % of the recyclables get there (reach). A first check on 48 held-out crops failed narrowly on contamination (13.0 % own, 12.0 % MobileCLIP).
 
-### C6 Physics grasping (planned)
+The final check used fresh crops from the replayed picks (below): each frame cut to its own held item, so the item fills about half the crop. Tuned on one half (split by item model), judged once on the other (56 crops):
 
-The last and hardest step: picks by contact physics instead of the simulated attach, in the industry pattern look → plan → move → verify. The A1 feasibility study says the gripper can hold every item.
+| Classifier | Contamination | Recyclable reach | Accuracy | Time per crop |
+|---|---|---|---|---|
+| Own (colour features) | 0 % | **48.9 %** | 53.6 % | 8 ms |
+| MobileCLIP-S2 | – (nothing sent) | **0 %** | 83.9 % | 240 ms |
+
+Both fail reach. MobileCLIP is the more accurate, but in the tuning half it sends a clear plastic cup (residual) to the recyclable bin with high confidence, so the only threshold that keeps contamination under 10 % sends nothing there at all. The own classifier sends most glass and metal to residual. On crops of items held by physics instead of attach, both get worse (own 0–21 % accuracy, MobileCLIP 58–73 %): how the item sits in the jaws changes what the camera sees. C5 stays out of the final row; sorting there reads the true material. Next options: a residual prompt for clear cups or a threshold per class, and physics crops in the own classifier's fit.
+
+### C6 Physics grasping (done: scripted pick in physics; grasp options didn't pass)
+
+Picks by contact physics instead of the simulated attach (`grasp_mode:=physics`): the jaws close on the item and only friction holds it. The pick pose still comes from ground truth (C4 failed), and the bin unload still attaches.
+
+**How it was measured.** Not with full rows, which take 20–30 h each, but by replaying recorded moments: a benchmark run records the scene and the robot's pose at each pick, and a rig puts the simulator back into that state and runs only the pick and the store. 71 such moments from 5 scenes were replayed in every variant, so each variant is judged on the same picks. The noise floor, from replaying the same seed three times in attach mode, is 1 item in 9 cases, about 8 items over 71. A grasp variant had to beat the plain physics pick by more than that, with no arm-rule event and no more than 30 s more per pick.
+
+| Variant (71 paired picks) | Stored | Grip: held / slipped / missed | Fell outside the compartment on release | Median pick (sim s) |
+|---|---|---|---|---|
+| Attach (reference) | 38 | – | – | – |
+| **Step 0: scripted pick, physics** (C6's result) | **36** | 50 / 5 / 8 | 0 | 24.2 |
+| Step 1: grasp candidates (own scorer) | 37 | 56 / 11 / 0 | 3 | 25.9 |
+| Step 1: candidates from `simple_grasping` | 34 | 55 / 8 / – | 5 | 25.2 |
+| Step 2: own candidates + close check, force guard, second look | 36 | 56 / 10 / 0 | 7 | 25.4 |
+
+- **Step 0** loses 2 items to physics, with no arm-rule event. Its misses are the long items (the food container and the bottles) lying across the 15 cm jaws. Two fixes came first: the store releases the item from above its spot instead of lowering it in, and the descent to the pick keeps the jaws' opening (`keep_jaws`).
+- **Steps 1 and 2** turn the jaws to the item's narrow side, and the misses go to zero. But the item then sits off-centre in the jaws, and released over its spot it lands beside the compartment. Both gain the long items and lose as many in the store, so neither beats step 0 by the floor. The force guard never fired (peak 36 N against a 47 N limit set from the measured descents), and the checks can't see a store miss.
+- **Off-the-shelf** `simple_grasping` (both implementations, as for every upgrade) offered no candidate inside the arm's reach for 6 items, against 3 for ours.
+
+The cost of physics is now in the store release, not the grasp: lower the item before releasing it, or place it by its measured pose in the jaws. That is future work. Step 0 joins the final row.
+
+### Final row: every passed part real at once (row `c_all`, failed)
+
+The three parts that passed their checks run together: the EKF (C1), the depth far detector (C3) and physics step 0 (C6), with the close look and the classifier on ground truth, our planner (`planner:=b5`), and B5's switches. Judged against `b5_single` on the same seeds. The single costs from the checks added up to about 15 items (C1 1, C3 8.8, C6 4.7). The rule set in advance: if the row loses more than 10 items beyond that sum, one leave-one-out row runs without the part with the largest excess.
+
+| | `c_all` | `c_all_no_c3` (far detection on ground truth) | `b5_single` (ground truth) |
+|---|---|---|---|
+| Ends | 10 wall-clock cap | 4 done, 6 wall-clock cap | 5 done, 5 wall-clock cap |
+| Collected | 29/110, all in the right bin | 58/110, all in the right bin | 89/110, all in the right bin |
+| Falls | 0 | 0 | 0 |
+| Safety violations | 3 (2 person, 1 arm) | 1 (person) | 0 |
+| Successful picks | 65/149 (0.44) | 110/220 (0.50) | 143/166 (0.86) |
+| Localization error | mean 0.139 m, p95 0.292 m | mean 0.137 m, p95 0.284 m | – |
+
+**Where the items went.** Each run's simulated time was split by what the robot was doing and what became of the item, and compared with the same scene in `b5_single`, in items (loss in seconds divided by the reference's seconds per collected item):
+
+| Part | `c_all` | `c_all_no_c3` | Single cost |
+|---|---|---|---|
+| Far detector's phantoms: walks and close looks at flags with nothing there | +53.2 | – | 8.8 |
+| Bins found without a camera (EKF position only) | +15.0 | – | – |
+| Physics picks: misses, slower stores, items fallen out of the basket | +7.8 | +16.1 | 4.7 |
+| A bin's approach failing 3 times: its compartment stays full | +2.3 | +8.8 | – |
+| Searching without a target | (in C3) | +5.4 | – |
+| EKF alone | −3.8 | +2.5 | 1 |
+
+- **The phantoms dominate.** Each flag that turns out to be nothing still costs a walk and a close look; in `c_all` that took 1700–2300 s of each 3600 s run. The far detector's own check measured how many flags were bare sand from the search lanes (1.4 %), not what the flags cost the task.
+- **A cross-phase gap: the bins have no camera reference under the far detector.** The task places at a bin from the bin's last detection when it has one. `far_classical` emits only class-less candidates, so every bin approach in `c_all` ran on the EKF's map position, up to 0.34 m off sideways. 11 places started inside the arm's safe distance: one hooked the arm (the arm violation), one pinned it for the rest of the run, and 6 items were released beside their bin. Neither component's own check could see this.
+- **Without phantoms, physics costs more than replayed.** In `c_all_no_c3` the physics picks cost 16 items against 4.7 in the replays, from missed picks, slower stores and 3 items that fell out of the basket.
+- **A new bin failure.** On four scenes a bin's final approach stopped 2–4 cm short of its place distance three times in a row; the walking policy doesn't make a backward step that small, and after three failures that compartment stays full for the rest of the run. Single failures happen in the ground-truth rows too (19 in `b5_single`), but there the retry recovers.
+- **One safety class.** Three violations are the robot moving at 6–7 cm/s for about a second after a stop during a turn (twice turning toward a far-detector flag, once in an escape turn without the far detector); the fourth is the arm hooked on a bin, springing back when a turn freed it. Safety values were not changed during the rows. Covering the run-on after a turning stop in the stop model is the open decision.
+
+Part C ends here: every part was measured alone and together, and the final row is recorded as failed. Code, both rows and their per-seed results: branch `c-all`.
 
 ## Part D: Isaac Sim (optional)
 
@@ -226,7 +289,7 @@ The last and hardest step: picks by contact physics instead of the simulated att
   - **Picking (D0c):** our own grasp planner's plans, in attach mode: a bottle, a can and a cup from 3 spots each, all 9 stored in the right compartment, the robot never tilting more than 4°.
   - **Three bugs found on the GPU**, each now covered by a Mac test: the URDF importer hides all physics behind an unselected variant; the policy's command was scaled twice; a kinematic carried item (infinite mass) shoved the robot over, so the carried item now has no collisions.
   - The pick video doesn't show the carried item (it isn't rendered while held); it is re-recorded in D1's first GPU session.
-- **D1 Port:** run the same pipeline in Isaac with zero changes outside `sim/` and `sim_bridge_isaac`.
+- **D1 Port (in progress):** run the same pipeline in Isaac with zero changes outside `sim/` and `sim_bridge_isaac`. So far, on a few short rented-GPU sessions: all six controllers run in Isaac's in-process controller manager, and the robot walks through the same safety supervisor and walking policy as in Gazebo. Two causes of an early speed and stability mismatch were found and fixed: the policy ran at the wrong rate (it now runs at Gazebo's rate), and the IMU's orientation was frozen. Since then the port is checked bottom-up with probes whose pass rules are fixed in advance; the standing robot tilts 0.8° like in Gazebo, and the arm and the pick check are next. The simulation runs at about 0.14× real time there, so a full benchmark row in Isaac would take about 60 GPU hours.
 - **D2 Comparison:** the same benchmark in Gazebo and Isaac, side by side.
 - **D3 Soft sand:** a one-scene demo of the walking controller on particle sand.
 
@@ -236,4 +299,5 @@ D0 and D1 run in parallel with Part C. D2 and D3 wait until Part C is done, so t
 
 - **Cross-phase tests.** Unit tests check that the parts fit together physically: the gripper fits every item, the arm reaches every compartment position and both bins, and the arm's sweep clears the bin wall. They were added after a run where the folded arm hit a bin and levered the robot over.
 - **Debugging in a slow simulation.** The simulation runs at about 0.4× real time on the laptop CPU. A full scene takes about 15 simulated minutes, or 40 wall-clock minutes. Problems found in Gazebo runs and fixed include wall-clock timeouts that fired too early at that speed, "phantom" items from a gripper TF that lagged behind the camera, falls caused by walking with the arm raised, and the robot being unable to back away from a bin under Nav2. Each fix is backed by a regression test.
-- **439 unit and node tests** (`make test`) run against a fake simulator, without Gazebo.
+- **626 unit and node tests on `main`** (745 on branch `c-all`; `make test`, also in the dev container) run against a fake simulator, without Gazebo.
+- **Replays instead of rows.** A full row takes 20–30 hours. For C6 and C5 a rig replays recorded pick moments (scene state and robot pose) through the real grasping node, so every variant is judged on the same picks in a fraction of the time. Its fidelity was checked first on 161 recorded picks: 78 % repeat the recorded outcome (the limit was 90 %; the differences are re-aimed picks, items within millimetres of the reach envelope's edge, and stores that went the other way), and the item's held offset agrees to 0.85 cm (median). It was accepted with those caveats, and every comparison is paired on the same replayed cases.
