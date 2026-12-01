@@ -241,10 +241,10 @@ scaled by its RTF; the script refuses without it). Mac first: `pytest sim/isaac`
 `run_full_rehearsal.sh` (`-e PATCH=notes/briefs/D1_q10.patch -e STARTUP_S=120` until the patch is committed) and
 `run_demo_rehearsal.sh` (beach-jazzy-full). Upload as above; on a fresh host:
 ```bash
-cd /workspace/beach && SIM_CAP=3600 bash sim/isaac/tools/gpu_session_demo.sh /workspace/demo   # P0, then seeds 3 and 6
-# one seed per instance (two in parallel):  SEEDS=6 SIM_CAP=3600 bash ...
-# then the video run (seed 3, frames on; window end = the Gazebo clip's first store + ~10 s, from the laptop's log):
-VIDEO_SIM_S=<s> SIM_CAP=3600 bash sim/isaac/tools/gpu_session_demo.sh /workspace/demo    # finished steps are skipped
+cd /workspace/beach && SIM_CAP=1500 bash sim/isaac/tools/gpu_session_demo.sh /workspace/demo   # P0, then seeds 3 and 6
+# one seed per instance (two in parallel):  SEEDS=6 SIM_CAP=1500 bash ...
+# with the video run (seed 3, frames on, the fixed window sim 0-400 s, as the Gazebo clip; one session):
+SIM_CAP=1500 VIDEO_SIM_S=400 bash sim/isaac/tools/gpu_session_demo.sh /workspace/demo   # finished steps are skipped
 ```
 Each run is gated by `tools/health_check.py` in its first sim minute (HEALTH FAIL stops the run and the session). The
 app's RTF is logged every 5 min (`=== ... RTF` lines). Look at `/workspace/demo/video_sheet.png` before the destroy.
