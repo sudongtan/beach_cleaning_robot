@@ -107,3 +107,16 @@ def test_attach_test_gets_the_waist_aim():
     assert RULES['aim_waist'] is True and RULES['waist_link'] == 'arm_shoulder_link'
     t = (ISAAC.parents[1] / 'sim' / 'gazebo' / 'tools' / 'attach_test.py').read_text()
     assert "poses['ground_front']['arm'][0] += a.waist" in t                       # ground_front only
+
+
+def test_jaws_far_from_the_item_is_not_a_fair_test():
+    # Gazebo 2026-12-01: round-2 s101 FAILED with the jaws 0.174 m away; s101 round 1 PASSED at 0.007 m
+    rules = yaml.safe_load(open(ISAAC / 'robot.yaml'))['attach_check']
+    assert rules['fair_max_m'] == 0.05
+    line, code = ac.verdict(['final z -0.235 outside [0.05, 0.3]'], 0.174, rules['fair_max_m'])
+    assert code == 2 and line.startswith('NOT_FAIR') and 'would have said FAIL' in line
+    assert ac.verdict([], 0.122, 0.05)[1] == 2                 # a lucky PASS from 0.12 m isn't fair either
+    assert ac.verdict([], 0.007, 0.05) == ('PASS', 0)
+    assert ac.verdict(['x'], 0.03, 0.05) == ('FAIL: x', 1)     # jaws on the item: the rules decide
+    assert ac.verdict(['x'], 0.174, None) == ('FAIL: x', 1)    # null = off
+    assert ac.verdict([], None, 0.05) == ('PASS', 0)           # no tips line: judged as before

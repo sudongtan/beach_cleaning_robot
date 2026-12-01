@@ -6,7 +6,10 @@ Walks to a stand point `reach_m` in front of the nearest trash item (goto.py on 
 safety supervisor), then runs sim/gazebo/tools/attach_test.py on it and judges its RESULT line with the
 rules in sim/isaac/robot.yaml `attach_check`. Simulator-agnostic (ROS topics only).
 
-    attach_check.py [--item trash_03] [--variant custom]      exit 0 = PASS
+    attach_check.py [--item trash_03] [--variant custom]      exit 0 = PASS, 1 = FAIL, 2 = NOT_FAIR
+
+NOT_FAIR: the jaw tips came down more than `fair_max_m` (horizontal) from the item's top, so the arm never
+reached the item and the pass rules would judge where the offset happened to carry it, not the attach.
 """
 
 import argparse
@@ -115,6 +118,15 @@ def judge(res, rules):
     return fails
 
 
+def verdict(fails, tips_h, fair_max):
+    """(line, exit code): NOT_FAIR when the jaw tips landed more than fair_max (m, horizontal) from the item top
+    (None = off; no tips line = judged as before), else PASS / FAIL on the rules."""
+    if fair_max is not None and tips_h is not None and tips_h > fair_max:
+        return (f'NOT_FAIR: jaw tips {tips_h:.3f} m from the item top (> {fair_max} m); rules would have said '
+                + ('PASS' if not fails else 'FAIL: ' + '; '.join(fails))), 2
+    return ('PASS', 0) if not fails else ('FAIL: ' + '; '.join(fails), 1)
+
+
 def base_shift(before, after):
     """(dx, dy, dz, dyaw, planar distance) between two base poses (x, y, z, yaw): 2026-11-25's drive-mode check
     left the item 0.6-1.7 m from the base's last walk pose and nothing logged whether the base had moved."""
@@ -221,9 +233,10 @@ def main():
     print('base after the arm part:  x %.3f y %.3f z %.3f yaw %.3f; moved %.3f m (dz %+.3f, dyaw %+.3f rad)'
           % (*after, base_shift(before, after)[4], base_shift(before, after)[2], base_shift(before, after)[3]))
     print(t.stderr[-2000:], end='', file=sys.stderr)
-    fails = judge(parse_result(t.stdout), rules)
-    print('PASS' if not fails else 'FAIL: ' + '; '.join(fails))
-    return 0 if not fails else 1
+    line, code = verdict(judge(parse_result(t.stdout), rules), tips_distance(*tips)[1] if tips else None,
+                         rules.get('fair_max_m'))
+    print(line)
+    return code
 
 
 if __name__ == '__main__':
