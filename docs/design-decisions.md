@@ -35,6 +35,15 @@ The trade-offs that shaped the project, each with the evidence behind it and the
 - **Why:** each Part C step should show the cost of its own component only. With the EKF on, more than half of C1's pick attempts failed on world-model entries in the wrong place, which would hide what a detector or a physics grasp costs. All components come together in one final row.
 - **Rejected:** stacking every step on the previous one (each row would mix several costs), and a second C1 row after more fixes (~30 h; the step is closed once its row is recorded).
 
+### Measure each part alone, then all together, then leave one out
+- **Choice:** each Part C part is judged by its own check first (offline data or replayed picks), and only the parts that pass run together in one final row (`c_all`). If that row loses more than 10 items beyond the sum of the parts' single costs, one more row leaves out the part with the largest excess. The rule was written before the row.
+- **Evidence:** the single costs added up to about 15 items, and `c_all` lost 60 against the ground-truth row. Leaving out the far detector (`c_all_no_c3`) recovered 29. The final row also found what no single check could: with the far detector, the bins have no camera reference at all.
+- **Rejected:** a full row per part (20–30 h each, and each would still miss the interactions), and leave-one-out rows for every part (one per part is another 30 h each; the attribution showed one part dominating).
+
+### Replayed picks instead of rows for grasping
+- **Choice:** C6's grasp variants were judged on 71 recorded pick moments, replayed into the same scene state for every variant, against a noise floor from replaying the same seed three times.
+- **Why:** pairing removes the scene-to-scene noise of full runs, and the attach baseline plus four physics variants took under three days, where as rows (20–30 h each) they would have taken about a week. The cost: a replay measures a pick and its store, not what a miss costs a whole run. In the final rows physics cost 7.8 and 16 items, against 4.7 replayed.
+
 ## Manipulation
 
 ### A custom wide gripper, with its costs written down
@@ -45,6 +54,7 @@ The trade-offs that shaped the project, each with the evidence behind it and the
 ### Simulated attach first, physics grasping as a measured upgrade
 - **Choice:** grasping has `grasp_mode:=attach|physics`. Attach goes through simulator-agnostic services (`/sim/attach`, `/sim/detach`), so the pipeline stays identical for an Isaac Sim port.
 - **Evidence:** a [physics-grasp study](../results/physics_grasp/) (10 trials per item: lift, wrist turn, 1 m walk) found two items failing for geometric reasons: the gripper bar hit the tall jar and the 1.5 L bottle. The jar was resized to a real 4 oz product and the bottle removed, rather than tuning the simulation until it passed.
+- **Result (C6):** the plain scripted pick in physics stored 36 of 71 replayed items against attach's 38. Grasp candidates (ours and `simple_grasping`) and the added checks fixed the misses on long items but lost as many items in the store release, so none beat the plain pick by the noise floor, and the plain pick is what ran in the final row.
 
 ### The bin stand-off is set by the arm's sweep, not the head
 - **Evidence:** the robot tipped over twice at the bin while standing still. Forward kinematics showed the folded arm sweeping 0.52 m ahead of the body, past the bin wall; the arm pushed the static bin and levered the robot over. The earlier reach check had kept only the *head* clear.
@@ -71,7 +81,7 @@ The trade-offs that shaped the project, each with the evidence behind it and the
 - **Choice:** the pretrained `robot_lab` Go2 policy from the same controller repo (`locomotion:=legubiao_robot_lab`, CPU libtorch) replaced the basic controller as the default. The basic controller stays selectable (`locomotion:=legubiao`).
 - **Evidence:** 0 falls in the 20 runs of its two benchmark rows, against 7 of 10 in the row before, and 75 of 110 items collected instead of 39, with 0 safety violations in the final row.
 - **Alternatives:** HIMLoco doesn't move at slow speeds. Tuned gains of the basic controller fell in 2 of 5 screening runs and picked too slowly. OCS2 wasn't tried (a large build, and `robot_lab` passed first).
-- **Cost:** it wasn't trained with the arm's weight or very slow commands, so small moves go through speed maps calibrated on one flat, dry-sand scene. 3 of 10 runs in the final row end stuck beside a bin, cause still open.
+- **Cost:** it wasn't trained with the arm's weight or very slow commands, so small moves go through speed maps calibrated on one flat, dry-sand scene. In B4's row 3 of 10 runs ended stuck beside a bin (fixed in B5 by the bin-approach changes). It still doesn't make backward steps of 2–4 cm, which blocked a bin in four final-row runs, and after a stop during a turn it can run on for about a second, which caused three person-rule violations in Part C's final rows.
 
 ### Leave room to turn before asking Nav2 (B3)
 - **Evidence:** the "collision ahead" stalls came from Nav2's controller, which first checks the robot's current pose. Next to a bin or a seaweed patch, the robot's footprint already touched a lethal cell of the inflated map at every heading, so Nav2 refused every move, even the move away (Nav2 Jazzy source and the stall poses on the map grid, checked offline before any Gazebo run).
