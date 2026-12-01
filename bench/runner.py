@@ -70,6 +70,18 @@ def parse_components(text, components):
     return out
 
 
+def sim_limits(cfg, sim):
+    """bench.yaml `limits` with `limits_by_sim[sim]` on top (D1_questions.md 10: Isaac's wall-second limits
+    scaled by its RTF); a sim without an entry gets `limits` unchanged. Only known keys may be overridden."""
+    lim = dict(cfg['limits'])
+    over = (cfg.get('limits_by_sim') or {}).get(sim) or {}
+    unknown = sorted(set(over) - set(lim))
+    if unknown:
+        raise SystemExit(f'bench.yaml limits_by_sim.{sim}: unknown limits {unknown} (known: {", ".join(lim)})')
+    lim.update(over)
+    return lim
+
+
 def decide_end(now, t_start, rec_start, snap, flags, lim, launch_alive):
     """End reason of a running run, or None. flags: done / fell / fall_line / dead_line (bools) from the
     event log and the launch log; snap: last recorder snapshot or None."""
@@ -118,7 +130,7 @@ class Runner:
         self.bench_cfg = yaml.safe_load(open(REPO / 'bench' / 'bench.yaml'))
         self.cfg = self.bench_cfg['bench']
         self.sim = args.sim
-        self.base_lim = dict(self.cfg['limits'])
+        self.base_lim = sim_limits(self.cfg, self.sim)
         self.per_seed_sim_s = {int(k): float(v) for k, v in (self.base_lim.pop('sim_s_per_seed', None) or {}).items()}
         if args.sim_cap:
             self.base_lim['sim_s'] = args.sim_cap

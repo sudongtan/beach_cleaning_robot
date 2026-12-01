@@ -13,6 +13,14 @@ bench:
     # per-seed sim cap {seed: s}, replaces sim_s for those seeds (D1: isaac_b5_single ends where b5_single's
     # wall-capped seeds ended in sim time); empty = sim_s for every seed
     sim_s_per_seed: {}
+  # per-sim overrides of `limits` (D1_questions.md 10, decisions 2026-12-01): the wall-second limits scaled so each
+  # sim gets about the same sim time. Gazebo b5_single ran at RTF 0.255-0.305 (~0.28), Isaac at 0.143 (D1 probes
+  # 2026-11-25, write-back on). A sim not listed here uses `limits` unchanged.
+  limits_by_sim:
+    isaac:
+      stall_s: 1200             # Gazebo 600 wall s x 0.28 = ~168 sim s; at 0.143: 1175 wall s
+      startup_s: 900            # D1-2: stand-up took 273 wall s on GPU physics; Isaac's app start + stage ~5 min
+      wall_min: 550             # sim cap 3600 s / RTF 0.12 = 500 min, + 10 % (a backstop, as Gazebo's)
   infra_retries: 1              # reruns of a seed after a startup failure / dead stack (never after a fall or stall)
   poll_s: 5                     # runner check interval (wall)
   min_free_gb: 2.0              # stop cleanly below this much free disk
