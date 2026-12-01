@@ -10,7 +10,11 @@ finalised and saved, and the camera removed. While recording, the plugin writes
 and moves it to OUT on stop.
 
     record_video.py OUT.mp4 [--mode chase|fixed] [--fixed x,y,z,pitch,yaw]
-                    [--distance 2.6] [--height 1.5] [--yaw-tau 1.5] [--world beach]
+                    [--distance 2.6] [--height 1.5] [--yaw-tau 1.5] [--world beach] [--until-sim S]
+
+With --until-sim S it also stops by itself once the sim clock reaches S s (D1 demo: a fixed sim window).
+It logs the sim time of the first recorded frame (gz_t0; the recorder writes in sim time, so
+video time + gz_t0 = sim time, within ~0.1 s) to stdout and to OUT.json next to the clip.
 
 Needs the same GZ_PARTITION / GZ_IP and ROS_DOMAIN_ID as the running simulation. The robot
 pose comes from ROS (/sim/ground_truth/pose): with a gz-transport subscription to the pose
@@ -19,6 +23,7 @@ the simulation (one more rendered 1280 x 720 view at 25 fps sim time).
 """
 
 import argparse
+import json
 import math
 import os
 import signal
@@ -33,6 +38,7 @@ from gz.msgs10.video_record_pb2 import VideoRecord
 from gz.transport13 import Node
 from nav_msgs.msg import Odometry
 import rclpy
+from rosgraph_msgs.msg import Clock
 
 CAM = f'video_cam_{os.getpid()}'     # unique: removing and respawning one name races (spawn rejected)
 SERVICE = f'/{CAM}/record_video'
@@ -74,6 +80,19 @@ def chase_pose(x, y, z, yaw, dist, height):
             math.atan2(height - 0.3, dist), yaw)
 
 
+def reached_until(sim_t, until):
+    """--until-sim stop rule: only with a limit and a clock reading, at or past the limit."""
+    return until is not None and sim_t is not None and sim_t >= until
+
+
+def write_meta(out, meta):
+    """The clip's sim-time record (gz_t0 ...) as OUT.json; returns its path."""
+    path = out + '.json'
+    with open(path, 'w') as f:
+        json.dump(meta, f, indent=1)
+    return path
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('out')
@@ -83,6 +102,8 @@ def main():
     ap.add_argument('--height', type=float, default=1.5)
     ap.add_argument('--yaw-tau', type=float, default=1.5, help='yaw smoothing, wall s')
     ap.add_argument('--world', default='beach')
+    ap.add_argument('--until-sim', type=float, default=None, help='stop at this sim time, s (default: on a signal)')
+    ap.add_argument('--clock-topic', default='/sim/clock_throttled')
     a = ap.parse_args()
 
     node = Node()
@@ -94,6 +115,11 @@ def main():
         p = msg.pose.pose
         robot['p'] = (p.position.x, p.position.y, p.position.z, yaw_of(p.orientation))
     ros.create_subscription(Odometry, '/sim/ground_truth/pose', on_pose, 10)
+    clock = {}
+
+    def on_clock(msg):
+        clock['t'] = msg.clock.sec + msg.clock.nanosec * 1e-9
+    ros.create_subscription(Clock, a.clock_topic, on_clock, 10)
 
     if a.mode == 'chase':
         t0 = time.time()
@@ -122,7 +148,12 @@ def main():
         time.sleep(0.2)
     else:
         sys.exit('could not start recording')
-    print(f'recording to {a.out} ({a.mode})', flush=True)
+    clock.pop('t', None)                           # gz_t0: the first clock reading after the start
+    t_wait = time.time()
+    while 't' not in clock and time.time() - t_wait < 10:
+        rclpy.spin_once(ros, timeout_sec=0.05)
+    gz_t0 = clock.get('t')
+    print(f'recording to {a.out} ({a.mode}), gz_t0 {gz_t0}', flush=True)
 
     stop = {'now': False}
     signal.signal(signal.SIGTERM, lambda *_: stop.update(now=True))
@@ -131,6 +162,9 @@ def main():
     last = time.time()
     while not stop['now']:
         rclpy.spin_once(ros, timeout_sec=0.1)
+        if reached_until(clock.get('t'), a.until_sim):
+            print(f'sim {clock["t"]:.2f} s >= --until-sim {a.until_sim}', flush=True)
+            break
         now = time.time()
         if a.mode != 'chase' or 'p' not in robot or now - last < 0.1:
             continue
@@ -144,7 +178,11 @@ def main():
         set_rpy(pose, 0.0, pitch, cyaw)
         node.request(f'/world/{a.world}/set_pose', pose, Pose, Boolean, 1000)
 
+    stop_sim = clock.get('t')
     ok, rep = node.request(SERVICE, VideoRecord(stop=True), VideoRecord, Boolean, 30000)
+    meta = write_meta(a.out, {'gz_t0': gz_t0, 'stop_sim': stop_sim, 'until_sim': a.until_sim, 'mode': a.mode,
+                              'distance': a.distance, 'height': a.height, 'clock_topic': a.clock_topic})
+    print(f'gz_t0 {gz_t0}, stop at sim {stop_sim}: {meta}', flush=True)
     print(f'stopped: {"saved " + a.out if ok and rep.data else "stop request failed"}', flush=True)
     time.sleep(3)                                  # the file is moved on the next render after stop
     node.request(f'/world/{a.world}/remove', Entity(name=CAM, type=Entity.MODEL), Entity, Boolean, TIMEOUT_MS)
