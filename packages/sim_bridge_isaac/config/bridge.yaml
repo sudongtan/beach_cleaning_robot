@@ -52,6 +52,23 @@ camera:
   info_topic: /camera/info
   frame: camera_optical_frame
 
+# D1 demo video (notes/briefs/D1_demo.md §3.4, §5b): a chase camera like Gazebo's record_video.py --mode chase,
+# one PNG every every_s of sim time (sim/isaac/chase_frames.py). Rendering slows the sim: a run with frames is never
+# a measured one. Turn on per run: BEACH_BRIDGE_OVERRIDES='{"frames":{"enabled":true,"dir":"/workspace/demo/frames"}}'
+frames:
+  enabled: false
+  dir: null                               # null = <app out>/frames
+  camera_prim: /World/Cameras/demo_chase
+  every_s: 0.1                            # 10 fps of sim time
+  start_s: 0.0
+  distance: 2.6                           # record_video.py defaults
+  height: 1.5
+  look_above_m: 0.3
+  yaw_tau_s: 0.45                         # record_video.py's 1.5 wall s x Gazebo's RTF ~0.29 = sim s
+  width: 1280                             # record_video.py: 1280 x 720, horizontal FOV 1.2 rad
+  height_px: 720
+  hfov_rad: 1.2
+
 person:
   prim: /World/People/person              # kinematic capsule, no collisions (Gazebo: the actor has none)
   radius_m: 0.25

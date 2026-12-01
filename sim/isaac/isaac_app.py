@@ -100,6 +100,24 @@ def update(n=1):
         simulation_app.update()
 
 
+def setup_frames(stage, cfg, out, world, res):
+    """D1 demo video (bridge.yaml frames): the chase camera, Replicator on it, ChaseFrames deciding when."""
+    import chase_frames
+    import frame_capture
+    s = chase_frames.settings(cfg)
+    d = Path(cfg.get('dir') or (out / 'frames'))
+    d.mkdir(parents=True, exist_ok=True)
+    path = frame_capture.define_camera(stage, cfg.get('camera_prim') or '/World/Cameras/demo_chase', cfg)
+    cap = frame_capture.Replicator(d, path, (s['width'], s['height_px']))
+    if not cap.ok:
+        raise RuntimeError(f'frames: Replicator setup failed\n{cap.error}')
+    chase = chase_frames.ChaseFrames(
+        cfg, set_camera=lambda xyz, wxyz: frame_capture.set_camera_pose(stage, path, xyz, wxyz), capture=cap.capture)
+    res['frames_dir'] = str(d)
+    log(f'frames: {path} every {s["every_s"]} sim s from {s["start_s"]} s into {d} ({s["width"]} x {s["height_px"]})')
+    return chase, cap
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--stage', required=True)
@@ -114,6 +132,7 @@ def main():
     signal.signal(signal.SIGINT, on_signal)
     res = {'stage': a.stage, 'app_start_s': round(time.time() - T0, 2), 'ok': False}
     loop = None
+    chase = capturer = None                 # D1 demo frames (bridge.yaml frames.enabled)
     t_sim = 0.0
     w0 = time.time()
     try:
@@ -125,6 +144,8 @@ def main():
         sensors = yaml.safe_load((REPO / 'config' / 'sensors.yaml').read_text())
         if bridge['camera']['enabled']:
             raise NotImplementedError('camera:=on is not built yet (D1-3); bridge.yaml camera.enabled: false')
+        fr_cfg = bridge.get('frames') or {}
+        frames_on = bool(fr_cfg.get('enabled'))
         robot_cfg = robot_model.load_robot_cfg()
         r = robot_cfg['robot']
         urdf = robot_model.Urdf(robot_model.laptop_dir(robot_cfg) / robot_cfg['urdf_import']['urdf'])
@@ -211,8 +232,9 @@ def main():
             urdf.fixed_transform(r['gripper_link'], r['tcp_link']),
             urdf.fixed_transform(r['gripper_link'], r['tips_link']), r['gripper_link'],
             person_prim=meta.get('person_prim'), held_collides=bool(bridge['attach']['held_collides']),
-            render_sync=a.render_sync, logger=log)
+            render_sync=a.render_sync or frames_on, logger=log)   # frames: the held item must render (D1-1: usd)
         loop = bridge_loop.BridgeLoop(node, world, bridge, manifest, sensors, clock_backend='rclpy')
+        chase, capturer = setup_frames(stage, fr_cfg, out, world, res) if frames_on else (None, None)
         res['dynamic_items'], res['static_objects'] = len(dynamic), len(static)
         holder = None
         hold_m = (bridge.get('probe') or {}).get('hold_base_m')
@@ -250,6 +272,8 @@ def main():
             steps += 1
             t_sim = steps * dt
             loop.step(t_sim)
+            if chase is not None and chase.due(t_sim):   # D1 demo video: never in a measured run
+                chase.step(t_sim, lambda: world.base_odometry()[:2])
             t3 = pc()
             spent['spin'] += t1 - t0
             spent['physics'] += t2 - t1
@@ -280,6 +304,14 @@ def main():
     res['loaded_libs'] = loaded_ros_libs()
     if loop is not None:
         res['counts'] = loop.counts
+    if chase is not None:
+        capturer.finish()
+        res['frames'] = dict(chase.summary(), replicator_errors=capturer.errors,
+                             stopped=not capturer.ok)
+        try:                                     # rgb_NNNN.png -> sim time, for demo_video.py
+            (Path(res['frames_dir']) / 'frame_times.json').write_text(json.dumps(chase.frames))
+        except (OSError, KeyError) as e:
+            res['frames']['times_error'] = str(e)
     res['total_s'] = round(time.time() - T0, 2)
     (out / 'result.json').write_text(json.dumps(res, indent=2, default=str))
     log(json.dumps({k: res.get(k) for k in ('ok', 'sim_s', 'rtf', 'stopped_by', 'total_s')}))

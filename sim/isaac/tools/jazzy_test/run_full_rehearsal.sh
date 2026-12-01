@@ -6,9 +6,21 @@
 # by design. What this checks is everything up to that: the skeleton starts under sim:=isaac without errors.
 #   docker run --rm -v "$PWD":/src:ro -v ~/d0_from_laptop:/laptop:ro beach-jazzy-full \
 #     bash /src/sim/isaac/tools/jazzy_test/run_full_rehearsal.sh            (~15 min)
+# PATCH=notes/briefs/D1_q10.patch: applied to the container's copy only (a patch the user hasn't approved yet);
+# STARTUP_S=N: bench.yaml limits_by_sim.isaac.startup_s in the copy (the fake never stands up: every run waits the full
+# startup_s, twice with the infra retry; the patch's 900 s would not fit the rehearsal's timeout). Both logged.
 set -eo pipefail
 tar -C /src --exclude=./.git --exclude=./.git-private --exclude=./results --exclude='*/__pycache__' -cf - . \
   | tar -C /workspace/beach -xf -                                # the current code (the image has an older copy)
+if [ -n "${PATCH:-}" ]; then
+  (cd /workspace/beach && patch -p1 --forward < "/src/$PATCH") || { echo "FULL REHEARSAL: FAIL (patch $PATCH)"; exit 1; }
+  echo "rehearsal: $PATCH applied to the container copy"
+fi
+if [ -n "${STARTUP_S:-}" ]; then
+  sed -i "/^    isaac:/,/^  [a-z]/ s/^\(      startup_s:\) *[0-9]*/\1 $STARTUP_S/" /workspace/beach/bench/bench.yaml
+  grep -q "startup_s: $STARTUP_S" /workspace/beach/bench/bench.yaml || { echo "FULL REHEARSAL: FAIL (STARTUP_S)"; exit 1; }
+  echo "rehearsal: bench.yaml limits_by_sim.isaac.startup_s = $STARTUP_S in the container copy"
+fi
 source /opt/ros/jazzy/setup.bash
 (cd /workspace/ros2_ws && colcon build --symlink-install --event-handlers console_direct- > /tmp/build.log 2>&1) \
   || { tail -20 /tmp/build.log; echo 'FULL REHEARSAL: FAIL (build)'; exit 1; }

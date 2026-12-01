@@ -233,3 +233,22 @@ cd /workspace/beach && bash sim/isaac/tools/gpu_session_probes.sh /workspace/pro
 ```
 Every walk / probe run starts with `tools/health_check.py` (IMU vs ground truth, manager cycle, PhysX errors) and skips
 its tool on FAIL. Download `/workspace/probes.tgz` (bags included: the Mac analyses read them).
+
+**D1 2-seed demo** (`notes/briefs/D1_demo.md`; Gazebo `d1_demo_gz` on the laptop, Isaac `d1_demo_isaac` here, seeds 3
+and 6, `b5_single`'s components with ground-truth localization). Needs the user's go-ahead (question 23: `SIM_CAP=3600`
+full or `1500` short) and question 10's patch applied (`git apply notes/briefs/D1_q10.patch`: Isaac's wall limits
+scaled by its RTF; the script refuses without it). Mac first: `pytest sim/isaac`, `run_all.sh`,
+`run_full_rehearsal.sh` (`-e PATCH=notes/briefs/D1_q10.patch -e STARTUP_S=120` until the patch is committed) and
+`run_demo_rehearsal.sh` (beach-jazzy-full). Upload as above; on a fresh host:
+```bash
+cd /workspace/beach && SIM_CAP=3600 bash sim/isaac/tools/gpu_session_demo.sh /workspace/demo   # P0, then seeds 3 and 6
+# one seed per instance (two in parallel):  SEEDS=6 SIM_CAP=3600 bash ...
+# then the video run (seed 3, frames on; window end = the Gazebo clip's first store + ~10 s, from the laptop's log):
+VIDEO_SIM_S=<s> SIM_CAP=3600 bash sim/isaac/tools/gpu_session_demo.sh /workspace/demo    # finished steps are skipped
+```
+Each run is gated by `tools/health_check.py` in its first sim minute (HEALTH FAIL stops the run and the session). The
+app's RTF is logged every 5 min (`=== ... RTF` lines). Look at `/workspace/demo/video_sheet.png` before the destroy.
+Download `/workspace/demo.tgz` and `/workspace/demo/video_frames.tgz` (md5 printed). On the Mac:
+`tools/demo_compare.py --app 3=.../app_3/result.json --app 6=.../app_6/result.json --usd-per-h <$/h>` (the table),
+`tools/demo_video.py compose --gazebo <clip.mp4> --gz-t0 <s> --gz-rtf <r> --isaac-frames <dir> --isaac-rtf <r>
+--start <s> --end <s> --out results/d1/demo/video/d1_demo_side_by_side.mp4` (the video).

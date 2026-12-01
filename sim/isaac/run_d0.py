@@ -46,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / 'common'))
 import d0_runner  # noqa: E402
+import frame_capture  # noqa: E402
 import render_sync  # noqa: E402
 import robot_model  # noqa: E402
 import walk  # noqa: E402
@@ -74,20 +75,11 @@ class IsaacIO:
             self._frames_setup(frames_dir, camera)
 
     def _frames_setup(self, frames_dir, camera):
-        try:
-            import omni.replicator.core as rep
-            rep.orchestrator.set_capture_on_play(False)
-            self.rp = rep.create.render_product(camera, (640, 480), name='view')
-            backend = rep.backends.get('DiskBackend')
-            backend.initialize(output_dir=str(frames_dir))
-            self.writer = rep.writers.get('BasicWriter')
-            self.writer.initialize(backend=backend, rgb=True)
-            self.writer.attach(self.rp)
-            self.frames = rep
-            self.frame_errors = 0
-        except Exception:
-            self.frames = None
-            self.frames_error = traceback.format_exc()
+        rep = frame_capture.Replicator(frames_dir, camera, (640, 480))   # D0's code, now shared (frame_capture.py)
+        self.capturer = rep
+        self.frames = rep if rep.ok else None
+        if not rep.ok:
+            self.frames_error = rep.error
 
     def q(self):
         return np_(self.art.get_dof_positions())[0]
@@ -170,12 +162,9 @@ class IsaacIO:
     def capture(self, tag):
         if self.frames is None:
             return
-        try:
-            self.frames.orchestrator.step(delta_time=0.0, rt_subframes=8)
-        except Exception:
-            self.frame_errors += 1
-            if self.frame_errors > 3:
-                self.frames = None
+        self.capturer.capture()
+        if not self.capturer.ok:                         # stopped after more than 3 errors (D0)
+            self.frames = None
 
 
 def find(stage, root, name=None, api=None):
@@ -284,10 +273,8 @@ def main():
             res['frames'] = 'ok' if io.frames is not None else getattr(io, 'frames_error', 'stopped after errors')
             res['render_sync_errors'] = io.sync_errors
             res['render_sync_last_error'] = getattr(io, 'sync_error', None)
-            try:
-                io.frames.orchestrator.wait_until_complete()
-            except Exception:
-                pass
+            if getattr(io, 'capturer', None) is not None:
+                io.capturer.finish()
     except Exception:
         res['ok'] = False
         res['exception'] = traceback.format_exc()

@@ -173,6 +173,46 @@ def install():
     tl = Timeline()
     mod('omni')
     sys.modules['omni'].timeline = mod('omni.timeline', get_timeline_interface=lambda: tl)
+    install_replicator()
+
+
+def install_replicator():
+    """omni.replicator.core as frame_capture.Replicator uses it (D1 demo frames): each orchestrator.step writes a
+    tiny rgb_NNNN.png into the DiskBackend's output_dir, as BasicWriter does."""
+    out = {'dir': None, 'n': 0}
+
+    class Orchestrator:
+        def set_capture_on_play(self, v):
+            CALLS.append(['replicator.capture_on_play', v])
+
+        def step(self, delta_time=None, rt_subframes=None):
+            from PIL import Image
+            Image.new('RGB', (16, 9), (out['n'] % 256, 80, 160)).save(Path(out['dir']) / f"rgb_{out['n']:04d}.png")
+            out['n'] += 1
+
+        def wait_until_complete(self):
+            CALLS.append(['replicator.wait', out['n']])
+
+    class Backend:
+        def initialize(self, output_dir):
+            out['dir'] = output_dir
+            CALLS.append(['replicator.backend', output_dir])
+
+    class Writer:
+        def initialize(self, backend, rgb):
+            pass
+
+        def attach(self, rp):
+            CALLS.append(['replicator.attach', rp])
+
+    def render_product(camera, resolution, name=None):
+        CALLS.append(['replicator.render_product', camera, list(resolution)])
+        return f'rp:{camera}'
+    rep = mod('omni.replicator.core', orchestrator=Orchestrator(),
+              create=types.SimpleNamespace(render_product=render_product),
+              backends=types.SimpleNamespace(get=lambda n: Backend()),
+              writers=types.SimpleNamespace(get=lambda n: Writer()))
+    sys.modules['omni'].replicator = mod('omni.replicator', core=rep)
 
 
 def main():
