@@ -1,0 +1,10 @@
+=== 2026-12-01T20:55:15Z D1 demo session start; repo /workspace/beach (?); out /workspace/demo; row d1_demo_isaac; seeds 6; sim cap 1500 s; video off
+=== 2026-12-01T20:55:15Z step 1: P0 (gpu_session_d1.sh, pick / visual / system-env steps skipped)
+=== 2026-12-01T20:55:15Z D1-1 session start; repo /workspace/beach; laptop files /workspace/d0_from_laptop; out /workspace/d1
+=== 2026-12-01T20:55:15Z summary + tarball (download, look at the frames and sheets, THEN destroy)
+-rw-r--r-- 1 root root 1367458 Dec  1 20:55 /workspace/d1.tgz
+=== 2026-12-01T20:55:15Z done
+PROBE p0 PASS {"controllers_active": 6, "joints_claimed": 20, "legs_effort": 12, "claimed_once": true, "hardware_claims": {"effort": 12, "position": 8}}
+=== 2026-12-01T20:55:15Z step 2: measured runs, seeds 6, sim cap 1500 s (row d1_demo_isaac)
+=== 2026-12-01T20:55:15Z D1-3 session start; repo /workspace/beach; out /workspace/demo/runs; row d1_demo_isaac; seeds 6; sim cap 1500 s; health gate 1
+=== 2026-12-01T20:55:15Z step: full stack, seed 6 (bench runner, row d1_demo_isaac, sim cap 1500 s)

@@ -1,0 +1,18 @@
+{
+ "pass": true,
+ "imu_frozen": false,
+ "tilt_err_max_deg": 0.03,
+ "timing": {
+  "median_ms": 1.0,
+  "p99_ms": 1.0,
+  "max_ms": 1.0,
+  "long_gap_share": 0.0,
+  "n": 20001
+ },
+ "physx_errors": 0,
+ "samples": {
+  "ground_truth": 1002,
+  "imu": 4005,
+  "joint_states": 20001
+ }
+}

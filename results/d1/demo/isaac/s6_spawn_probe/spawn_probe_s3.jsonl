@@ -1,0 +1,4 @@
+{"event": "run_start", "run_id": "spawn_probe_s3", "seed": 3, "waypoints": 40, "wall_time": "2026-12-01T20:50:12.281682+00:00", "t": 0.0}
+{"event": "servers_ready", "t": 0.1}
+{"t": 1.1, "event": "target", "item": "wm_001", "x": 9.595, "y": 10.94, "z": 0.129, "robot": [4.0, 13.945, -0.01]}
+{"t": 1.1, "event": "state", "state": "APPROACH", "item": "wm_001"}

@@ -1,0 +1,82 @@
+{
+  "stage": "/workspace/d1/runs/seed_6/d1_6.usda",
+  "app_start_s": 21.96,
+  "ok": true,
+  "bridge_overrides": null,
+  "extensions": {
+    "isaacsim.ros2.core": "True",
+    "isaacsim.ros2.bridge": "True",
+    "isaacsim.ros2.control": "True"
+  },
+  "stage_open_s": 0.37,
+  "paths": {
+    "body": "/World/Robot/Geometry/base_link/base/trunk",
+    "gripper": "/World/Robot/Geometry/base_link/base/trunk/arm_plate_link/arm_base_link/arm_shoulder_link/arm_upper_arm_link/arm_upper_forearm_link/arm_lower_forearm_link/arm_wrist_link/arm_gripper_link/arm_ee_arm_link/arm_gripper_bar_link",
+    "imu_link": "/World/Robot/Geometry/base_link/base/trunk/imu_link",
+    "articulation_root": "/World/Robot/Geometry/base_link/base"
+  },
+  "carb_physics": {},
+  "backend_ready_updates": 0,
+  "urdf_prune": "sim/isaac/urdf_prune.py",
+  "ros2_control_setup": 0,
+  "dynamic_items": 8,
+  "static_objects": 11,
+  "wait_for_attach_server_s": 28.82,
+  "loop_ms": {
+    "spin": 0.733,
+    "physics": 5.379,
+    "bridge": 0.575
+  },
+  "stopped_by": "signal 15",
+  "stepping_wall_s": 84.05,
+  "rtf": 0.1493,
+  "sim_s": 12.548,
+  "ros_env": {
+    "ROS_DISTRO": "jazzy",
+    "RMW_IMPLEMENTATION": "rmw_fastrtps_cpp",
+    "LD_LIBRARY_PATH": "/workspace/ros2_ws/install/sim_bridge_isaac/lib:/workspace/ros2_ws/install/rl_quadruped_controller/lib:/workspace/ros2_ws/install/qpoases_colcon/lib:/workspace/ros2_ws/install/basic_quadruped_controller/lib:/workspace/ros2_ws/install/controller_common/lib:/workspace/ros2_ws/install/control_input_msgs/lib:/workspace/ros2_ws/install/beach_interfaces/lib:/opt/ros/jazzy/opt/sdformat_vendor/lib:/opt/ros/jazzy/opt/rviz_ogre_vendor/lib:/opt/ros/jazzy/lib/x86_64-linux-gnu:/opt/ros/jazzy/opt/gz_math_vendor/lib:/opt/ros/jazzy/opt/gz_utils_vendor/lib:/opt/ros/jazzy/opt/gz_tools_vendor/lib:/opt/ros/jazzy/opt/gz_cmake_vendor/lib:/opt/ros/jazzy/lib:/workspace/libtorch/lib:/isaac-sim/.:/isaac-sim/exts/isaacsim.robot.schema/plugins/lib:/isaac-sim/extsDeprecated/isaacsim.robot_motion.lula/pip_prebundle:/isaac-sim/exts/isaacsim.robot_motion.cumotion/pip_prebundle:/isaac-sim/exts/isaacsim.robot_motion.pink/pip_prebundle:/isaac-sim/exts/isaacsim.asset.exporter.urdf/pip_prebundle:/isaac-sim/kit:/isaac-sim/kit/kernel/plugins:/isaac-sim/kit/libs/iray:/isaac-sim/kit/plugins:/isaac-sim/kit/plugins/bindings-python:/isaac-sim/kit/plugins/carb_gfx:/isaac-sim/kit/plugins/rtx:/isaac-sim/kit/plugins/gpu.foundation:/isaac-sim/exts/isaacsim.ros2.core/jazzy/lib",
+    "AMENT_PREFIX_PATH": "/workspace/ros2_ws/install/bringup:/workspace/ros2_ws/install/task:/workspace/ros2_ws/install/world_model:/workspace/ros2_ws/install/sim_bridge_isaac:/workspace/ros2_ws/install/sim_bridge_gazebo:/workspace/ros2_ws/install/safety:/workspace/ros2_ws/install/rl_quadruped_controller:/workspace/ros2_ws/install/qpoases_colcon:/workspace/ros2_ws/install/grasping:/workspace/ros2_ws/install/perception:/workspace/ros2_ws/install/navigation:/workspace/ros2_ws/install/mapping:/workspace/ros2_ws/install/locomotion:/workspace/ros2_ws/install/localization:/workspace/ros2_ws/install/keyboard_input:/workspace/ros2_ws/install/joystick_input:/workspace/ros2_ws/install/beach_description:/workspace/ros2_ws/install/interbotix_xsarm_descriptions:/workspace/ros2_ws/install/gz_quadruped_playground:/workspace/ros2_ws/install/go2_description:/workspace/ros2_ws/install/basic_quadruped_controller:/workspace/ros2_ws/install/controller_common:/workspace/ros2_ws/install/control_input_msgs:/workspace/ros2_ws/install/beach_interfaces:/opt/ros/jazzy",
+    "PYTHONPATH": ":/isaac-sim/kit/python/lib/python3.12:/isaac-sim/kit/python/lib/python3.12/site-packages:/isaac-sim/python_packages:/isaac-sim/exts/isaacsim.simulation_app:/isaac-sim/kit/kernel/py:/isaac-sim/kit/plugins/bindings-python:/isaac-sim/exts/isaacsim.replicator.episode_recorder/pip_prebundle:/isaac-sim/exts/isaacsim.replicator.teleop/pip_prebundle:/isaac-sim/exts/isaacsim.asset.validation/pip_prebundle:/isaac-sim/extsDeprecated/isaacsim.robot_motion.lula/pip_prebundle:/isaac-sim/exts/isaacsim.robot_motion.cumotion/pip_prebundle:/isaac-sim/exts/isaacsim.robot_motion.pink/pip_prebundle:/isaac-sim/exts/isaacsim.asset.exporter.urdf/pip_prebundle:/isaac-sim/extscache/omni.kit.pip_archive-0.0.0+187cf21b.lx64.cp312/pip_prebundle:/isaac-sim/exts/omni.isaac.core_archive/pip_prebundle:/isaac-sim/exts/omni.pip.compute/pip_prebundle:/isaac-sim/exts/omni.pip.cloud/pip_prebundle"
+  },
+  "loaded_libs": {
+    "libjoint_trajectory_controller.so": "/isaac-sim/exts/isaacsim.ros2.core/jazzy/lib",
+    "libcontroller_common.so": "/workspace/ros2_ws/install/controller_common/lib",
+    "librl_quadruped_controller.so": "/workspace/ros2_ws/install/rl_quadruped_controller/lib/rl_quadruped_controller",
+    "libcontroller_manager_msgs__rosidl_typesupport_introspection_cpp.so": "/opt/ros/jazzy/lib",
+    "libcontroller_manager_msgs__rosidl_typesupport_fastrtps_cpp.so": "/opt/ros/jazzy/lib",
+    "libcontroller_manager_msgs__rosidl_generator_c.so": "/opt/ros/jazzy/lib",
+    "libcontroller_manager_msgs__rosidl_typesupport_cpp.so": "/opt/ros/jazzy/lib",
+    "librclcpp.so": "/opt/ros/jazzy/lib",
+    "libcontroller_interface.so": "/opt/ros/jazzy/lib",
+    "libcontroller_manager.so": "/opt/ros/jazzy/lib",
+    "libhardware_interface.so": "/opt/ros/jazzy/lib",
+    "librclcpp_lifecycle.so": "/opt/ros/jazzy/lib",
+    "libtorch_nvshmem.so": "/isaac-sim/extsDeprecated/omni.isaac.ml_archive/pip_prebundle/torch/lib",
+    "libtorch_cuda.so": "/isaac-sim/extsDeprecated/omni.isaac.ml_archive/pip_prebundle/torch/lib",
+    "libtorch_cpu.so": "/isaac-sim/extsDeprecated/omni.isaac.ml_archive/pip_prebundle/torch/lib",
+    "libtorch_python.so": "/isaac-sim/extsDeprecated/omni.isaac.ml_archive/pip_prebundle/torch/lib",
+    "libtorch.so": "/isaac-sim/extsDeprecated/omni.isaac.ml_archive/pip_prebundle/torch/lib",
+    "librclcpp_action.so": "/opt/ros/jazzy/lib",
+    "libtorch_global_deps.so": "/isaac-sim/extsDeprecated/omni.isaac.ml_archive/pip_prebundle/torch/lib",
+    "librmw_dds_common.so": "/opt/ros/jazzy/lib",
+    "librmw_dds_common__rosidl_generator_c.so": "/opt/ros/jazzy/lib",
+    "librmw_dds_common__rosidl_typesupport_cpp.so": "/opt/ros/jazzy/lib",
+    "librmw_fastrtps_shared_cpp.so": "/opt/ros/jazzy/lib",
+    "librmw_fastrtps_cpp.so": "/opt/ros/jazzy/lib",
+    "libisaac_pd_chain.so": "/workspace/ros2_ws/install/sim_bridge_isaac/lib",
+    "librmw_implementation.so": "/opt/ros/jazzy/lib",
+    "librmw_dds_common__rosidl_typesupport_introspection_cpp.so": "/opt/ros/jazzy/lib",
+    "librmw_dds_common__rosidl_typesupport_fastrtps_cpp.so": "/opt/ros/jazzy/lib",
+    "librcl.so": "/opt/ros/jazzy/lib"
+  },
+  "counts": {
+    "clock": 12548,
+    "clock_thr": 1255,
+    "pose": 628,
+    "items": 1255,
+    "imu": 2510,
+    "attach": 0,
+    "detach": 0
+  },
+  "total_s": 112.98
+}

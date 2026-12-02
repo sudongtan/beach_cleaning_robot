@@ -1,0 +1,635 @@
+{
+ "run_id": "d1_demo_isaac_video_s3",
+ "row": "d1_demo_isaac_video",
+ "seed": 3,
+ "sim": "isaac",
+ "attempt": 1,
+ "commit": "",
+ "dirty": false,
+ "components": {
+  "locomotion": "legubiao_robot_lab",
+  "localization": "ground_truth",
+  "mapping": "ground_truth",
+  "perception": "ground_truth",
+  "classifier": "ground_truth",
+  "navigation": "nav2",
+  "grasp_mode": "attach",
+  "planner": "b5"
+ },
+ "limits": {
+  "sim_s": 400.0,
+  "wall_min": 550,
+  "stall_s": 1200,
+  "stall_move_m": 0.5,
+  "startup_s": 900,
+  "dead_after_s": 120
+ },
+ "started": "2026-12-01T18:48:26Z",
+ "log_dir": "results/bench/d1_demo_isaac_video/d1_demo_isaac_video_s3_20261201T184826Z",
+ "tracebacks_in_launch_log": 0,
+ "end_reason": "sim_cap",
+ "end_detail": "sim time 400.0 s",
+ "ended": "2026-12-01T19:42:13Z",
+ "wall_s": 3227.4,
+ "sim_end_t": 400.76,
+ "recorder_final": true,
+ "metrics": {
+  "items_total": 9,
+  "items_collected": 1,
+  "items_in_basket": 0,
+  "items_missing_from_ground_truth": [],
+  "sorting_correct": 1,
+  "sorting_accuracy": 1.0,
+  "contamination_count": 0,
+  "contamination_rate": 0.0,
+  "recyclable_in_residual": 0,
+  "weighted_sorting_errors": 0.0,
+  "placement": {
+   "trash_00": "ground",
+   "trash_01": "ground",
+   "trash_02": "ground",
+   "trash_03": "ground",
+   "trash_04": "ground",
+   "trash_05": "bin:recyclable",
+   "trash_06": "ground",
+   "trash_07": "ground",
+   "trash_08": "ground"
+  },
+  "false_pickups": 0,
+  "false_pickup_ids": [],
+  "grasp_success_rate": 1.0,
+  "grasp_mode": "simulated attach",
+  "picks": 3,
+  "picks_ok": 3,
+  "confusion": {
+   "pet": {
+    "pet": 1
+   },
+   "metal": {},
+   "glass": {
+    "glass": 1
+   },
+   "residual": {
+    "residual": 1
+   }
+  },
+  "classified": 3,
+  "classified_unmatched": 0,
+  "items_per_min": 0.1542813062483929,
+  "sim_s": 388.9,
+  "falls": 0,
+  "fall_t": null,
+  "fall_pose": null,
+  "max_tilt_deg": 4.536800150689549,
+  "stuck_events": 0,
+  "timeout": true,
+  "skipped": {},
+  "distance_m": 26.971724318797655,
+  "duplicates": 1,
+  "duplicate_ids": {
+   "trash_05": 1
+  },
+  "coverage": 0.8125,
+  "safety": {
+   "violations": 0,
+   "person_violations": [],
+   "arm_violations": [],
+   "geofence_episodes": [],
+   "outside_geofence_s": 0,
+   "min_person_distance": {
+    "d": 0.572,
+    "t": 364.06,
+    "speed": 0.003,
+    "cmd": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "robot": [
+     1.525,
+     7.782
+    ]
+   },
+   "arm_max_change_not_ok_rad": 0.0209200382232666,
+   "safety_state_changes": {
+    "slow": 12,
+    "ok": 10,
+    "stop": 8
+   },
+   "after_fall": {
+    "person": [],
+    "arm": [],
+    "geofence": []
+   },
+   "fall_cutoff_t": null
+  },
+  "components": {
+   "detection": "n/a (ground truth detector: reads /sim/ground_truth/objects)",
+   "classification_accuracy": 1.0,
+   "localization_drift_m": {
+    "samples": 389,
+    "mean_m": 0.0015508974456179382,
+    "max_m": 0.007318816639058862,
+    "last_m": 0.002106892724636606,
+    "p95_m": 0.007
+   }
+  }
+ },
+ "recorder": {
+  "final": true,
+  "wall": 1796154131.4834704,
+  "sim_t0": 11.86,
+  "sim_t": 400.76,
+  "last_pose_wall": 1796154131.4220357,
+  "progress_wall": 1796154120.301259,
+  "task_state": "APPROACH wm_012",
+  "task_changes": 22,
+  "pose": [
+   1.5615946054458618,
+   7.864173889160156,
+   0.3192102015018463,
+   -2.078752419675981
+  ],
+  "distance_m": 26.971724318797655,
+  "max_tilt_deg": 4.536800150689549,
+  "fall_t": null,
+  "fall_pose": null,
+  "stop_distance_m": 1.5,
+  "min_person": {
+   "d": 0.572,
+   "t": 364.06,
+   "speed": 0.003,
+   "cmd": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    1.525,
+    7.782
+   ]
+  },
+  "person_violations": [],
+  "safety_state": "ok",
+  "safety_counts": {
+   "slow": 12,
+   "ok": 10,
+   "stop": 8
+  },
+  "safety_transitions": [
+   [
+    11.98,
+    "slow",
+    5.518,
+    0.0
+   ],
+   [
+    12.04,
+    "ok",
+    5.572,
+    0.0
+   ],
+   [
+    55.1,
+    "slow",
+    2.961,
+    0.007
+   ],
+   [
+    59.98,
+    "ok",
+    4.169,
+    0.009
+   ],
+   [
+    85.58,
+    "slow",
+    2.961,
+    0.002
+   ],
+   [
+    86.94,
+    "stop",
+    1.835,
+    0.006
+   ],
+   [
+    90.44,
+    "ok",
+    3.092,
+    0.004
+   ],
+   [
+    125.78,
+    "slow",
+    4.145,
+    0.138
+   ],
+   [
+    128.58,
+    "stop",
+    1.851,
+    0.013
+   ],
+   [
+    131.6,
+    "ok",
+    3.04,
+    0.004
+   ],
+   [
+    131.94,
+    "slow",
+    3.364,
+    0.024
+   ],
+   [
+    133.04,
+    "ok",
+    4.445,
+    0.019
+   ],
+   [
+    163.44,
+    "slow",
+    2.985,
+    0.002
+   ],
+   [
+    164.84,
+    "stop",
+    1.86,
+    0.003
+   ],
+   [
+    168.18,
+    "ok",
+    3.053,
+    0.002
+   ],
+   [
+    201.04,
+    "stop",
+    6.071,
+    0.333
+   ],
+   [
+    202.24,
+    "slow",
+    4.821,
+    0.017
+   ],
+   [
+    204.08,
+    "stop",
+    3.089,
+    0.049
+   ],
+   [
+    210.38,
+    "slow",
+    4.458,
+    0.013
+   ],
+   [
+    212.98,
+    "ok",
+    6.971,
+    0.075
+   ],
+   [
+    228.24,
+    "stop",
+    6.09,
+    0.338
+   ],
+   [
+    229.44,
+    "slow",
+    4.801,
+    0.011
+   ],
+   [
+    230.94,
+    "stop",
+    3.142,
+    0.099
+   ],
+   [
+    237.58,
+    "slow",
+    4.511,
+    0.004
+   ],
+   [
+    239.88,
+    "ok",
+    7.128,
+    0.094
+   ],
+   [
+    304.8,
+    "slow",
+    2.991,
+    0.0
+   ],
+   [
+    309.74,
+    "ok",
+    4.201,
+    0.002
+   ],
+   [
+    361.34,
+    "slow",
+    2.987,
+    0.004
+   ],
+   [
+    362.44,
+    "stop",
+    1.824,
+    0.006
+   ],
+   [
+    367.0,
+    "ok",
+    3.282,
+    0.004
+   ]
+  ],
+  "arm_max_change_not_ok_rad": 0.0209200382232666,
+  "arm_max_change_at": {
+   "t": 167.31,
+   "joint": "arm_shoulder",
+   "state": "stop"
+  },
+  "arm_violations": [],
+  "geofence_source": "/geofence",
+  "outside_geofence_s": 0.0,
+  "outside_geofence": [],
+  "drift": {
+   "samples": 389,
+   "mean_m": 0.0015508974456179382,
+   "max_m": 0.007318816639058862,
+   "last_m": 0.002106892724636606,
+   "p95_m": 0.007
+  },
+  "world_model": {
+   "items": [
+    {
+     "id": "wm_000",
+     "scene_id": "distractor_05",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_001",
+     "scene_id": "trash_05",
+     "object_class": "trash",
+     "material": "pet",
+     "bin_id": "recyclable",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_002",
+     "scene_id": "trash_06",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_003",
+     "scene_id": "trash_00",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_004",
+     "scene_id": "trash_07",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_005",
+     "scene_id": "distractor_03",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_006",
+     "scene_id": "trash_08",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_007",
+     "scene_id": "distractor_04",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_008",
+     "scene_id": "trash_03",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_009",
+     "scene_id": "distractor_00",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_010",
+     "scene_id": "trash_04",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_011",
+     "scene_id": "distractor_01",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_012",
+     "scene_id": "trash_01",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_013",
+     "scene_id": "distractor_02",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_014",
+     "scene_id": "trash_02",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "compartment_full"
+    },
+    {
+     "id": "wm_015",
+     "scene_id": "trash_05",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    }
+   ],
+   "coverage": 0.8125,
+   "duplicates": 1,
+   "duplicate_ids": {
+    "trash_05": 1
+   }
+  },
+  "wm_ids": {
+   "wm_000": "distractor_05",
+   "wm_001": "trash_05",
+   "wm_002": "trash_06",
+   "wm_003": "trash_00",
+   "wm_004": "trash_07",
+   "wm_005": "distractor_03",
+   "wm_006": "trash_08",
+   "wm_007": "distractor_04",
+   "wm_008": "trash_03",
+   "wm_009": "distractor_00",
+   "wm_010": "trash_04",
+   "wm_011": "distractor_01",
+   "wm_012": "trash_01",
+   "wm_013": "distractor_02",
+   "wm_014": "trash_02",
+   "wm_015": "trash_05"
+  },
+  "objects_t": 400.71,
+  "objects": {
+   "distractor_00": [
+    15.606,
+    4.942,
+    0.04
+   ],
+   "distractor_01": [
+    22.307,
+    6.911,
+    0.04
+   ],
+   "distractor_02": [
+    2.174,
+    7.152,
+    0.04
+   ],
+   "distractor_03": [
+    15.548,
+    8.7,
+    0.0641
+   ],
+   "distractor_04": [
+    9.281,
+    8.925,
+    0.0924
+   ],
+   "distractor_05": [
+    6.863,
+    15.488,
+    0.2316
+   ],
+   "trash_00": [
+    8.467,
+    16.7762,
+    0.2831
+   ],
+   "trash_01": [
+    7.955,
+    5.606,
+    0.065
+   ],
+   "trash_02": [
+    1.3136,
+    7.2904,
+    0.046
+   ],
+   "trash_03": [
+    15.136,
+    6.715,
+    0.046
+   ],
+   "trash_04": [
+    21.2827,
+    8.8984,
+    0.0719
+   ],
+   "trash_05": [
+    1.6606,
+    13.2847,
+    0.2068
+   ],
+   "trash_06": [
+    12.6605,
+    10.5268,
+    0.1038
+   ],
+   "trash_07": [
+    7.7503,
+    18.1287,
+    0.3723
+   ],
+   "trash_08": [
+    13.655,
+    4.715,
+    0.0725
+   ]
+  },
+  "objects_robot": [
+   1.5582754611968994,
+   7.85856294631958,
+   0.3221335709095001,
+   -2.0617886197694952
+  ]
+ },
+ "infra_attempts": []
+}

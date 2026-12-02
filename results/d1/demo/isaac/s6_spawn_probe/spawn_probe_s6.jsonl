@@ -1,0 +1,4 @@
+{"event": "run_start", "run_id": "spawn_probe_s6", "seed": 6, "waypoints": 39, "wall_time": "2026-12-01T20:44:58.354141+00:00", "t": 0.0}
+{"event": "servers_ready", "t": 0.1}
+{"t": 0.1, "event": "fell", "tilt_deg": 43.7, "robot": [4.035, 15.231, -0.176], "state": "SEARCH", "sub": "", "item": ""}
+{"t": 0.1, "event": "state", "state": "FELL", "item": ""}

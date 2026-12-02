@@ -78,3 +78,7 @@ results/d1/probes/
 # the D1 visual-check stage (rebuilt by sim/isaac/visual_check.py build) and its raw Blender frames
 results/d1/visual_check/visual_check.usda
 results/d1/visual_check/blender/rgb/
+
+# D1 demo raw downloads (3.4 GB frames tarball; the kept files are in results/d1/demo/isaac/)
+results/d1/demo/isaac_raw/
+results/d1/demo/isaac_followup/
