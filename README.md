@@ -2,7 +2,20 @@
 
 **A simulated Unitree Go2 quadruped with an arm that is meant to search a beach, pick up litter, sort it by material and empty it into the right bin, with no human in the loop. Every part runs in ROS 2 and Gazebo Harmonic on a laptop CPU.**
 
-> ✅ **Project complete (2026-12-02).** The whole loop runs on its own, unattended. Parts A and B are done on ground truth: the best row (`b5_single`) collected 89 of 110 items, all in the correct bin, with no falls and no safety violations. B5 added a collision check to every arm move, because the arm safety rule kept tripping at the bins; B6 compared arm planners (MoveIt 2 against our own), and MoveIt was no better, so our planner stays the default and MoveIt stays selectable. **Part C, which replaced ground truth with real components, is done, and its final row failed.** Three parts passed their own checks: the EKF (C1), a depth-only far detector of our own (C3: 90 % of the trash within 4 m, where a pretrained text-prompted model found 11 %), and picks by contact physics (C6: 2 items fewer than the simulated attach on 71 replayed picks). Close detection (C4) and the material classifier (C5) failed their checks. With the three passed parts real at once, the robot collected 29 of 110 items, with 3 safety violations; with the far detector back on ground truth, 58 of 110, with 1. Each part costs far more together than it did alone, and three of the four safety violations come from one known gap: the walking policy can keep moving briefly after a stop during a turn. Every item that reached a bin was still in the right one. The same pipeline also runs in NVIDIA Isaac Sim, shown on two scenes rather than benchmarked. See [Progress](#progress).
+**What this project is.** An experiment, not a finished robot. The goal was never a robot that cleans every beach perfectly. It was to build the whole loop end to end, then make each part real one at a time (localization, detection, classification, grasping, walking) and measure each one alone and together on a fixed benchmark. That shows where the problems are and which direction to improve in.
+
+**What it found.** The walking policy is the main limit. The pretrained `robot_lab` policy was never trained with an arm and a basket on its back or for very small moves, and it caused most of the safety violations and stuck runs:
+- It can keep moving for about a second after a stop during a turn.
+- It sways a few centimetres after stopping.
+- It can't take the 2–4 cm backward step needed to correct a bin approach.
+- It creeps toward the bin and turns the body while the arm works.
+- It stands still below about 0.15 m/s.
+
+Since the collision-checked arm (B5), 4 of the 6 safety violations in benchmark rows came from the walking policy.
+
+The second direction is perception. The depth far detector's false flags cost about half of every run in the final row, and the bins need a camera reference of their own.
+
+**Next step.** Train a custom walking policy in NVIDIA Isaac Lab for this exact dog, arm and basket combination. It would be trained with their mass, slow and small moves including short backward steps, and a firm stop on a zero command, also mid-turn. The pipeline already runs in Isaac Sim (D1), so the new policy can be tested there and in Gazebo.
 
 <p align="center">
   <a href="results/portfolio/grasp_s5_success.mp4"><img src="results/portfolio/grasp_s5_success.gif" width="45%" alt="Physics grasp in Gazebo, success: the gripper closes on a can, lifts it and stores it in the basket"></a>
