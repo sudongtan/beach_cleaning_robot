@@ -30,7 +30,7 @@ Columns (per-run values; "mean (min–max)" over the 10 runs unless it says sum)
 - **Sorting acc.:** items in the correct bin (`config/sorting_rules.yaml`) / items in any bin, over all runs.
 - **Contam.:** residual items in the recyclable bin, sum (weighted ×2 in "weighted errors" in the run JSONs).
 - **False pickups:** distractors in a bin or the basket, or picked (`pick` event on a world-model item whose ground-truth id is a distractor), sum.
-- **Grasp:** successful `pick` events / all, over all runs; "simulated attach" while `grasp_mode:=attach`.
+- **Grasp:** successful `pick` events / all, over all runs; "simulated attach" while `grasp_mode:=attach`, "physics" with `grasp_mode:=physics`.
 - **Items/min:** collected items per sim minute (from the recorder's start after the stand-up to the end).
 - **Falls / stuck / timeouts:** runs with a fall (tilt > 30°); stall ends plus `no_progress` skips; runs ended by a cap. Sums.
 - **Distance:** metres walked (ground truth, steps > 1 cm).
@@ -73,6 +73,9 @@ def load_runs(row, seeds):
     return runs
 
 
+GRASP_LABEL = {'attach': 'simulated attach', 'physics': 'physics'}
+
+
 def short(comp):
     g = lambda v: 'gt' if v == 'ground_truth' else v   # noqa: E731
     return (f"loco {comp['locomotion']} / loc {g(comp['localization'])} / perc {g(comp['perception'])} / "
@@ -105,7 +108,7 @@ def build(row, runs):
         f"{lim['sim_s']:.0f} s sim / {lim['wall_min']} min wall / stall {lim['stall_s']} s",
         ', '.join(f'{k} {v}' for k, v in sorted(ends.items())),
         f'{collected}/{total}', ratio(correct, binned), str(sum(x['contamination_count'] for x in m)),
-        str(sum(x['false_pickups'] for x in m)), ratio(picks_ok, picks) + ' simulated attach',
+        str(sum(x['false_pickups'] for x in m)), ratio(picks_ok, picks) + ' ' + GRASP_LABEL.get(runs[0]['components'].get('grasp_mode'), 'simulated attach'),
         spread([x['items_per_min'] for x in m]),
         f"{sum(x['falls'] for x in m)} / {sum(x['stuck_events'] for x in m)} / {sum(int(x['timeout']) for x in m)}",
         spread([x['distance_m'] for x in m], 0), str(sum(x['duplicates'] or 0 for x in m)),

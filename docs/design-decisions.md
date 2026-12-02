@@ -30,8 +30,8 @@ The trade-offs that shaped the project, each with the evidence behind it and the
 - **Why:** scan matching degenerates in open, feature-poor scenes, and a beach is weak along the shoreline. Outdoor ROS robots usually fuse GNSS. Plain GPS keeps the localization problem real: the map gets the robot to ~0.5 m, and the camera finishes the job.
 - **Cost, stated openly:** without lidar, only the forward head camera could see a person. Today `/people` comes from ground truth, which hides this ([limitations](limitations.md)).
 
-### Real localization stays on its branch while the other components are measured
-- **Choice:** the C1 EKF is selectable (`localization:=ekf`), but its latest fixes and its row live on branch [`c1-localization`](https://github.com/sudongtan/beach_cleaning_robot/tree/c1-localization); `main` keeps ground-truth localization as the default.
+### Real localization stays off by default while the other components are measured
+- **Choice:** the C1 EKF is selectable (`localization:=ekf`), but ground-truth localization stays the default.
 - **Why:** each Part C step should show the cost of its own component only. With the EKF on, more than half of C1's pick attempts failed on world-model entries in the wrong place, which would hide what a detector or a physics grasp costs. All components come together in one final row.
 - **Rejected:** stacking every step on the previous one (each row would mix several costs), and a second C1 row after more fixes (~30 h; the step is closed once its row is recorded).
 

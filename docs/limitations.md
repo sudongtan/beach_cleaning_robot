@@ -1,12 +1,12 @@
 # Limitations
 
-What this project does **not** show, stated up front. This list grows as the project progresses.
+What this project does **not** show, stated up front.
 
 - **Simulation only.** No real hardware; nothing here has been tested on a physical robot.
 - **Sand is approximated.** The beach is a rough heightmap with friction zones (dry and wet sand). Real granular sand, which sinks and deforms under the feet, is not simulated.
 - **Rigid trash only.** Bottles, cans and cups don't crush or bend.
 - **No material classifier passed (C5).** Both tried classifiers failed on simulated textures: our colour-based one sends too few recyclables to the recyclable bin (49 %, the rule asks for 50 %), and MobileCLIP reads a clear plastic cup as PET, so keeping contamination under 10 % closes the recyclable bin. Sorting in every row reads the true material. Real recycling plants tell clear PET from glass with near-infrared sensors, not ordinary cameras.
-- **Simulated grasping by default.** In Gazebo, grasps use an "attach on contact" shortcut instead of real finger contact unless `grasp_mode:=physics` is set. Physics picks (C6) ran only in the final Part C rows, still with ground-truth pick poses, and the bin unload attaches even then. The report script labels every row's grasp column "simulated attach"; the final rows' components column says `grasp physics`.
+- **Simulated grasping by default.** In Gazebo, grasps use an "attach on contact" shortcut instead of real finger contact unless `grasp_mode:=physics` is set. Physics picks (C6) ran only in the final Part C rows, still with ground-truth pick poses, and the bin unload attaches even then.
 - **Physics picks lose items at the store, not the grasp (C6).** When the jaws close along an item's narrow side, the item often sits off-centre in them and, released from above its compartment, lands beside it. The plain scripted pick (C6's result) avoids that, but misses long items lying across the jaws.
 - **The beach is a few simple layers.** Dry sand is one heightmap with gentle dunes and centimetre-scale roughness; the ripples are only a texture. Wet sand is a separate flat surface with its own friction. Water is a flat visual plane with no physics: the robot is kept out of it by the map and the geofence, not by simulated water.
 - **Half-buried items are a visual trick.** Only the item's visual mesh is sunk into the sand; its collision shape stays on the surface, so the gripper never has to dig.
