@@ -85,3 +85,20 @@ def scene_bins(scene, objects, ground_z, radius):
         out.append((spec['class'], (x + c * cx - s * cy, y + s * cx + c * cy, ground_z(x, y) + (lo[2] + hi[2]) / 2),
                     yaw, tuple(h - l for l, h in zip(lo, hi))))
     return out
+
+
+def inspect_truth(objects, T_frame_map, point, radius, materials):
+    """objects: [(scene id, ground-truth class, 4x4 map pose, size)]; point: (x, y) in the frame.
+    -> (class, (x, y, z, yaw) in the frame, size, scene id) of the nearest object within radius (in the
+    ground plane), or (none, None, None, '')."""
+    best, best_d = None, radius
+    for sid, cls, T, size in objects:
+        P = T_frame_map @ T
+        d = math.hypot(P[0, 3] - point[0], P[1, 3] - point[1])
+        if d <= best_d:
+            best, best_d = (sid, cls, P, size), d
+    if best is None:
+        return 'none', None, None, ''
+    sid, cls, P, size = best
+    pose = (float(P[0, 3]), float(P[1, 3]), float(P[2, 3]), math.atan2(P[1, 0], P[0, 0]))
+    return object_class(cls, materials), pose, size, sid

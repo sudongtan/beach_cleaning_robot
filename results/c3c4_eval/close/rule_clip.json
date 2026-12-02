@@ -1,0 +1,5 @@
+{
+ "verdict": "clip",
+ "fitted_on": "results/c3c4/close/tune_own_mid_q0.9.json",
+ "threshold": 0.341
+}

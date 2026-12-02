@@ -32,7 +32,7 @@ import rclpy
 import yaml
 from beach_interfaces.action import PickObject, PlaceObject
 from beach_interfaces.msg import WorldModel
-from beach_interfaces.srv import ClassifyItem, UpdateItem
+from beach_interfaces.srv import ClassifyItem, InspectItem, UpdateItem
 from geometry_msgs.msg import PoseStamped, Twist
 from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import Odometry
@@ -54,6 +54,7 @@ from mapping.grid import lethal_at
 from perception.logic import BIN_CLASSES
 from perception.true_pose import PoseHistory, pose_matrix, to_transform_stamped, transform_matrix
 from task.fsm import Capacity, ItemView, Snapshot, Task
+from world_model.model import same_object
 from task.search import lane_spacing, plan
 
 LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -85,18 +86,24 @@ def tilt_deg(q):
 
 def match_item(items, scene_of, object_class, x, y, scene_id, radius):
     """World-model item id a detection belongs to: the one with its scene id (ground truth), else the
-    nearest SEEN item of its class within radius in the map (as world_model.model), else None."""
+    nearest SEEN item of its class within radius in the map (as world_model.model: a candidate matches any
+    class, C3/C4), else None."""
     if scene_id:
         for iid, sid in scene_of.items():
             if sid == scene_id and iid in items:
                 return iid
     best, best_d = None, radius
     for it in items.values():
-        if it.status == 0 and it.object_class == object_class:
+        if it.status == 0 and same_object(it.object_class, object_class):
             d = math.hypot(it.x - x, it.y - y)
             if d <= best_d:
                 best, best_d = it.id, d
     return best
+
+
+def planar(position, q):
+    """Is this map pose from a planar (2D) localization: z, roll and pitch exactly zero (the world model's rule)?"""
+    return position.z == 0.0 and q.x == 0.0 and q.y == 0.0
 
 
 def bin_rims(repo, scene, objects, fsm):
@@ -191,6 +198,9 @@ class TaskNode(Node):
             f'%Y%m%dT%H%M%SZ_seed{self.seed}')
         cfg = yaml.safe_load(open(repo / 'config' / 'task.yaml'))['task']
         locomotion = self.declare_parameter('locomotion', 'legubiao_robot_lab').value
+        inspect = self.declare_parameter('inspect', '').value     # launch arg inspect:= (C4); '' = task.yaml
+        if inspect:
+            cfg['fsm']['inspect']['mode'] = inspect
         fa = cfg['fsm']['final_approach']
         fa['min_speed_mps'] = fa.get('min_speed_by_locomotion_mps', {}).get(locomotion, 0.0)
         self.get_logger().info(f"locomotion {locomotion}: own moves at least {fa['min_speed_mps']} m/s (0 = off)")
@@ -213,6 +223,8 @@ class TaskNode(Node):
                          allowed=lambda x, y: self.free_cell(occ, res, x, y), footprint=nav_footprint(repo))
 
         self.robot = None
+        self.robot_planar = False                   # latest /odom/global from a planar localization (H13)
+        self.terrain, self.planar_base_height = scene['terrain'], wmc['planar_base_height_m']
         self.tilt = 0.0
         self.fsm_cfg, self.dedup_radius = cfg['fsm'], wmc['dedup_radius_m']
         self.scene_of = {}                          # world-model item id -> scene id (ground truth only)
@@ -236,6 +248,8 @@ class TaskNode(Node):
         self.place_client = ActionClient(self, PlaceObject, '/grasp/place', callback_group=io)
         self.classify_client = self.create_client(ClassifyItem, '/classify', callback_group=io)
         self.update_client = self.create_client(UpdateItem, '/world_model/update_item', callback_group=io)
+        self.inspect_client = (self.create_client(InspectItem, '/inspect', callback_group=io)
+                               if self.task.inspecting() else None)
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel_nav', 10)
         self.state_pub = self.create_publisher(String, '/task/state', LATCHED)
         self.create_subscription(Odometry, '/odom/global', self.on_odom, 10, callback_group=io)
@@ -244,7 +258,9 @@ class TaskNode(Node):
         self.create_subscription(Image, '/camera/rgb', self.on_image, 1, callback_group=io)
         self.create_subscription(Detection3DArray, '/detections', self.on_detections, 10, callback_group=io)
         self.create_subscription(Odometry, '/odom', self.on_local_odom, 20, callback_group=io)
-        self.create_subscription(TFMessage, '/tf_static', self.on_tf_static, LATCHED, callback_group=io)
+        static_qos = QoSProfile(depth=cfg['fsm'].get('tf_static_depth', 1),
+                                durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.create_subscription(TFMessage, '/tf_static', self.on_tf_static, static_qos, callback_group=io)
         if cfg['fsm']['tilt_source'] == 'imu':
             self.create_subscription(Imu, '/imu', self.on_imu, 10, callback_group=io)
         elif cfg['fsm']['tilt_source'] != 'odom':
@@ -268,6 +284,7 @@ class TaskNode(Node):
         q = p.orientation
         self.map_hist.add(stamp_s(msg.header.stamp), pose_matrix(p.position, q))
         self.robot = (p.position.x, p.position.y, yaw_of(q))
+        self.robot_planar = planar(p.position, q)
         if self.fsm_cfg['tilt_source'] == 'odom':
             self.tilt = tilt_deg(q)
 
@@ -375,6 +392,11 @@ class TaskNode(Node):
         goal = PlaceObject.Goal(target=TARGETS[target], item_id=item_id, bin_id=bin_id)
         if pose is not None:
             x, y, z, yaw = pose
+            if (target == 'bin' and frame == 'map' and self.fsm_cfg.get('map_goal_planar_z')
+                    and self.robot_planar and self.robot is not None):
+                # the scene's rim is over the true ground; a planar base_link sits at map z 0 (H13)
+                from terrain import height_at
+                z -= float(height_at(self.terrain, *self.robot[:2])) + self.planar_base_height
             goal.pose = pose_stamped(frame, x, y, z, yaw)
         return ActionHandle(self.place_client, goal,
                             lambda r: (False, 'no_server') if r is None else (r.result.success, r.result.message))
@@ -383,9 +405,20 @@ class TaskNode(Node):
         return ServiceHandle(self.classify_client, ClassifyItem.Request(image=self.image),
                              lambda r: ('', '', 0.0) if r is None else (r.material, r.bin_id, r.confidence))
 
-    def update(self, item_id, status, material='', bin_id='', skip_reason=''):
+    def inspect(self, item_id, pose, frame='map'):
+        req = InspectItem.Request(id=item_id, pose=pose_stamped(frame, *pose))
+
+        def convert(r):
+            if r is None:
+                return 'error', tuple(pose), (0.0, 0.0, 0.0), 0.0, 'no_server'
+            p, q = r.pose.pose.position, r.pose.pose.orientation
+            yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+            return r.object_class, (p.x, p.y, p.z, yaw), (r.size.x, r.size.y, r.size.z), r.confidence, r.message
+        return ServiceHandle(self.inspect_client, req, convert)
+
+    def update(self, item_id, status, material='', bin_id='', skip_reason='', object_class=''):
         req = UpdateItem.Request(id=item_id, status=status, material=material, bin_id=bin_id,
-                                 skip_reason=skip_reason)
+                                 skip_reason=skip_reason, object_class=object_class)
         h = ServiceHandle(self.update_client, req, lambda r: r is not None and r.success)
         end = time.monotonic() + 5.0
         while not h.done() and time.monotonic() < end:
@@ -396,14 +429,19 @@ class TaskNode(Node):
                 it = self.items.get(item_id)
                 if it is not None:
                     it.status, it.bin_id = status, bin_id
+                    if object_class:
+                        it.object_class = object_class
                     it.override_until = self.now() + 3.0
                     for c in self.compartments.values():
                         if item_id in c:
                             c.remove(item_id)
                     if status == 1 and bin_id in self.compartments:
                         self.compartments[bin_id].append(item_id)
-        self.log({'event': 'update', 'item': item_id, 'status': status, 'ok': ok, 'material': material,
-                  'bin': bin_id, 'reason': skip_reason})
+        rec = {'event': 'update', 'item': item_id, 'status': status, 'ok': ok, 'material': material,
+               'bin': bin_id, 'reason': skip_reason}
+        if object_class:
+            rec['class'] = object_class
+        self.log(rec)
         return ok
 
     def cmd_vel(self, vx, vy, wz):
@@ -421,7 +459,8 @@ class TaskNode(Node):
     def servers_ready(self):
         return (self.nav.server_is_ready() and self.pick_client.server_is_ready()
                 and self.place_client.server_is_ready() and self.classify_client.service_is_ready()
-                and self.update_client.service_is_ready())
+                and self.update_client.service_is_ready()
+                and (self.inspect_client is None or self.inspect_client.service_is_ready()))
 
     def tick(self):
         if self.robot is None or self.task.state in ('DONE', 'FELL'):

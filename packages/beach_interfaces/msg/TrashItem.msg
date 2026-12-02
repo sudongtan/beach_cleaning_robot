@@ -6,7 +6,7 @@ uint8 SKIPPED = 3     # given up (see skip_reason)
 
 string id                           # world-model id, e.g. wm_007
 string scene_id                     # id from bench/scenes.yaml if known (ground truth only), else empty
-string object_class                 # trash | distractor
+string object_class                 # trash | distractor | candidate (C3: on the sand, not identified yet)
 string material                     # pet | metal | glass | residual; empty until classified
 string bin_id                       # recyclable | residual: compartment (COLLECTED) or bin (PLACED); else empty
 geometry_msgs/PoseStamped pose      # map frame; bbox centre (half the height above the base), orientation = item yaw

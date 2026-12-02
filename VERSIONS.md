@@ -59,6 +59,8 @@ Recorded 2026-10-12 on the dev machine (native, no container).
 | [legubiao/quadruped_ros2_control](https://github.com/legubiao/quadruped_ros2_control) | `4dfc15ea73e7e453019a685d2199fd8406c93896` (2026-02-22) | dev | Apache-2.0. Patches in `patches/quadruped_ros2_control/`: `0001` link the Pinocchio 4 imported target, `0002` kp/kd `initial_value`s in `gz_quadruped_hardware`. Not built: ocs2 controller, unitree_sdk2 hardware, unitree_joystick_input (`patches/setup_deps.sh` adds COLCON_IGNORE). `rl_quadruped_controller` is built since A2b (needs libtorch); its policies come from `go2_description/config/{himloco,legged_gym,robot_lab}`. |
 | [Interbotix/interbotix_ros_manipulators](https://github.com/Interbotix/interbotix_ros_manipulators) | `01c557d65f781697c3a05bffebafbd3404e03eab` (2025-01-02) | jazzy | BSD-3-Clause. Only `interbotix_xsarm_descriptions` is built (WidowX 250 6DOF meshes); everything else gets COLCON_IGNORE. |
 
+| [mikeferguson/simple_grasping](https://github.com/mikeferguson/simple_grasping) | `a8627a7aa2c94b9332a600178bcc1d89062da0d5` (tag 0.5.0) | ros2 | BSD-3-Clause. C4 offline tool only (`packages/perception/tools/close_sg.py`, the off-the-shelf pose variant); not in any launch file or `package.xml`. Built from source with [mikeferguson/grasping_msgs](https://github.com/mikeferguson/grasping_msgs) `02614fe8e3ef2628ab568b6769afa5748e9147fa` (0.5.0) and [ros-perception/perception_pcl](https://github.com/ros-perception/perception_pcl) `c5e7e72d20cbbc164e9d940f75ae2a6ae5bbf41a` (jazzy; only `pcl_ros`). Same release as apt `ros-jazzy-simple-grasping` 0.5.0, which the Dockerfile installs instead. |
+
 Evaluated but not used: [khaledgabr77/unitree_go2_ros2](https://github.com/khaledgabr77/unitree_go2_ros2) `55ff151632a0220bf3ae0c0772392615d86da7a8` (2026-09-08), kept in `~/ros2_ws/src` with a COLCON_IGNORE.
 
 ## D0 prep: Mac (Isaac scene builder, no ROS) and Isaac Sim
@@ -88,3 +90,27 @@ from `sim/isaac/requirements-mac.txt` (`notes/briefs/D0_prep.md` §1).
 | `isaac_pd_chain` | ours (`packages/sim_bridge_isaac`) | chainable joint PD for Isaac's in-process `ros2_control` (decisions 2026-11-23) |
 | torch for `rl_quadruped_controller` on the Isaac host | Isaac Sim 6.2's bundled 2.11.0+cu128 (`/isaac-sim/extsDeprecated/omni.isaac.ml_archive/pip_prebundle/torch`), CPU libraries through `sim/isaac/tools/isaac_torch/TorchConfig.cmake` | the controller runs in Isaac's process, which has that torch loaded; built against libtorch 2.5.0 it failed in `on_activate` (GPU D1-1). `setup_ros_host.sh` `TORCH_CMAKE=auto` picks it when present |
 | Isaac `isaacsim.ros2.control` | 0.1.6 in Isaac Sim 6.2.0, linked against NVIDIA's `nv_ros2` Jazzy build of 2026-08-31 (tag v6.2.0 `deps/isaac-sim.packman.xml`) | the in-process controller manager |
+
+## Perception venv (B6, 2026-11-05)
+
+`~/venvs/beach_perception`, created with `python3 -m venv --system-site-packages --without-pip` + PyPA's
+`get-pip.py` (this machine has no `ensurepip`); pinned in `requirements-perception.txt`. The YOLOE
+detector node runs with this interpreter (launch prefix `BEACH_PERCEPTION_PYTHON`). numpy and OpenCV
+come from the system (1.26.4, 4.6.0): the versions `ultralytics` pulls in (numpy 2.5, opencv-python 5.0)
+break cv_bridge and scipy and are removed from the venv.
+
+| Package | Version | Why |
+|---|---|---|
+| torch / torchvision (CPU wheels, download.pytorch.org/whl/cpu) | 2.15.0+cpu / 0.29.2+cpu | YOLOE export (Ultralytics) |
+| ultralytics | 8.4.202 | YOLOE-26 (>= 8.4.0 needed); **AGPL-3.0** |
+| openvino | 2026.4.1 | CPU inference of the exported model |
+| clip (ultralytics/CLIP), ftfy, regex | installed by Ultralytics on the first `set_classes` | text encoder tokenizer |
+
+Runtime downloads (into `models/`, git-ignored; `perception/tools/export_yoloe.py`): `yoloe-26s-seg.pt`,
+`mobileclip2_b.ts` (242 MB, MobileCLIP2 text encoder), from the Ultralytics assets releases.
+The dev container (`docker/dev/Dockerfile`, 2026-11-24: Jazzy, libtorch, the workspace; `make test` 626 passed, 2 skipped) does not
+install this venv: the YOLOE and CLIP tools need `requirements-perception.txt` on top (not done).
+
+## Perception venv additions (C5, was C4)
+
+- `open_clip_torch` 4.2.1 (MIT), pulls `timm` 1.0.31 (Apache-2.0), in `~/venvs/beach_perception`; not in the dev container (above). Model `MobileCLIP-S2`, tag `datacompdr`: weights under Apple's `apple-ascl` licence (see `docs/` when C5 is merged).

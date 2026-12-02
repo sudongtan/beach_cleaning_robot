@@ -23,6 +23,7 @@ setup(
         'console_scripts': [
             'ground_truth = localization.ground_truth:main',
             'imu_relay = localization.imu_relay:main',
+            'leg_odom_scale = localization.leg_odom_scale:main',
             'own_ekf = localization.own_ekf:main',
         ],
     },

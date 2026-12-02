@@ -6,6 +6,11 @@ localization:
     # orientation is world-referenced ENU and noiseless (measured 2026-11-05: yaw = ground truth); the
     # stddev only weights it in the EKF. 0.035 rad ~ 2 deg, a typical AHRS heading accuracy.
     orientation_stddev_rad: [0.01, 0.01, 0.035]
+  ekf:                           # localization:=ekf (packages/localization/config/ekf.yaml)
+    # /leg_odom linear twist x this before both EKFs (localization/leg_odom_scale.py); 1.0 = off (they read
+    # /leg_odom). 1 / 0.9303: the median ekf /odom scale of b6_moveit seeds 0 1 2 3 8 (drawn 2026-11-21T20:34:42Z;
+    # judged on 4 5 6 7 9), notes/logs/C1.md "leg_odom scale"
+    leg_odom_scale: 1.0749
   own_ekf:                       # localization:=own_ekf (localization/own_ekf.py, ekf_core.py)
     # process noise spectral densities (per s) for x, y, yaw, vx, vy, wz; start values from the
     # robot_localization tutorial's diagonal (x, y 1e-3 local; yaw 0.01; vx, vy 0.5; wz 0.3); vx, vy x10 after

@@ -1,0 +1,17 @@
+standing off1 RTF 0.606 load 6.47
+standing on RTF 0.512 load 7.84
+node alive
+0
+[INFO] [1795505133.752721261] [perception]: far_classical: 18 frames, median 278 ms, p95 339 ms
+standing off2 RTF 0.588 load 6.94
+walking off1 RTF 0.363 load 15.48
+13
+walking on RTF 0.315 load 16.10
+node alive
+0
+[INFO] [1795505553.445584531] [perception]: far_classical: 3 frames, median 487 ms, p95 583 ms
+[INFO] [1795505646.264723686] [perception]: far_classical: 60 frames, median 364 ms, p95 471 ms
+13
+walking off2 RTF 0.344 load 14.74
+12
+/home/xd/wt/tools/c3c4_rtf_rate.sh: line 18: 3798991 Killed                  setsid make run SEED=101 HEADLESS=true GZ_PARTITION=$GZ_PARTITION LOCO=$LOCO RUN_ID=c3c4rtf_$pass > $LOG 2>&1

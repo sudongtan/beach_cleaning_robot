@@ -16,6 +16,7 @@ os.environ['ROS_AUTOMATIC_DISCOVERY_RANGE'] = 'LOCALHOST'
 from beach_interfaces.msg import TrashItem, WorldModel  # noqa: E402
 from beach_interfaces.srv import UpdateItem  # noqa: E402
 from geometry_msgs.msg import TransformStamped  # noqa: E402
+from nav_msgs.msg import Odometry  # noqa: E402
 from rclpy.duration import Duration  # noqa: E402
 from rclpy.executors import SingleThreadedExecutor  # noqa: E402
 from rclpy.parameter import Parameter  # noqa: E402
@@ -59,8 +60,17 @@ def test_world_model_node():
         stamp = fake.get_clock().now().to_msg()
         cam, grip = tf('camera_link', (10.0, 15.0, 0.34)), tf('arm_ee_gripper_link', (10.4, 15.0, 0.5))
         cam.header.stamp = grip.header.stamp = stamp
-        StaticTransformBroadcaster(fake).sendTransform([cam, grip])
+        map_odom = tf('odom', (0.0, 0.0, 0.0))
+        map_odom.header.stamp = stamp
+        StaticTransformBroadcaster(fake).sendTransform([cam, grip, map_odom])
         pub = fake.create_publisher(Detection3DArray, '/detections', 10)
+        global_pub = fake.create_publisher(Odometry, '/odom/global', 10)
+
+        def localized():                                  # from 10 s ago, steady: past the H18 hold and the H20 gate
+            for age in (10.0, 6.5, 2.0):
+                odom = Odometry()
+                odom.header.stamp = (fake.get_clock().now() - Duration(seconds=age)).to_msg()
+                global_pub.publish(odom)
         got = []
         fake.create_subscription(WorldModel, '/world_model', got.append, 10)
         client = fake.create_client(UpdateItem, '/world_model/update_item')
@@ -70,10 +80,14 @@ def test_world_model_node():
         rng = np.random.default_rng(1)
         end = time.monotonic() + 2.5
         while time.monotonic() < end:
+            if not node.hold.open:
+                localized()
             noise = rng.normal(0, 0.05, 2)
-            pub.publish(detections([('trash_04', 'trash', (3.0 + noise[0], noise[1], -0.3)),
-                                    ('', 'trash', (0.4, 0.0, 0.16)),            # the held item at the gripper
-                                    ('', 'trash', (0.0, -11.0, -0.3))]))        # map (10, 4): outside the geofence
+            msg = detections([('trash_04', 'trash', (3.0 + noise[0], noise[1], -0.3)),
+                              ('', 'trash', (0.4, 0.0, 0.16)),            # the held item at the gripper
+                              ('', 'trash', (0.0, -11.0, -0.3))])         # map (10, 4): outside the geofence
+            msg.header.stamp = fake.get_clock().now().to_msg()
+            pub.publish(msg)
             ex.spin_once(timeout_sec=0.05)
         last = got[-1]
         assert len(last.items) == 1

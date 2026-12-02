@@ -75,3 +75,23 @@ def test_distractor_has_no_bin():
 
 def test_every_material_has_a_rule():
     assert MATERIALS <= set(SORTING['rules'])
+
+
+def test_ground_truth_inspector_nearest_object_in_the_request_frame():
+    import math
+    import numpy as np
+    from perception.logic import inspect_truth
+
+    def pose(x, y, yaw):
+        T = np.eye(4)
+        T[:2, :2] = [[math.cos(yaw), -math.sin(yaw)], [math.sin(yaw), math.cos(yaw)]]
+        T[:3, 3] = (x, y, 0.03)
+        return T
+    objs = [('trash_01', 'pet', pose(2.0, 1.0, 0.2), (0.2, 0.07, 0.07)),
+            ('rock_01', 'rock', pose(2.5, 1.0, 0.0), (0.1, 0.1, 0.08))]
+    odom_from_map = pose(-1.0, 0.0, math.pi / 2)                 # odom = map rotated 90 deg, shifted
+    cls, p, size, sid = inspect_truth(objs, odom_from_map, (-2.0, 2.0), 0.15, {'pet'})
+    assert (cls, sid, size) == ('trash', 'trash_01', (0.2, 0.07, 0.07))
+    assert np.allclose(p, (-2.0, 2.0, 0.06, 0.2 + math.pi / 2))       # the helper lifts the frame 0.03 too
+    assert inspect_truth(objs, odom_from_map, (-2.0, 2.5), 0.15, {'pet'})[0] == 'distractor'
+    assert inspect_truth(objs, odom_from_map, (0.0, 0.0), 0.15, {'pet'}) == ('none', None, None, '')

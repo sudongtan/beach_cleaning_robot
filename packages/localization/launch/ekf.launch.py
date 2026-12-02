@@ -9,10 +9,13 @@
 The datum (map origin) is the scene's geo origin (bench/scenes.yaml `geo`, the simulator's
 spherical_coordinates), so `map` is the scene frame; the global EKF starts at the scene's
 robot_start pose (a known docking pose). Parameters: packages/localization/config/ekf.yaml.
+With config/localization.yaml `ekf.leg_odom_scale` other than 1.0, leg_odom_scale relays /leg_odom scaled to
+/localization/leg_odom and both EKFs read that (C1 questions item 5; 1.0 = off).
 """
 import os
 
 import yaml
+from localization.leg_odom_scale import scale_of
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
@@ -36,12 +39,16 @@ def launch_setup(context):
     params = os.path.join(get_package_share_directory('localization'), 'config', 'ekf.yaml')
     sim = {'use_sim_time': True}
     geo = scene['geo']
+    scaled = scale_of(repo) != 1.0
+    leg = {'odom0': '/localization/leg_odom'} if scaled else {}
     return [
         Node(package='localization', executable='imu_relay', output='screen', parameters=[{'repo': repo, **sim}]),
+    ] + ([Node(package='localization', executable='leg_odom_scale', output='screen',
+               parameters=[{'repo': repo, **sim}])] if scaled else []) + [
         Node(package='robot_localization', executable='ekf_node', name='ekf_local', output='screen',
-             parameters=[params, sim], remappings=[('odometry/filtered', '/odom')]),
+             parameters=[params, sim, leg], remappings=[('odometry/filtered', '/odom')]),
         Node(package='robot_localization', executable='ekf_node', name='ekf_global', output='screen',
-             parameters=[params, sim, {'initial_state': initial_state(scene['robot_start']['pose'])}],
+             parameters=[params, sim, leg, {'initial_state': initial_state(scene['robot_start']['pose'])}],
              remappings=[('odometry/filtered', '/odom/global')]),
         Node(package='robot_localization', executable='navsat_transform_node', name='navsat_transform',
              output='screen',

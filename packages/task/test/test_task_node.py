@@ -2,6 +2,7 @@
 the first waypoints to a fake /nav/goal server only while safety is ok, and writes the event
 log. Needs a sourced ROS environment (skipped otherwise)."""
 
+import dataclasses
 import json
 import os
 import threading
@@ -131,3 +132,107 @@ def test_detection_matched_to_world_model_item():
     assert match_item(items, {}, 'trash', 1.03, 1.0, '', 0.3) == 'wm_000'
     assert match_item(items, {}, 'distractor', 1.0, 1.0, '', 0.3) == 'wm_002'
     assert match_item(items, {}, 'trash', 3.0, 3.0, '', 0.3) is None
+    cand = {'wm_009': dataclasses.replace(items['wm_000'], id='wm_009', object_class='candidate')}
+    assert match_item(cand, {}, 'trash', 1.03, 1.0, '', 0.3) == 'wm_009'           # C3/C4: candidate matches any
+    assert match_item(cand, {}, 'distractor', 1.03, 1.0, '', 0.3) == 'wm_009'
+
+
+@pytest.mark.parametrize('depth', [1, 100])
+def test_tf_static_from_two_latched_publishers(monkeypatch, depth):
+    """C1 (H1): with ground-truth localization two nodes latch /tf_static (map -> odom and
+    robot_state_publisher's mount). Depth 1 (off) keeps only one of them, so the camera mount
+    can be lost; task.yaml tf_static_depth 100 keeps both."""
+    import yaml
+
+    from geometry_msgs.msg import TransformStamped
+    from tf2_msgs.msg import TFMessage
+
+    import task.node as task_node
+    load = yaml.safe_load
+
+    def with_depth(f):
+        d = load(f)
+        if isinstance(d, dict) and 'task' in d:
+            d['task']['fsm']['tf_static_depth'] = depth
+        return d
+    monkeypatch.setattr(task_node.yaml, 'safe_load', with_depth)
+    rclpy.init()
+    try:
+        task = TaskNode(parameter_overrides=[Parameter('repo', value=str(REPO)), Parameter('seed', value=3),
+                                             Parameter('run_id', value=f'test_tf_static_{depth}')])
+        static = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        pubs = []
+        for parent, child in (('map', 'odom'), ('base_link', 'camera_link')):
+            node = rclpy.create_node(f'static_{child}')
+            tf = TransformStamped()
+            tf.header.frame_id, tf.child_frame_id = parent, child
+            tf.transform.rotation.w = 1.0
+            pub = node.create_publisher(TFMessage, '/tf_static', static)
+            pub.publish(TFMessage(transforms=[tf]))
+            pubs.append(node)
+        # both latched samples reach the reader's history before the task node runs a callback
+        time.sleep(1.5)
+        ex = MultiThreadedExecutor()
+        ex.add_node(task)
+        end = time.time() + 2.0
+        while time.time() < end:
+            ex.spin_once(timeout_sec=0.1)
+        frames = set(task.tf_buffer.all_frames_as_string().split())
+        have = {f for f in ('odom', 'camera_link') if f'Frame {f}' in task.tf_buffer.all_frames_as_string()}
+        if depth == 1:
+            assert len(have) == 1, frames
+        else:
+            assert have == {'odom', 'camera_link'}, frames
+    finally:
+        rclpy.shutdown()
+        (REPO / 'results' / 'runs' / f'test_tf_static_{depth}.jsonl').unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize('on', [False, True])
+@pytest.mark.parametrize('localization', ['planar', 'ground_truth'])
+def test_map_bin_goal_z_under_a_planar_map_pose(monkeypatch, on, localization):
+    """C1 (H13): a bin goal in `map` carries the scene's rim over the true ground. Under a planar
+    localization (z, roll, pitch exactly 0) base_link sits at map z 0, so the rim must come down by
+    the base's true height (terrain + planar_base_height_m) to be right in base_link; with the
+    switch off (or ground-truth localization) the goal keeps the scene's rim."""
+    import sys
+
+    import yaml
+
+    import task.node as task_node
+    load = yaml.safe_load
+
+    def with_switch(f):
+        d = load(f)
+        if isinstance(d, dict) and 'task' in d:
+            d['task']['fsm']['map_goal_planar_z'] = on
+        return d
+    monkeypatch.setattr(task_node.yaml, 'safe_load', with_switch)
+    sent = []
+    monkeypatch.setattr(task_node, 'ActionHandle', lambda client, goal, convert, feedback=None: sent.append(goal))
+    rclpy.init()
+    try:
+        task = TaskNode(parameter_overrides=[Parameter('repo', value=str(REPO)), Parameter('seed', value=3),
+                                             Parameter('run_id', value='test_map_goal_z')])
+        bin_id, (bx, by, rim, byaw) = next(iter(task.task.bins.items()))
+        x, y = bx - 0.9, by
+        base_z = 0.0 if localization == 'planar' else 0.33   # ground truth: the trunk's real height
+        msg = Odometry()
+        msg.pose.pose.position.x, msg.pose.pose.position.y, msg.pose.pose.position.z = x, y, base_z
+        msg.pose.pose.orientation.w = 1.0
+        task.on_odom(msg)
+        task.place('bin', 'it', bin_id, (bx, by, rim, byaw), frame='map')
+        task.place('bin', 'it', bin_id, (bx, by, rim, byaw), frame='odom')
+        z_map, z_odom = (g.pose.pose.position.z for g in sent)
+        sys.path.insert(0, str(REPO / 'sim' / 'common'))
+        from terrain import height_at
+        true_base = float(height_at(task.terrain, x, y)) + task.planar_base_height
+        assert z_odom == pytest.approx(rim)                 # odom goals are consistent already
+        if on and localization == 'planar':
+            assert z_map == pytest.approx(rim - true_base)  # = the rim's height over the base
+            assert 0.1 < z_map < 0.5
+        else:
+            assert z_map == pytest.approx(rim)
+    finally:
+        rclpy.shutdown()
+        (REPO / 'results' / 'runs' / 'test_map_goal_z.jsonl').unlink(missing_ok=True)

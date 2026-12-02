@@ -49,8 +49,10 @@ def stamp(msg):
     return msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
 
 
-def run_own(msgs, scene, cfg, imu_std):
-    """Own EKF over the recorded sensors -> {'map': [(t, x, y, yaw)], 'odom': [...]}."""
+def run_own(msgs, scene, cfg, imu_std, sample_topic='/gnss/fix'):
+    """Own EKF over the recorded sensors -> {'map': [(t, x, y, yaw)], 'odom': [...]}, sampled after each
+    sample_topic message (the default /gnss/fix samples right after a GNSS update, 10 Hz; /leg_odom samples
+    at the node's publish rate, C1 H2)."""
     geo = scene['geo']
     enu = LocalEnu(geo['latitude_deg'], geo['longitude_deg'], geo.get('elevation_m', 0.0))
     start = scene['robot_start']['pose']
@@ -91,6 +93,7 @@ def run_own(msgs, scene, cfg, imu_std):
             c = m.position_covariance
             glob.update_gnss(t, e, n, max(c[0], 1e-4), max(c[4], 1e-4), lever)
             local.s[6] = glob.scale()                  # the odom filter uses the calibrated scale
+        if topic == sample_topic:
             out['map'].append((t, *glob.pose()))
             out['odom'].append((t, *local.pose()))
     print(f'own EKF: GNSS used {glob.gnss_used}, gated out {glob.gnss_rejected}, lever {lever}, '

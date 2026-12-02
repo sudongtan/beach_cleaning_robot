@@ -7,6 +7,9 @@ SEARCH -> APPROACH -> PICK -> CLASSIFY -> STORE (or PUT_BACK) -> SEARCH ...
           bin_standoff_m, since Nav2 won't start facing the bin) -> GO_TO_BIN (next bin) -> SEARCH
        -> DONE when the search is finished, no trash is left and the basket is empty.
        -> FELL (terminal) as soon as the body tilt exceeds fall_tilt_deg.
+With inspect.mode != off (C4): APPROACH (Nav2 done) -> INSPECT (turn to face the item, settle, /inspect; no arm
+motion) -> trash: APPROACH (final) with the close look's pose and size | distractor / none: SKIPPED.
+Items of class candidate (C3) are targets like trash; without candidates or inspect nothing changes.
 Before any Nav2 goal (nav_start: escape): unless the robot can turn on the spot without its footprint's
 outline touching a lethal map cell, the task first gets to such a pose (Escape), then sends the goal.
 
@@ -16,7 +19,8 @@ io interface (actions return handles with done() and result()):
   classify()                               result: (material, bin_id, confidence)
   place(target, item_id, bin_id, (x, y, z, yaw))  target: 'compartment' | 'bin' | 'ground'
                                            result: (success, message)
-  update(item_id, status, material='', bin_id='', skip_reason='') -> bool    (world model)
+  update(item_id, status, material='', bin_id='', skip_reason='', object_class='') -> bool    (world model)
+  inspect(item_id, (x, y, z, yaw), frame)  result: (object_class, (x, y, z, yaw), size, confidence, message)
   cmd_vel(vx, vy, wz)                      final approach / bin step / leaving a bin, through the safety supervisor
   log(record)                              event log (dict)
 
@@ -28,6 +32,7 @@ import math
 from dataclasses import dataclass, field
 
 SEEN, COLLECTED, PLACED, SKIPPED = 0, 1, 2, 3
+TARGET_CLASSES = ('trash', 'candidate')
 COMPARTMENTS = ('recyclable', 'residual')
 
 
@@ -100,6 +105,12 @@ def relative_bin(ref_map, ref_local, other_map):
     return lx + c * dx - s * dy, ly + s * dx + c * dy, lz + oz - rz, wrap(oyaw + dyaw)
 
 
+def window_mean(track, t0, t1):
+    """Mean (ex, ey, eh) of the (t, ex, ey, eh) samples with t0 < t <= t1; None if there are none."""
+    w = [e[1:] for e in track if t0 < e[0] <= t1]
+    return tuple(sum(v) / len(w) for v in zip(*w)) if w else None
+
+
 def to_robot(robot, x, y):
     """Map point -> robot frame (x forward, y left)."""
     rx, ry, ryaw = robot
@@ -166,6 +177,8 @@ class Task:
     item_since: float = 0.0
     settle_since: float = None
     settle_sum: list = None
+    settle_track: list = None                    # settle_final: (t, ex, ey) samples of the current settle
+    settle_retries: int = 0                      # settle_final: failed final checks for this target
     nav_since: float = 0.0
     material: str = ''
     bin_id: str = ''
@@ -180,10 +193,13 @@ class Task:
     best_since: float = 0.0                      # ... and since when
     trail: list = field(default_factory=list)    # own moves since the last Nav2 goal: robot poses
     bin_approach_fails: int = 0                  # bin final approaches without progress in a row
+    inspected: dict = field(default_factory=dict)  # item id -> (pose, size, frame) from the close look (C4)
+    inspect_since: float = 0.0
 
     # --- helpers ------------------------------------------------------------------------
     def go(self, state, snap, item=None, sub=''):
         self.state, self.sub, self.pending, self.settle_since = state, sub, None, None
+        self.settle_retries = 0
         if item is not None:
             if item != self.item:
                 self.item_since = snap.t
@@ -211,7 +227,7 @@ class Task:
         self.cmd_t = snap.t
         self.io.cmd_vel(*self.cmd)
         if not isinstance(self.pending, Escape):
-            self.record(snap.robot)
+            self.record(self.trail_pose(snap))
 
     def record(self, pose):
         """Add an own-move pose to the trail. Back near an older pose (a back-out after going in), the
@@ -230,8 +246,14 @@ class Task:
         r, self.pending = self.pending.result(), None
         return r
 
-    def skip(self, snap, reason):
-        self.io.update(self.item, SKIPPED, skip_reason=reason)
+    def inspecting(self):
+        return self.cfg.get('inspect', {}).get('mode', 'off') != 'off'
+
+    def skip(self, snap, reason, object_class=''):
+        if object_class:
+            self.io.update(self.item, SKIPPED, skip_reason=reason, object_class=object_class)
+        else:
+            self.io.update(self.item, SKIPPED, skip_reason=reason)
         self.io.log({'t': round(snap.t, 2), 'event': 'skipped', 'item': self.item, 'reason': reason})
         self.stop()
         self.item = ''
@@ -254,6 +276,24 @@ class Task:
         if self.cfg['escape']['travel_frame'] == 'odom' and snap.local_robot is not None:
             return snap.local_robot
         return snap.robot
+
+    def trail_pose(self, snap):
+        """Pose the trail is recorded and retraced in (escape trail_frame): `odom` (smooth) or `map` (B3
+        baseline). Retracing map poses under EKF jumps of 0.1-0.3 m drives the robot by the jump, also
+        towards a bin (c1_b5_ekf s3). The outline checks stay on the map pose (the costmap's frame)."""
+        if self.cfg['escape'].get('trail_frame', 'map') == 'odom' and snap.local_robot is not None:
+            return snap.local_robot
+        return snap.robot
+
+    def to_trail(self, snap, pose):
+        """A map pose in the trail's frame: through the current map -> odom offset (robot vs local_robot)."""
+        drive = self.trail_pose(snap)
+        if drive is snap.robot:
+            return tuple(pose)
+        rx, ry, ryaw = snap.robot
+        dx, dy = to_robot(snap.robot, pose[0], pose[1])          # pose relative to the robot (map)
+        c, s = math.cos(drive[2]), math.sin(drive[2])
+        return (drive[0] + c * dx - s * dy, drive[1] + s * dx + c * dy, wrap(drive[2] + pose[2] - ryaw))
 
     def outline_clear(self, pose):
         """Is the footprint's outline at pose (x, y, yaw), grown by outline_margin_m, on free map cells
@@ -311,7 +351,8 @@ class Task:
             return
         e.track(self.travel_pose(snap))
         free = self.turn_free(snap.robot)
-        while self.trail and self.reached(snap.robot, self.trail[-1]):
+        drive = self.trail_pose(snap)                  # the trail's frame (escape trail_frame)
+        while self.trail and self.reached(drive, self.trail[-1]):
             self.trail.pop()
         if not free and not self.trail:
             x, y, yaw = snap.robot
@@ -319,20 +360,21 @@ class Task:
                 e.stage = 1
                 p = self.straight_to_turn_free(snap.robot)
                 if p is not None:
-                    self.trail.append(p)
+                    self.trail.append(self.to_trail(snap, p))
             if not self.trail and e.stage == 1 and not self.outline_clear(snap.robot):
                 e.stage = 2
                 turn = self.clear_heading(snap.robot)
                 if turn is not None:
-                    self.trail.append((x, y, turn))
+                    self.trail.append(self.to_trail(snap, (x, y, turn)))
             if not self.trail and e.stage == 2 and not self.outline_clear(snap.robot):
                 e.stage = 3
-                self.trail.append((x - ec['back_m'] * math.cos(yaw), y - ec['back_m'] * math.sin(yaw), yaw))
+                self.trail.append(self.to_trail(snap, (x - ec['back_m'] * math.cos(yaw),
+                                                       y - ec['back_m'] * math.sin(yaw), yaw)))
         stalled = False
         if not free and self.trail:
             tx, ty, tyaw = self.trail[-1]
-            stalled = e.stalled(self.trail[-1], math.dist((tx, ty), snap.robot[:2]),
-                                abs(wrap(tyaw - snap.robot[2])), snap.t, {**fa, **ec})
+            stalled = e.stalled(self.trail[-1], math.dist((tx, ty), drive[:2]),
+                                abs(wrap(tyaw - drive[2])), snap.t, {**fa, **ec})
         if free or not self.trail or e.travelled > ec['max_m'] or stalled:
             self.stop()
             self.io.log({'t': round(snap.t, 2), 'event': 'escape_done', 'turn_free': free, 'stalled': stalled,
@@ -343,10 +385,10 @@ class Task:
             self.nav_since = snap.t
             return
         tx, ty, tyaw = self.trail[-1]
-        x, y = to_robot(snap.robot, tx, ty)
+        x, y = to_robot(drive, tx, ty)
         clip = lambda v, m: max(-m, min(m, v))         # noqa: E731
         self.move(snap, clip(fa['gain'] * x, fa['max_vx']), clip(fa['gain'] * y, fa['max_vy']),
-                  clip(fa['gain'] * wrap(tyaw - snap.robot[2]), fa['max_wz']))
+                  clip(fa['gain'] * wrap(tyaw - drive[2]), fa['max_wz']))
 
     def reached(self, robot, pose):
         return (math.dist(pose[:2], robot[:2]) <= self.cfg['final_approach']['tolerance_m']
@@ -370,6 +412,12 @@ class Task:
         """(robot pose, (x, y, z, yaw), frame) for the close-range work on item it: its latest
         detection in odom when close_range is `odom` and a fresh one exists (the map estimate may
         have moved since it was seen: B4), else the world model's map position (`map`, baseline)."""
+        if it.id in self.inspected:                      # the close look's pose (C4)
+            pose, _, frame = self.inspected[it.id]
+            if frame == 'map':
+                return snap.robot, pose, 'map'
+            if snap.local_robot is not None:
+                return snap.local_robot, pose, 'odom'
         if self.cfg['close_range'] == 'odom' and snap.local_robot is not None and it.id in snap.local_items:
             return snap.local_robot, snap.local_items[it.id], 'odom'
         return snap.robot, (it.x, it.y, it.z, it.yaw), 'map'
@@ -394,7 +442,7 @@ class Task:
 
     def nearest_trash(self, snap):
         rx, ry, _ = snap.robot
-        todo = [it for it in snap.items.values() if it.status == SEEN and it.object_class == 'trash'
+        todo = [it for it in snap.items.values() if it.status == SEEN and it.object_class in TARGET_CLASSES
                 and (self.allowed is None or self.allowed(it.x, it.y))]
         return min(todo, key=lambda it: math.hypot(it.x - rx, it.y - ry), default=None)
 
@@ -424,12 +472,12 @@ class Task:
             return self.escape_tick(snap)
         if not snap.safety_ok and self.pending is None:
             if (self.state, self.sub) in (('APPROACH', 'final'), ('GO_TO_BIN', 'final'), ('PLACE', 'leave'),
-                                          ('PLACE', 'step')):
+                                          ('PLACE', 'step'), ('INSPECT', 'face')):
                 self.stop()
                 self.best_since = snap.t                    # a safety pause is not "no progress"
 
             return                                      # pause: start nothing new
-        if self.item and self.state in ('APPROACH',) and snap.t - self.item_since > self.cfg['item_timeout_s']:
+        if self.item and self.state in ('APPROACH', 'INSPECT') and snap.t - self.item_since > self.cfg['item_timeout_s']:
             if self.pending is not None:
                 self.io.cancel_nav()
                 self.pending = None
@@ -475,8 +523,7 @@ class Task:
                 d = math.hypot(it.x - rx, it.y - ry)
                 yaw = math.atan2(it.y - ry, it.x - rx)
                 if d <= self.cfg['standoff_m'] + 0.3:   # already close: go straight to the final approach
-                    self.sub = 'final'
-                    return
+                    return self.to_final(snap)
                 return self.nav(snap, it.x - self.cfg['standoff_m'] * math.cos(yaw),
                                 it.y - self.cfg['standoff_m'] * math.sin(yaw), yaw)
             r = self.result()
@@ -484,7 +531,7 @@ class Task:
                 self.io.cancel_nav()
                 self.pending, r = None, False
             if r is True:
-                self.sub = 'final'
+                return self.to_final(snap)
             elif r is False:
                 self.nav_fails += 1
                 if self.nav_fails > self.cfg['nav_retries']:
@@ -514,13 +561,56 @@ class Task:
                   clip(fa['gain'] * y, fa['max_vy']),
                   clip(fa['gain'] * bearing, fa['max_wz']) if x > 0.2 else 0.0)
 
+    def to_final(self, snap):
+        """Nav2 is done: the final approach, after the close look when inspect is on (once per item)."""
+        if self.inspecting() and self.item not in self.inspected:
+            self.inspect_since = snap.t
+            return self.go('INSPECT', snap, self.item, 'face')
+        self.sub = 'final'
+
+    def state_inspect(self, snap):
+        """C4: turn to face the item (within face_tol_rad), stand still settle_s, ask /inspect. No arm motion."""
+        ic = self.cfg['inspect']
+        it = snap.items.get(self.item)
+        if it is None or it.status != SEEN:
+            return self.go('SEARCH', snap)
+        robot, pose, frame = self.item_target(snap, it)
+        if self.sub == 'face':
+            x, y = to_robot(robot, pose[0], pose[1])
+            bearing = math.atan2(y, x)
+            if abs(bearing) > ic['face_tol_rad']:
+                return self.move(snap, 0.0, 0.0, max(-ic['max_wz'], min(ic['max_wz'], ic['gain'] * bearing)))
+            self.stop()
+            self.sub, self.inspect_since = 'settle', snap.t
+            return
+        if self.sub == 'settle':
+            if snap.t - self.inspect_since >= ic['settle_s']:
+                self.pending, self.sub = self.io.inspect(self.item, pose, frame), 'look'
+            return
+        r = self.result()
+        if r is None:
+            return
+        cls, ipose, size, conf, msg = r
+        self.io.log({'t': round(snap.t, 2), 'event': 'inspect', 'item': self.item, 'class': cls,
+                     'pose': [round(v, 3) for v in ipose], 'size': [round(v, 3) for v in size],
+                     'confidence': round(conf, 3), 'message': msg, 'was': it.object_class})
+        if cls == 'trash':
+            if it.object_class != 'trash':
+                self.io.update(self.item, SEEN, object_class='trash')
+            self.inspected[self.item] = (tuple(ipose), tuple(size), frame)
+            return self.go('APPROACH', snap, self.item, 'final')
+        if cls == 'distractor':
+            return self.skip(snap, 'distractor', object_class='distractor')
+        self.skip(snap, 'not_found' if cls == 'none' else 'inspect_failed')
+
     def state_pick(self, snap):
         it = snap.items.get(self.item)
         if self.pending is None:
             if it is None or it.status != SEEN:
                 return self.go('SEARCH', snap)
             _, pose, frame = self.item_target(snap, it)
-            self.pending = self.io.pick(self.item, pose, it.size, frame=frame)
+            size = self.inspected[self.item][1] if self.item in self.inspected else it.size
+            self.pending = self.io.pick(self.item, pose, size, frame=frame)
             return
         r = self.result()
         if r is None:
@@ -625,21 +715,42 @@ class Task:
         the *mean* error over that time is within the window + settle_band_m: robot_lab's trunk sways
         3-4 cm at zero command, which the mean averages out and an instantaneous window doesn't (B4).
         short_x: if set, the mean x error may be at most this negative (short of the target) instead.
-        eh, tol_h: a heading error (rad) that must be within tol_h at the start and on the mean too."""
+        eh, tol_h: a heading error (rad) that must be within tol_h at the start and on the mean too.
+        settle_final (C1 H15, null = off): after settle_s also stand until the error has stopped changing
+        (the mean over the last still_window_s within still_change_m of the window before; at most max_wait_s
+        more), and that last window's mean must be inside the window too (window means: the sway averages
+        out); a failed final check moves again with the progress clock restarted, at most `retries` times per
+        target, then the mean alone decides."""
         fa = self.cfg['final_approach']
+        fin = fa.get('settle_final')
         if self.settle_since is None:
             if abs(ex) > tol_x or abs(ey) > tol_y or abs(eh) > tol_h:
                 return None
-            self.settle_since, self.settle_sum = snap.t, [0.0, 0.0, 0, 0.0]
+            self.settle_since, self.settle_sum, self.settle_track = snap.t, [0.0, 0.0, 0, 0.0], []
         s = self.settle_sum
         s[0], s[1], s[2], s[3] = s[0] + ex, s[1] + ey, s[2] + 1, s[3] + eh
+        self.settle_track.append((snap.t, ex, ey, eh))
         if snap.t - self.settle_since < fa['settle_s']:
             return False
+        if fin:
+            w = fin['still_window_s']
+            last = window_mean(self.settle_track, snap.t - w, snap.t)
+            before = window_mean(self.settle_track, snap.t - 2 * w, snap.t - w) or last
+            if (math.dist(last[:2], before[:2]) > fin['still_change_m']
+                    and snap.t - self.settle_since < fa['settle_s'] + fin['max_wait_s']):
+                return False
         self.settle_since = None
         b = fa['settle_band_m']
         lo = -(tol_x + b) if short_x is None else -short_x
-        return True if (lo <= s[0] / s[2] <= tol_x + b and abs(s[1] / s[2]) <= tol_y + b
-                        and abs(s[3] / s[2]) <= tol_h) else None
+        if not (lo <= s[0] / s[2] <= tol_x + b and abs(s[1] / s[2]) <= tol_y + b and abs(s[3] / s[2]) <= tol_h):
+            return None
+        if fin and self.settle_retries < fin['retries'] and not (
+                lo <= last[0] <= tol_x + b and abs(last[1]) <= tol_y + b and abs(last[2]) <= tol_h):
+            self.settle_retries += 1
+            self.best_dist = None
+            return None
+        self.settle_retries = 0
+        return True
 
     def bin_final_approach(self, snap):
         """Straight in towards the bin until base_link is bin_place_distance_m from its centre; with bin_axis,

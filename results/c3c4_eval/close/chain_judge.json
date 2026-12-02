@@ -1,0 +1,143 @@
+{
+ "per_model": {
+  "can_330": {
+   "class": "trash",
+   "objects": 15,
+   "c3_proposed": 1.0,
+   "close_views": 32,
+   "c4_rate": 0.969,
+   "chain": 0.969
+  },
+  "cigarette_pack": {
+   "class": "trash",
+   "objects": 16,
+   "c3_proposed": 0.812,
+   "close_views": 32,
+   "c4_rate": 0.781,
+   "chain": 0.635
+  },
+  "driftwood": {
+   "class": "distractor",
+   "objects": 16,
+   "c3_proposed": 1.0,
+   "close_views": 32,
+   "c4_rate": 0.0,
+   "chain": 0.0
+  },
+  "food_container": {
+   "class": "trash",
+   "objects": 16,
+   "c3_proposed": 1.0,
+   "close_views": 32,
+   "c4_rate": 0.0,
+   "chain": 0.0
+  },
+  "food_tin": {
+   "class": "trash",
+   "objects": 16,
+   "c3_proposed": 1.0,
+   "close_views": 32,
+   "c4_rate": 0.562,
+   "chain": 0.562
+  },
+  "glass_bottle_330": {
+   "class": "trash",
+   "objects": 16,
+   "c3_proposed": 1.0,
+   "close_views": 32,
+   "c4_rate": 0.906,
+   "chain": 0.906
+  },
+  "glass_jar": {
+   "class": "trash",
+   "objects": 16,
+   "c3_proposed": 1.0,
+   "close_views": 32,
+   "c4_rate": 0.844,
+   "chain": 0.844
+  },
+  "pet_bottle_500": {
+   "class": "trash",
+   "objects": 16,
+   "c3_proposed": 1.0,
+   "close_views": 32,
+   "c4_rate": 0.875,
+   "chain": 0.875
+  },
+  "poly_cup": {
+   "class": "trash",
+   "objects": 16,
+   "c3_proposed": 1.0,
+   "close_views": 32,
+   "c4_rate": 0.812,
+   "chain": 0.812
+  },
+  "rock_medium": {
+   "class": "distractor",
+   "objects": 16,
+   "c3_proposed": 1.0,
+   "close_views": 32,
+   "c4_rate": 0.0,
+   "chain": 0.0
+  },
+  "rock_small": {
+   "class": "distractor",
+   "objects": 14,
+   "c3_proposed": 1.0,
+   "close_views": 32,
+   "c4_rate": 0.0,
+   "chain": 0.0
+  },
+  "seaweed": {
+   "class": "distractor",
+   "objects": 16,
+   "c3_proposed": 0.0,
+   "close_views": 32,
+   "c4_rate": 0.188,
+   "chain": 0.0
+  },
+  "shell": {
+   "class": "distractor",
+   "objects": 16,
+   "c3_proposed": 0.0,
+   "close_views": 32,
+   "c4_rate": 0.281,
+   "chain": 0.0
+  }
+ },
+ "per_distance": {
+  "0-1": {
+   "boxes": 25,
+   "c3_recall": 0.92,
+   "chain": 0.661,
+   "chain_verdict_only": 0.88
+  },
+  "1-2": {
+   "boxes": 164,
+   "c3_recall": 0.9817,
+   "chain": 0.706,
+   "chain_verdict_only": 0.94
+  },
+  "2-3": {
+   "boxes": 306,
+   "c3_recall": 0.8987,
+   "chain": 0.646,
+   "chain_verdict_only": 0.86
+  },
+  "3-4": {
+   "boxes": 326,
+   "c3_recall": 0.862,
+   "chain": 0.62,
+   "chain_verdict_only": 0.825
+  },
+  "4-6.5": {
+   "boxes": 880,
+   "c3_recall": 0.8114,
+   "chain": 0.583,
+   "chain_verdict_only": 0.777
+  }
+ },
+ "c4_trash_pose_ok_rate": 0.719,
+ "c4_trash_called_rate": 0.957,
+ "chain_trash_overall": 0.698
+}

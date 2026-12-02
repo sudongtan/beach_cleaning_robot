@@ -23,6 +23,15 @@ import numpy as np
 LEGS = ('FL', 'FR', 'RL', 'RR')
 
 
+def published_velocity(last, last_stance, stamp, hold_s):
+    """The linear velocity to publish when no stance sample came since the last message: the last one
+    while the gap is at most hold_s (walking gaps are <= 0.04 s), zero after it (the robot lying at spawn,
+    2.7 s with no foot loaded, notes/logs/C1.md H17). hold_s None: the last one for ever (off)."""
+    if hold_s is None or last_stance is None or stamp - last_stance <= hold_s:
+        return last
+    return np.zeros(3)
+
+
 def rpy_matrix(roll, pitch, yaw):
     """URDF origin rotation: R = Rz(yaw) * Ry(pitch) * Rx(roll)."""
     cr, sr, cp, sp, cy, sy = (math.cos(roll), math.sin(roll), math.cos(pitch), math.sin(pitch),
@@ -138,6 +147,9 @@ def main():
             self.publish_dt = 1.0 / p('publish_hz', 50.0).value
             cov = p('twist_covariance_diag', [0.1, 0.1, 0.1, 0.1, 0.1, 0.05]).value
             self.no_stance_factor = p('no_stance_covariance_factor', 100.0).value
+            hold = p('no_stance_hold_s', -1.0).value
+            self.no_stance_hold_s = hold if hold >= 0.0 else None   # < 0: off, hold the last for ever
+            self.last_stance = None
             self.covariance = np.diag(cov)
             self.odometry, self.imu, self.last_sample, self.last_publish = None, None, 0.0, 0.0
             self.sum, self.count, self.last = np.zeros(3), 0, np.zeros(3)
@@ -169,11 +181,13 @@ def main():
                     self.count += 1
             if stamp - self.last_publish >= self.publish_dt:
                 self.last_publish = stamp
-                self.publish(msg.header.stamp)
+                self.publish(msg.header.stamp, stamp)
 
-        def publish(self, stamp):
+        def publish(self, stamp, now):
             if self.count:
-                self.last = self.sum / self.count
+                self.last, self.last_stance = self.sum / self.count, now
+            else:
+                self.last = published_velocity(self.last, self.last_stance, now, self.no_stance_hold_s)
             out = Odometry()
             out.header.stamp, out.header.frame_id, out.child_frame_id = stamp, self.frames[0], self.frames[1]
             out.pose.pose.orientation.w = 1.0

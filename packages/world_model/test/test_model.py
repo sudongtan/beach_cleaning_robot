@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from perception.logic import Fov
-from world_model.model import COLLECTED, PLACED, SEEN, SKIPPED, Coverage, DetectionQueue, WorldModel
+from world_model.model import COLLECTED, PLACED, SEEN, SKIPPED, Coverage, DetectionQueue, StartupHold, WorldModel
 
 REPO = Path(__file__).resolve().parents[3]
 CFG = yaml.safe_load(open(REPO / 'config' / 'world_model.yaml'))['world_model']
@@ -193,3 +193,101 @@ def test_queue_keeps_the_order():
     q, used = queue_with(1.0, 1.05), []
     q.process(1.1, lambda m: used.append(m) or True)
     assert used == ['m1.0', 'm1.05']
+
+
+def test_candidate_merges_with_a_known_class_and_never_replaces_it():
+    m = wm()
+    a = m.add_detection(0.0, 'candidate', 1.0, 1.0, 0.0, 0.3)
+    assert m.add_detection(0.1, 'trash', 1.1, 1.0, 0.0, 1.0) == a and m.items[a].object_class == 'trash'
+    assert m.add_detection(0.2, 'candidate', 1.0, 1.1, 0.0, 0.3) == a and m.items[a].object_class == 'trash'
+    b = m.add_detection(0.3, 'distractor', 3.0, 3.0, 0.0, 1.0)
+    assert m.add_detection(0.4, 'candidate', 3.1, 3.0, 0.0, 0.3) == b and m.items[b].object_class == 'distractor'
+    t = m.add_detection(0.5, 'trash', 3.0, 3.1, 0.0, 1.0)
+    assert t != b                                                       # known classes still don't merge
+    assert {it.id for it in m.remaining()} == {a, t}
+
+
+def test_candidates_are_remaining_and_the_close_look_sets_the_class():
+    m = wm()
+    c = m.add_detection(0.0, 'candidate', 1.0, 1.0, 0.0, 0.3)
+    assert [it.id for it in m.remaining()] == [c]
+    assert m.update(c, SKIPPED, skip_reason='distractor', object_class='distractor') == (True, 'ok')
+    assert m.items[c].object_class == 'distractor' and m.remaining() == []
+    d = m.add_detection(1.0, 'candidate', 5.0, 5.0, 0.0, 0.3)
+    assert m.update(d, SEEN, object_class='trash')[0] and m.items[d].object_class == 'trash'
+    assert m.update(d, SEEN)[0] and m.items[d].object_class == 'trash'          # empty = unchanged
+
+
+# C1 H18: the EKF's map position error (x, y, m) every 0.5 s from 0.5 s after spawn, robot standing
+# (stand test ~/wt/logs/c1/stand_ekf_s4, H17 on); the GNSS correction lands at ~3.5 s
+STAND_ERROR = [(0.407, -0.216), (0.595, -0.337), (0.637, -0.364), (0.641, -0.367), (0.641, -0.367),
+               (0.643, -0.368), (0.124, -0.094), (0.409, 0.264), (0.372, 0.039), (0.306, -0.235),
+               (0.202, -0.086), (0.08, -0.189), (0.067, -0.063), (0.135, 0.077), (0.061, 0.104),
+               (0.089, 0.09), (0.094, -0.032), (0.037, 0.095), (0.04, 0.043), (0.019, -0.052),
+               (0.032, -0.058), (0.027, -0.055), (0.012, -0.057), (0.089, -0.078), (0.087, -0.105),
+               (0.061, -0.201), (0.029, -0.19), (0.073, -0.258), (0.032, -0.225), (0.026, -0.192)]
+
+
+def items_seen_at_startup(hold_s):
+    """One item at the map origin, seen every 0.5 s through the startup map error; /odom/global from 0 s."""
+    w, hold = wm(), StartupHold(hold_s)
+    hold.localized(0.0)
+    for k, (ex, ey) in enumerate(STAND_ERROR):
+        t = 0.5 * (k + 1)
+        if hold.accept(t):
+            w.add_detection(t, 'trash', ex, ey, 0.0, 1.0)
+    return w.items
+
+
+def test_configured_startup_hold_leaves_no_ghost():
+    items = items_seen_at_startup(CFG['startup_hold_s'])
+    assert len(items) == 1
+    assert math.hypot(items['wm_000'].x, items['wm_000'].y) < 0.2
+
+
+def test_without_the_hold_the_startup_error_makes_a_ghost():
+    assert len(items_seen_at_startup(None)) == 2
+
+
+def test_hold_drops_everything_before_the_first_global_pose():
+    hold = StartupHold(8.0)
+    assert not hold.accept(100.0)
+    hold.localized(100.0)
+    assert not hold.accept(107.9) and hold.accept(108.0)
+    assert hold.dropped == 2
+
+
+STEADY = {'window_s': 3.0, 'max_change_m': 0.25}
+
+
+def test_steady_gate_with_a_constant_offset_opens_at_the_hold():
+    hold = StartupHold(8.0, STEADY)
+    hold.localized(0.0)
+    for k in range(1, 81):
+        hold.offset(0.1 * k, 1.0, -2.0)
+        if k < 80:
+            assert not hold.accept(0.1 * k)
+    assert hold.open and hold.accept(8.0)
+
+
+def test_steady_gate_stays_closed_while_the_offset_jumps():
+    hold = StartupHold(8.0, STEADY)
+    hold.localized(0.0)
+    for k in range(1, 301):                             # a 0.6 m jump every 2 s up to 30 s
+        t = 0.1 * k
+        hold.offset(t, 0.6 * (int(t / 2.0) % 2), 0.0)
+    assert not hold.open and not hold.accept(30.0)
+    for k in range(301, 341):                           # steady from 30 s: opens once 3 s have passed
+        hold.offset(0.1 * k, 0.0, 0.0)
+    assert not hold.open or hold.offsets[0][0] >= 30.0
+    assert hold.open and hold.accept(34.0)
+
+
+def test_steady_gate_off_is_the_time_only_hold():
+    hold = StartupHold(8.0, None)
+    hold.localized(0.0)
+    assert hold.open and not hold.accept(7.9) and hold.accept(8.0)
+
+
+def test_configured_steady_gate():
+    assert CFG['startup_steady'] == STEADY

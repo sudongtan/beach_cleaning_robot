@@ -1,6 +1,7 @@
 """Task state machine against a fake world (no ROS): full runs, distractors, grasp retries,
 unreachable items, safety pauses, a full basket, low confidence, failed placing, timeouts."""
 
+import copy
 import dataclasses
 import math
 from pathlib import Path
@@ -8,7 +9,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from task.fsm import COLLECTED, PLACED, SEEN, SKIPPED, Capacity, Escape, ItemView, Snapshot, Task, min_planar
+from task.fsm import (COLLECTED, PLACED, SEEN, SKIPPED, Capacity, Escape, ItemView, Snapshot, Task, min_planar,
+                      to_robot)
 
 REPO = Path(__file__).resolve().parents[3]
 CFG = yaml.safe_load(open(REPO / 'config' / 'task.yaml'))['task']['fsm']
@@ -57,6 +59,7 @@ class FakeWorld:
         self.cmds = []                                              # (t, command) of every cmd_vel call
         self.target_item = None
         self.nav_from_bin = 0                                       # Nav2 goals sent while facing a bin up close
+        self.inspects, self.vanished, self.picks = [], set(), []      # C4: /inspect calls, items gone, pick goals
 
     def bin_dist(self, bin_id):
         bx, by, _, _ = BINS[bin_id]
@@ -84,6 +87,7 @@ class FakeWorld:
 
     def pick(self, iid, pose, size, frame='map'):
         self._call()
+        self.picks.append((iid, tuple(pose), tuple(size)))
         if self.pick_fail.get(iid, 0) > 0:
             self.pick_fail[iid] -= 1
             return Handle(self, 3, (False, 'attach_failed'))
@@ -114,8 +118,19 @@ class FakeWorld:
             self.held = None
         return Handle(self, 3, (True, 'ok'))
 
-    def update(self, iid, status, material='', bin_id='', skip_reason=''):
+    def inspect(self, iid, pose, frame='map'):
+        self._call()
+        self.inspects.append(iid)
+        v = self.truth.get(iid)
+        if v is None or iid in self.vanished:
+            return Handle(self, 2, ('none', tuple(pose), (0.0, 0.0, 0.0), 0.0, 'nothing'))
+        cls = 'distractor' if self.materials[iid] == 'distractor' else 'trash'
+        return Handle(self, 2, (cls, (v['x'], v['y'], 0.04, 0.3), (0.1, 0.06, 0.05), 1.0, iid))
+
+    def update(self, iid, status, material='', bin_id='', skip_reason='', object_class=''):
         it = self.known[iid]
+        if object_class:
+            it.object_class = object_class
         if status == COLLECTED:
             self.compartments[bin_id].append(iid)
             it.bin_id = bin_id
@@ -1141,3 +1156,141 @@ def test_an_item_no_compartment_takes_is_put_back_and_skipped():
     assert t.state == 'DONE'
     assert (w.known['a'].status, w.known['a'].skip_reason) == (SKIPPED, 'compartment_full')
     assert w.known['b'].status == PLACED and w.known['c'].status == PLACED
+
+
+# --- C4 close look (fsm.inspect) ------------------------------------------------------------------
+INSPECT_CFG = dict(CFG, inspect=dict(CFG['inspect'], mode='ground_truth'))
+CANDIDATES = {k: dict(v, cls='candidate') for k, v in ITEMS.items()}       # C3: class-agnostic detections
+
+
+def test_inspect_off_by_default():
+    assert CFG['inspect']['mode'] == 'off'
+    w = FakeWorld(ITEMS, MATS)
+    run(make(w, PATH), w)
+    assert w.inspects == []
+
+
+def test_inspected_candidates_are_sorted_and_distractors_skipped_unpicked():
+    w = FakeWorld(CANDIDATES, MATS)
+    t = run(make(w, PATH, cfg=INSPECT_CFG), w)
+    assert t.state == 'DONE'
+    s = statuses(w)
+    assert s['a'] == (PLACED, 'recyclable') and s['b'] == (PLACED, 'residual') and s['c'] == (PLACED, 'recyclable')
+    assert s['d'][0] == SKIPPED and w.known['d'].skip_reason == 'distractor'
+    assert w.known['d'].object_class == 'distractor' and w.known['a'].object_class == 'trash'
+    assert 'd' not in [p[0] for p in w.picks]
+    assert sorted(w.inspects) == ['a', 'b', 'c', 'd']
+    assert w.calls_while_unsafe == 0
+
+
+def test_inspect_finds_nothing_skips_not_found():
+    w = FakeWorld(CANDIDATES, MATS)
+    w.vanished.add('a')
+    run(make(w, PATH, cfg=INSPECT_CFG), w)
+    assert w.known['a'].status == SKIPPED and w.known['a'].skip_reason == 'not_found'
+    assert 'a' not in [p[0] for p in w.picks]
+
+
+def test_pick_uses_the_inspected_pose_and_size_and_retries_without_reinspecting():
+    w = FakeWorld(CANDIDATES, MATS, pick_fail={'a': 2})
+    run(make(w, PATH, cfg=INSPECT_CFG), w)
+    assert w.inspects.count('a') == 1
+    picks = [p for p in w.picks if p[0] == 'a']
+    assert len(picks) == 3 and all(p[2] == (0.1, 0.06, 0.05) for p in picks)
+    assert picks[0][1][2:] == (0.04, 0.3)                          # z and yaw of the close look
+    assert w.known['a'].status == PLACED
+
+
+def test_inspect_faces_the_item_first():
+    w = FakeWorld({'a': {'cls': 'candidate', 'x': 8.0, 'y': 14.5}}, {'a': 'pet'})
+    task = make(w, [(6.0, 14.0)], cfg=INSPECT_CFG)
+    yaw_at = []
+    orig = w.inspect
+
+    def spy(iid, pose, frame='map'):
+        x, y, yaw = w.robot
+        yaw_at.append(abs(math.remainder(math.atan2(pose[1] - y, pose[0] - x) - yaw, 2 * math.pi)))
+        return orig(iid, pose, frame)
+    w.inspect = spy
+    run(task, w)
+    assert yaw_at and yaw_at[0] <= CFG['inspect']['face_tol_rad'] + 0.02
+
+
+def turn_after_stop_world(turn_rad=0.15, turn_s=1.5, walk_mps=0.05):
+    """robot_lab keeps turning left for 1-2 s after it stops from a forward walk (C1 H15, b6_moveit: yaw +0.048
+    rad median over the settle second, p90 +0.18; the item at y -0.042 median at PICK, -0.055 2 s later); a stop
+    after a small correction (vx below walk_mps) doesn't."""
+    w = FakeWorld({'a': {'cls': 'trash', 'x': 8.0, 'y': 14.5}}, {'a': 'pet'})
+    state = {'last': (0.0, 0.0, 0.0), 'until': -1.0, 'peak': 0.0}
+    real_step = w.step
+
+    def step():
+        state['peak'] = max(state['peak'], w.cmd[0])
+        if w.cmd == (0.0, 0.0, 0.0) and state['last'] != w.cmd:
+            if state['peak'] >= walk_mps:
+                state['until'] = w.t + turn_s
+            state['peak'] = 0.0
+        state['last'] = w.cmd
+        real_step()
+        if w.t <= state['until'] and w.cmd == (0.0, 0.0, 0.0):
+            w.robot[2] += turn_rad / turn_s * DT
+    w.step = step
+    return w
+
+
+@pytest.mark.parametrize('final', [False, True])
+def test_settle_final_waits_out_the_turn_after_a_stop(final):
+    """settle_final (C1 H15): the mean over settle_s accepts while the turn after the stop goes on, and the
+    item ends up beyond the window during the pick (off); with it on the task waits for the turn to end,
+    sees the error, corrects and picks with the item inside the window."""
+    cfg = copy.deepcopy(CFG)
+    if not final:
+        cfg['final_approach']['settle_final'] = None
+    assert CFG['final_approach']['settle_final']
+    w = turn_after_stop_world()
+    t = make(w, PATH, cfg=cfg)
+    while t.state != 'PICK' and ('a' not in w.known or w.known['a'].status == SEEN) and w.tick_no < 5000:
+        t.tick(w.snapshot())
+        w.step()
+    assert t.state == 'PICK'
+    for _ in range(int(1.5 / DT)):                  # the arm plans and moves while the robot stands
+        w.step()
+    _, y = to_robot(tuple(w.robot), 8.0, 14.5)
+    fa = cfg['final_approach']
+    if final:
+        assert abs(y) <= fa['tolerance_m'] + fa['settle_band_m']
+    else:
+        assert y < -(fa['tolerance_m'] + fa['settle_band_m'])
+
+
+def escape_path_error(frame, jump):
+    """The map pose jumps by `jump` (x) when the escape starts (a GNSS correction); odom holds the true pose.
+    Returns the escape's largest distance from the path the robot really walked in (true poses)."""
+    w, t, _ = escape_run(cfg=dict(CFG, escape=dict(CFG['escape'], trail_frame=frame)))
+    real, walked, err = w.snapshot, [], []
+
+    def snapshot():
+        snap = real()
+        x, y, yaw = snap.robot
+        snap.local_robot = (x, y, yaw)
+        escaping = isinstance(t.pending, Escape)
+        if escaping:
+            snap.robot = (x + jump, y, yaw)
+            if t.pending.stage == 0 and t.trail:                 # retracing the trail
+                err.append(min(math.dist((x, y), p) for p in walked))
+        elif t.trail:
+            walked.append((x, y))
+        return snap
+    w.snapshot = snapshot
+    run(t, w)
+    assert t.state == 'DONE' and any(r['event'] == 'escape' for r in w.log_records) and err
+    return max(err)
+
+
+def test_escape_trail_in_odom_ignores_a_map_pose_jump():
+    """c1_b5_ekf s3, s1: the trail was recorded in map; between recording and retracing the EKF pose moved
+    0.1-0.3 m, so retracing walked the robot that far off its way out, also towards the bin. `odom` retraces
+    the way it really came; `map` (the default, B3) is off by the jump."""
+    assert CFG['escape']['trail_frame'] == 'map'
+    assert escape_path_error('odom', 0.15) < 0.03                 # 0.007 (0.005 without the jump)
+    assert escape_path_error('map', 0.15) > 0.08                  # 0.104

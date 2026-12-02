@@ -11,3 +11,5 @@ leg_odometry:
     publish_hz: 50.0           # /leg_odom, the mean of the samples since the last message
     twist_covariance_diag: [0.1, 0.1, 0.1, 0.1, 0.1, 0.05]
     no_stance_covariance_factor: 100.0  # no foot on the ground since the last message
+    no_stance_hold_s: 0.1      # s with no foot loaded after which the velocity is zero, not the last one
+                               # (walking gaps <= 0.04 s; spawn 2.7 s held 1.07 m/s, C1 H17); < 0 = off

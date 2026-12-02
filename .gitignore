@@ -9,6 +9,7 @@ log/
 training/runs/
 *.pt
 *.onnx
+models/
 results/plots/*.tmp
 
 notes/
@@ -82,3 +83,8 @@ results/d1/visual_check/blender/rgb/
 # D1 demo raw downloads (3.4 GB frames tarball; the kept files are in results/d1/demo/isaac/)
 results/d1/demo/isaac_raw/
 results/d1/demo/isaac_followup/
+
+results/c4/crops/
+
+# C3/C4 renders (symlink to /data/xd/c3c4; eval numbers go to results/c3c4_eval/)
+results/c3c4

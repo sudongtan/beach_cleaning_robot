@@ -4,8 +4,64 @@ perception:
     # Report objects whose centre is inside the camera's field of view and depth range.
     # No occlusion: an object behind another one is still reported.
     fov_margin_rad: 0.0
+  inspect:                        # C4 close look (inspect:=ground_truth | ...), /inspect
+    search_radius_m: 0.15         # around the rough pose (the close look's search cylinder, notes/logs/C3-C4.md)
   ground_truth_classifier:
     # The held item is the ground-truth object nearest the gripper TCP (arm_ee_gripper_link),
     # if within this radius. Attach hovers 1-2 cm above the item and the TCP is 3 cm behind
     # the jaw tips, so the item centre is up to ~8 cm away (7.5 cm tall food tin).
     match_radius_m: 0.15
+  # B6: perception:=yoloe | classical. YOLOE-26 (Ultralytics) prompted with text; the prompts are baked
+  # into an OpenVINO export (perception/tools/export_yoloe.py; models/ is git-ignored). Each phrase maps to
+  # a /detections class; material is not the detector's job (that's the classifier, B7).
+  yoloe:
+    model: yoloe-26s-seg.pt       # n / s / m: chosen by the B6 latency + detection checks
+    export_dir: models            # under the repository root
+    imgsz: 640
+    prompts:                      # phrase -> class
+      plastic bottle: trash
+      aluminum can: trash
+      tin can: trash
+      glass bottle: trash
+      glass jar: trash
+      plastic cup: trash
+      cigarette pack: trash
+      food container: trash
+      seashell: distractor
+      rock: distractor
+      seaweed: distractor
+      driftwood: distractor
+      blue trash bin: bin_recyclable
+      grey trash bin: bin_residual
+    min_confidence: 0.25          # starting value; calibrated on the recorded set (B6 check 1)
+    rate_hz: 2.0                  # newest frame only, at most this often (sim time)
+    mask_erode_px: 2
+    min_depth_points: 15
+  classical:                      # perception:=classical: YOLOE boxes + sand plane (RANSAC) + blob
+    ring_px: 6
+    min_height_m: 0.015           # flattest item ~2 cm (cigarette pack), depth noise 1 cm: calibrate on data
+    ransac_iterations: 100
+    ransac_tol_m: 0.01
+  far_classical:                  # perception:=far_classical (C3): depth only, class-agnostic `candidate`s
+    min_height_m: 0.015           # above the RANSAC sand plane (tuned on layouts 2000-2003, notes/logs/C3-C4.md)
+    min_px: 6
+    jump_m: 0.15                  # split clusters at depth jumps
+    max_range_m: 10.0
+    box3d: true                   # the image box of the fitted 3D box (down to the sand)
+    min_score: 0.02               # top height / 0.1 m
+    rate_hz: 2.0                  # newest frame only, at most this often (sim time)
+  material_classifier:            # classifier:=clip | own (C5, was C4): close-up of the held item, one of 4 materials
+    # Image fractions around the item in the show pose: every item box of the C4 crop set is inside (u 128-500, v 243-479 px).
+    crop: {u: [0.18, 0.80], v: [0.48, 1.0]}
+    contamination_limit: 0.10     # offline check of training/material_eval.py (brief C4)
+    clip:
+      model: MobileCLIP-S2        # OpenCLIP names; licence and candidates: notes/logs/C1-C4.md, C4
+      pretrained: datacompdr
+      threads: 2
+      prompts:                    # a mean over each list (first guesses, to compare on the crop set)
+        pet: ['a photo of a clear plastic bottle', 'a photo of a plastic drink bottle']
+        metal: ['a photo of an aluminium drink can', 'a photo of a metal food tin']
+        glass: ['a photo of a glass bottle', 'a photo of a glass jar']
+        residual: ['a photo of a cigarette pack', 'a photo of a food wrapper', 'a photo of dirty waste']
+    own:
+      model: models/material_own.npz  # training/material_eval.py --save (not in git, like the other weights)

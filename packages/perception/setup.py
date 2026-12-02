@@ -21,6 +21,10 @@ setup(
         'console_scripts': [
             'ground_truth_detector = perception.ground_truth_detector:main',
             'ground_truth_classifier = perception.ground_truth_classifier:main',
+            'ground_truth_inspector = perception.ground_truth_inspector:main',
+            'far_classical_detector = perception.far_classical_detector:main',
+            'yoloe_detector = perception.yoloe_detector:main',
+            'material_classifier = perception.material_classifier:main',
         ],
     },
 )

@@ -27,11 +27,12 @@ from rclpy.node import Node
 from rclpy.time import Time
 from tf2_geometry_msgs import do_transform_pose
 from tf2_ros import Buffer, TransformException, TransformListener
+from nav_msgs.msg import Odometry
 from vision_msgs.msg import Detection3DArray
 
 from mapping.grid import inside_polygon
 from perception.logic import Fov
-from world_model.model import COMPARTMENTS, Coverage, DetectionQueue, WorldModel
+from world_model.model import COMPARTMENTS, Coverage, DetectionQueue, StartupHold, WorldModel
 
 
 def rotation(q):
@@ -59,6 +60,7 @@ class WorldModelNode(Node):
         self.map_frame = self.declare_parameter('map_frame', 'map').value
         self.camera_frame = self.declare_parameter('camera_frame', 'camera_link').value
         self.base_frame = self.declare_parameter('base_frame', 'base_link').value
+        self.odom_frame = self.declare_parameter('odom_frame', 'odom').value
         self.tcp_frame = self.declare_parameter('tcp_frame', 'arm_ee_gripper_link').value
         cfg = yaml.safe_load(open(repo / 'config' / 'world_model.yaml'))['world_model']
         limits = yaml.safe_load(open(repo / 'config' / 'robot_limits.yaml'))['robot_limits']
@@ -70,6 +72,8 @@ class WorldModelNode(Node):
                              limits['basket_load_max_kg'], cfg['default_item_mass_kg'], masses)
         self.ignore_near_gripper = cfg['ignore_near_gripper_m']
         self.queue = DetectionQueue(cfg['detection_tf_wait_s'])
+        hold = cfg.get('startup_hold_s')
+        self.hold = StartupHold(hold if hold else None, cfg.get('startup_steady'))
         self.last_counts = 0.0
 
         sys.path.insert(0, str(repo / 'sim' / 'common'))
@@ -93,6 +97,7 @@ class WorldModelNode(Node):
         self.tf_listener = TransformListener(self.tf_buffer, self)
         self.pub = self.create_publisher(WorldModelMsg, '/world_model', 10)
         self.create_subscription(Detection3DArray, '/detections', self.on_detections, 10)
+        self.create_subscription(Odometry, '/odom/global', self.on_global, 10)
         self.create_service(UpdateItem, '/world_model/update_item', self.on_update)
         self.create_timer(0.5, self.tick)
         self.create_timer(0.05, self.flush)
@@ -110,6 +115,14 @@ class WorldModelNode(Node):
                 self.get_logger().warn(f'no transform {target} <- {source}: {e}', throttle_duration_sec=2.0)
             return None
 
+    def on_global(self, msg):
+        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        self.hold.localized(stamp)
+        if not self.hold.open:
+            tf = self.lookup(self.map_frame, self.odom_frame, msg.header.stamp, warn=False)
+            if tf is not None:
+                self.hold.offset(stamp, tf.translation.x, tf.translation.y)
+
     def on_detections(self, msg):
         if not msg.detections:
             return
@@ -123,13 +136,15 @@ class WorldModelNode(Node):
             self.last_counts = self.now()
             q = self.queue
             self.get_logger().info(f'detection messages: {q.first_try} at once, {q.after_wait} after waiting '
-                                   f'for the transform, {q.dropped} dropped')
+                                   f'for the transform, {q.dropped} dropped, {self.hold.dropped} in the startup hold')
 
     def use_detections(self, msg):
         # the robot's pose when the camera saw them, not the latest (A2b run 3: phantom items)
         to_map = self.lookup(self.map_frame, msg.header.frame_id, msg.header.stamp, warn=False)
         if to_map is None:
             return False
+        if not self.hold.accept(msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9):
+            return True                                   # H18: map pose not yet corrected by GNSS
         # the arm's TFs often lag the camera's: without a fallback the held item became a new item
         # (A2b: phantoms next to every picked item, then picks of the item already in the basket)
         tcp = (self.lookup(msg.header.frame_id, self.tcp_frame, msg.header.stamp, warn=False)
@@ -154,7 +169,8 @@ class WorldModelNode(Node):
         return True
 
     def on_update(self, req, res):
-        res.success, res.message = self.wm.update(req.id, req.status, req.material, req.bin_id, req.skip_reason)
+        res.success, res.message = self.wm.update(req.id, req.status, req.material, req.bin_id, req.skip_reason,
+                                                   req.object_class)
         if not res.success:
             self.get_logger().warn(f'update rejected: {res.message}')
         self.publish()

@@ -329,3 +329,23 @@ def test_drift_percentile():
     assert percentile([], 95) is None
     assert percentile([0.1] * 19 + [5.0], 95) == 0.1
     assert percentile(list(range(1, 101)), 95) == 95
+
+
+def test_inspect_metrics_c4():
+    wm_ids = {'wm_000': 'trash_00', 'wm_001': 'distractor_00', 'wm_002': 'trash_01'}
+    events = [
+        {'t': 10.0, 'event': 'target', 'item': 'wm_000'},
+        {'t': 30.0, 'event': 'inspect', 'item': 'wm_000', 'class': 'trash'},
+        {'t': 40.0, 'event': 'target', 'item': 'wm_001'},
+        {'t': 55.0, 'event': 'inspect', 'item': 'wm_001', 'class': 'distractor'},
+        {'t': 55.5, 'event': 'skipped', 'item': 'wm_001', 'reason': 'distractor'},
+        {'t': 60.0, 'event': 'target', 'item': 'wm_002'},
+        {'t': 70.0, 'event': 'inspect', 'item': 'wm_002', 'class': 'none'},
+        {'t': 70.5, 'event': 'skipped', 'item': 'wm_002', 'reason': 'not_found'},
+    ]
+    m = metrics.inspect_metrics(events, wm_ids, SCENE)
+    assert m['candidates_visited'] == 3 and m['verdicts'] == {'trash': 1, 'distractor': 1, 'none': 1}
+    assert (m['rejected_distractor'], m['rejected_none']) == (1, 1)
+    assert m['rejected_s'] == 26.0 and m['target_to_verdict_s_mean'] == 15.0
+    assert m['verdicts_wrong'] == ['wm_002']                       # a trash item called none
+    assert metrics.inspect_metrics([e for e in events if e['event'] != 'inspect'], wm_ids, SCENE) is None
