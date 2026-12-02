@@ -5,17 +5,15 @@
 > 🚧 **Work in progress (as of 2026-12-01).** The whole loop runs on its own, unattended. Parts A and B are done on ground truth: the best row so far (`b5_single`) collected 89 of 110 items, all in the correct bin, with no falls and no safety violations. B5 added a collision check to every arm move, because the arm safety rule kept tripping at the bins; B6 compared arm planners (MoveIt 2 against our own), and MoveIt was no better, so our planner stays the default and MoveIt stays selectable. **Part C, which replaced ground truth with real components, is done, and its final row failed.** Three parts passed their own checks: the EKF (C1), a depth-only far detector of our own (C3: 90 % of the trash within 4 m, where a pretrained text-prompted model found 11 %), and picks by contact physics (C6: 2 items fewer than the simulated attach on 71 replayed picks). Close detection (C4) and the material classifier (C5) failed their checks. With the three passed parts real at once, the robot collected 29 of 110 items, with 3 safety violations; with the far detector back on ground truth, 58 of 110, with 1. Each part costs far more together than it did alone, and three of the four safety violations come from one known gap: the walking policy can keep moving briefly after a stop during a turn. Every item that reached a bin was still in the right one. See [Progress](#progress).
 
 <p align="center">
-  <a href="results/d0/videos/d0_walk_flat.mp4"><img src="results/d0/videos/d0_walk_flat.gif" width="45%" alt="The Go2 with its arm and basket walking forward, then turning on the spot, on the generated beach in NVIDIA Isaac Sim"></a>
-  &nbsp;
   <a href="results/portfolio/grasp_s5.mp4"><img src="results/portfolio/grasp_s5.gif" width="45%" alt="Two physics grasps in Gazebo: the gripper lifts a can and stores it; on a tray the jaws close beside the item and lift nothing"></a>
   <br>
-  <sub>Left: the robot walking on a generated beach in NVIDIA Isaac Sim 6.2, with the same walking policy as in Gazebo (0.2 m/s forward, then a turn at 0.3 rad/s; click for the video). Right: two grasps with contact physics in Gazebo (seed 5, 4x; click for the video): a can lifted and stored, then a tray the jaws close beside and leave on the sand.</sub>
+  <sub>Two grasps with contact physics in Gazebo (seed 5, 4x; click for the video): a can lifted and stored, then a tray the jaws close beside and leave on the sand.</sub>
 </p>
 
 <p align="center">
-  <a href="results/portfolio/highlight_s4.mp4"><img src="results/portfolio/highlight_s4.gif" width="60%" alt="Chase-camera view in Gazebo: the robot picks a glass bottle into its basket, walks to the blue recyclable bin and places it"></a>
+  <a href="results/d1/demo/video/d1_demo_side_by_side.mp4"><img src="results/d1/demo/video/d1_demo_side_by_side.gif" width="90%" alt="Side by side, the same robot and pipeline on seed 3: Gazebo on the left, NVIDIA Isaac Sim on the right, each walking to an item, picking it into the basket and carrying it on"></a>
   <br>
-  <sub>One unattended run in Gazebo (seed 4, the <code>b5_single</code> setup: ground-truth inputs), 4x speed; click for the 40 s video. The robot picks a glass bottle into the recyclable compartment, then places it in the blue bin. <a href="results/portfolio/failure_s4.mp4">Failure clip</a> (36 s, 2x) from the same run: the approach to the grey residual bin fails, the robot backs out (escape), comes back and settles on the second try.</sub>
+  <sub>The same pipeline in Gazebo (left) and NVIDIA Isaac Sim 6.2 (right), seed 3, sim 0–400 s, same chase camera, both sides at the same sim time; 18x here, 9x in the 44 s video (click). Ground-truth inputs, grasps by simulated attach. <a href="results/d1/demo/README.md">Comparison</a>.</sub>
 </p>
 
 <!-- TODO (packaging phase): a full-run video in the final setup (c_all), 2–3 more failure clips -->
