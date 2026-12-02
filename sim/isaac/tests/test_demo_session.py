@@ -2,6 +2,7 @@
 gpu_session_d1_3.sh for the measured runs and the video run, and that a restart skips finished steps."""
 
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -45,8 +46,12 @@ def _repo(tmp_path, q10=True):
     (tools / 'probe_session.py').write_text('import os, sys; sys.exit(int(os.environ.get("STUB_P0_RC", "0")))\n')
     (repo / 'bench').mkdir()
     bench = (REPO / 'bench' / 'bench.yaml').read_text()
-    if q10:                                     # as after `git apply notes/briefs/D1_q10.patch`
+    has = re.search(r'^ *limits_by_sim:', bench, re.M)
+    if q10 and not has:                         # as after `git apply notes/briefs/D1_q10.patch`
         bench = bench.replace('  infra_retries: 1', '  limits_by_sim:\n    isaac:\n      stall_s: 1200\n  infra_retries: 1')
+    if not q10 and has:                         # the patch is in bench.yaml since 3afec53: take it out
+        bench = re.sub(r'^ *limits_by_sim:.*\n(?:^    .*\n)*', '', bench, flags=re.M)
+        assert 'limits_by_sim' not in bench
     (repo / 'bench' / 'bench.yaml').write_text(bench)
     return repo
 

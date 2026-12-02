@@ -68,8 +68,7 @@ Each step changes one thing, gets a benchmark row (or an offline check) and is j
 | **C6** Physics grasping | Hold items by contact forces instead of a simulated attach | Scripted pick in physics; grasp options, checks and `simple_grasping` added on top; 71 replayed picks each | Items stored: attach 38, plain physics pick 36, grasp options 37 / 36, `simple_grasping` 34 |
 | **C all** Final row | Every part that passed (C1, C3, C6) real at once | One row against B5's, plus one row with the far detector back on ground truth | ❌ 29/110, 3 violations; without the far detector 58/110, 1. The far detector was the part taken out because it cost the most time: each of its ~280 false flags an hour took a walk and a close look (~7 s), about half of every run, and every run ended at the time cap, so the lost time was lost items (about 53). Rows on branch `c-all` |
 | **D0** Isaac preparation | Everything the port needs, in NVIDIA Isaac Sim 6.2 | Scenes in USD, the same walking policy file, arm picks in attach mode | ✅ Walks within 17–26 % of Gazebo's speed; 9/9 picks stored; $1.07 of GPU |
-| **D1** Isaac port | The same pipeline in Isaac | Changes only in the simulator layer | 🟡 The pipeline starts and walks in Isaac; walking and arm physics being matched to Gazebo |
-| **D2** Gazebo vs Isaac | How much the simulator changes the result | The same benchmark in both simulators | ⬜ Optional |
+| **D1** Isaac port + comparison | The same pipeline in Isaac, and how much the simulator changes the result | Changes only in the simulator layer; a 2-seed side-by-side demo instead of a full row (~60 GPU h) | ✅ Seed 3: Isaac level with Gazebo at sim 1500 s (5 items placed each, 0 falls, 0 violations) at half the simulation speed. Seed 6: the run ended at spawn in Isaac (the fall check was live before the robot had stood up). [Results and video](results/d1/demo/README.md) |
 
 The story of each part, what each row showed and what went wrong along the way: **[docs/progress.md](docs/progress.md)**.
 
@@ -97,6 +96,15 @@ Every item that reached a bin was in the right one. B1 alone looks worse because
 |---|---|---|---|---|---|---|---|---|---|
 | `c_all`: EKF + far detector + physics picks | 29/110 | 1.00 (29/29) | 0 | 0 | 0.44 (65/149), physics | 0 / 1 | 3 | 0.01 m | 0.139 m mean, p95 0.292 m |
 | `c_all_no_c3`: as `c_all`, far detection on ground truth | 58/110 | 1.00 (58/58) | 0 | 0 | 0.50 (110/220), physics | 0 / 11 | 1 | 0.04 m | 0.137 m mean, p95 0.284 m |
+
+**Gazebo vs Isaac Sim** (D1 demo, same pipeline and seed, ground truth, attach mode; details and causes of each difference: [`results/d1/demo/README.md`](results/d1/demo/README.md)):
+
+| Seed 3, by sim 1500 s | Picks / stores / places | First place | Falls | Safety violations | Simulation speed (RTF) |
+|---|---|---|---|---|---|
+| Gazebo Harmonic (laptop CPU) | 8 / 6 / 5 | 253 s | 0 | 0 | 0.285 |
+| Isaac Sim 6.2 (RTX 4090) | 9 / 6 / 5 | 316 s | 0 | 0 | 0.151 |
+
+Side-by-side clip, seed 3, sim 0–400 s at 9×: [`results/d1/demo/video/d1_demo_side_by_side.mp4`](results/d1/demo/video/d1_demo_side_by_side.mp4). Isaac walks about 22 % slower, so its first place comes later. Seed 6 has no Isaac result: the robot landed hard at spawn, and the task's fall check, already live at sim 0.1 s, ended the run (in Gazebo the task starts after the stand-up, at ~20 s). Open Isaac questions (this start-up timing, the walk speed, the GPU cost of a full row) are left to a separate follow-up project.
 
 All 10 `c_all` runs and 6 `c_all_no_c3` runs hit the wall-clock cap. "Stuck" counts stall ends plus items given up for no progress. The results file on `c-all` labels these rows' grasp column "simulated attach": the label is fixed in the report script, and the runs used physics.
 

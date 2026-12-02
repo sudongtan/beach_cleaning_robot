@@ -25,10 +25,12 @@ def test_b5_single_s3_s6_from_the_files(tmp_path):
         assert d['sim_s'] == round(ref['sim_end_t'], 1)
         assert d['rtf'] == round(ref['sim_end_t'] / ref['wall_s'], 3)
         assert d['violations'] == 0 and d['falls'] == 0
-        assert table[seed]['d1_demo_gz'] is None                        # not run yet: shown, not invented
+        if not (RUNS / f'd1_demo_gz_s{seed}.json').exists():             # not run: shown, not invented
+            assert table[seed]['d1_demo_gz'] is None
     assert (table[3]['b5_single']['items'], table[6]['b5_single']['items']) == ('7/9', '6/8')
     md = (tmp_path / 't.md').read_text()
-    assert '| items collected | 7/9 | not run |' in md and '| RTF (sim / wall, incl. startup) | 0.294 |' in md
+    gz = '8/9' if (RUNS / 'd1_demo_gz_s3.json').exists() else 'not run'
+    assert f'| items collected | 7/9 | {gz} |' in md and '| RTF (sim / wall, incl. startup) | 0.294 |' in md
 
 
 def test_isaac_row_with_app_rtf_cost_and_cut(tmp_path):
