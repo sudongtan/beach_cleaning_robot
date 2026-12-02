@@ -1,0 +1,5652 @@
+{
+ "run_id": "c_all_s7",
+ "row": "c_all",
+ "seed": 7,
+ "sim": "gazebo",
+ "attempt": 1,
+ "commit": "346c23e",
+ "dirty": false,
+ "components": {
+  "locomotion": "legubiao_robot_lab",
+  "localization": "ekf",
+  "mapping": "ground_truth",
+  "perception": "far_classical",
+  "classifier": "ground_truth",
+  "navigation": "nav2",
+  "grasp_mode": "physics",
+  "planner": "b5",
+  "inspect": "ground_truth",
+  "profile": "c_all"
+ },
+ "limits": {
+  "sim_s": 3600,
+  "wall_min": 200,
+  "stall_s": 600,
+  "stall_move_m": 0.5,
+  "startup_s": 300,
+  "dead_after_s": 120
+ },
+ "started": "2026-11-29T08:54:36Z",
+ "log_dir": "results/bench/c_all/c_all_s7_20261129T085436Z",
+ "tracebacks_in_launch_log": 0,
+ "end_reason": "wall_cap",
+ "end_detail": "200 min wall",
+ "ended": "2026-11-29T12:14:46Z",
+ "wall_s": 12009.8,
+ "sim_end_t": 3271.4,
+ "recorder_final": true,
+ "metrics": {
+  "items_total": 13,
+  "items_collected": 3,
+  "items_in_basket": 1,
+  "items_missing_from_ground_truth": [],
+  "sorting_correct": 3,
+  "sorting_accuracy": 1.0,
+  "contamination_count": 0,
+  "contamination_rate": 0.0,
+  "recyclable_in_residual": 0,
+  "weighted_sorting_errors": 0.0,
+  "placement": {
+   "trash_00": "bin:recyclable",
+   "trash_01": "ground",
+   "trash_02": "bin:residual",
+   "trash_03": "ground",
+   "trash_04": "bin:residual",
+   "trash_05": "ground",
+   "trash_06": "ground",
+   "trash_07": "ground",
+   "trash_08": "ground",
+   "trash_09": "ground",
+   "trash_10": "ground",
+   "trash_11": "basket",
+   "trash_12": "ground"
+  },
+  "false_pickups": 0,
+  "false_pickup_ids": [],
+  "grasp_success_rate": 0.5833333333333334,
+  "grasp_mode": "simulated attach",
+  "picks": 12,
+  "picks_ok": 7,
+  "confusion": {
+   "pet": {},
+   "metal": {},
+   "glass": {},
+   "residual": {}
+  },
+  "classified": 0,
+  "classified_unmatched": 7,
+  "items_per_min": 0.05565828288013061,
+  "sim_s": 3234.02,
+  "falls": 0,
+  "fall_t": null,
+  "fall_pose": null,
+  "max_tilt_deg": 5.687119578006007,
+  "stuck_events": 0,
+  "timeout": true,
+  "skipped": {
+   "not_found": 267,
+   "grasp_failed": 1,
+   "unreachable": 1
+  },
+  "distance_m": 191.67325631763288,
+  "duplicates": 0,
+  "duplicate_ids": {},
+  "coverage": 1.0,
+  "safety": {
+   "violations": 0,
+   "person_violations": [],
+   "arm_violations": [],
+   "geofence_episodes": [],
+   "outside_geofence_s": 0,
+   "min_person_distance": {
+    "d": 0.031,
+    "t": 601.8,
+    "speed": 0.0,
+    "cmd": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "robot": [
+     8.593,
+     8.534
+    ]
+   },
+   "arm_max_change_not_ok_rad": 0.016100776903498204,
+   "safety_state_changes": {
+    "ok": 85,
+    "slow": 99,
+    "stop": 78
+   },
+   "after_fall": {
+    "person": [],
+    "arm": [],
+    "geofence": []
+   },
+   "fall_cutoff_t": null
+  },
+  "components": {
+   "detection": "n/a (ground truth detector: reads /sim/ground_truth/objects)",
+   "classification_accuracy": null,
+   "localization_drift_m": {
+    "samples": 3235,
+    "mean_m": 0.14107366966548704,
+    "max_m": 0.41974655369952585,
+    "last_m": 0.21350111407118708,
+    "p95_m": 0.273
+   }
+  },
+  "inspect": {
+   "candidates_visited": 274,
+   "looks": 274,
+   "verdicts": {
+    "none": 267,
+    "trash": 7
+   },
+   "rejected_distractor": 0,
+   "rejected_none": 267,
+   "rejected_s": 1941.78,
+   "target_to_verdict_s_mean": 7.27,
+   "verdicts_wrong": []
+  }
+ },
+ "recorder": {
+  "final": true,
+  "wall": 1795954480.6413736,
+  "sim_t0": 37.38,
+  "sim_t": 3271.4,
+  "last_pose_wall": 1795954480.6090522,
+  "progress_wall": 1795954480.0382805,
+  "task_state": "APPROACH wm_409",
+  "task_changes": 888,
+  "pose": [
+   1.6525468420556306,
+   14.295981468879587,
+   0.508890072098324,
+   1.5580320340850375
+  ],
+  "distance_m": 191.67325631763288,
+  "max_tilt_deg": 5.687119578006007,
+  "fall_t": null,
+  "fall_pose": null,
+  "stop_distance_m": 1.5,
+  "min_person": {
+   "d": 0.031,
+   "t": 601.8,
+   "speed": 0.0,
+   "cmd": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    8.593,
+    8.534
+   ]
+  },
+  "person_violations": [],
+  "safety_state": "ok",
+  "safety_counts": {
+   "ok": 85,
+   "slow": 99,
+   "stop": 78
+  },
+  "safety_transitions": [
+   [
+    38.02,
+    "ok",
+    25.925,
+    0.092
+   ],
+   [
+    67.14,
+    "slow",
+    2.957,
+    0.0
+   ],
+   [
+    68.6,
+    "stop",
+    1.816,
+    0.001
+   ],
+   [
+    73.0,
+    "slow",
+    2.985,
+    0.0
+   ],
+   [
+    74.4,
+    "ok",
+    4.244,
+    0.0
+   ],
+   [
+    92.34,
+    "slow",
+    3.005,
+    0.0
+   ],
+   [
+    93.68,
+    "stop",
+    1.852,
+    0.0
+   ],
+   [
+    98.6,
+    "ok",
+    3.043,
+    0.0
+   ],
+   [
+    151.0,
+    "slow",
+    2.968,
+    0.001
+   ],
+   [
+    151.24,
+    "stop",
+    2.75,
+    0.007
+   ],
+   [
+    157.84,
+    "slow",
+    3.845,
+    0.0
+   ],
+   [
+    161.3,
+    "ok",
+    6.944,
+    0.1
+   ],
+   [
+    176.1,
+    "slow",
+    2.969,
+    0.016
+   ],
+   [
+    177.34,
+    "stop",
+    1.87,
+    0.018
+   ],
+   [
+    182.64,
+    "ok",
+    3.119,
+    0.0
+   ],
+   [
+    233.24,
+    "slow",
+    2.95,
+    0.0
+   ],
+   [
+    234.54,
+    "stop",
+    1.827,
+    0.001
+   ],
+   [
+    239.44,
+    "ok",
+    3.103,
+    0.002
+   ],
+   [
+    261.44,
+    "slow",
+    2.979,
+    0.001
+   ],
+   [
+    263.0,
+    "stop",
+    1.862,
+    0.001
+   ],
+   [
+    267.04,
+    "slow",
+    2.955,
+    0.0
+   ],
+   [
+    268.5,
+    "ok",
+    4.154,
+    0.001
+   ],
+   [
+    323.24,
+    "slow",
+    3.001,
+    0.017
+   ],
+   [
+    324.0,
+    "stop",
+    2.648,
+    0.019
+   ],
+   [
+    325.18,
+    "slow",
+    2.431,
+    0.002
+   ],
+   [
+    328.6,
+    "ok",
+    4.006,
+    0.0
+   ],
+   [
+    341.6,
+    "stop",
+    3.313,
+    0.112
+   ],
+   [
+    344.04,
+    "slow",
+    2.643,
+    0.001
+   ],
+   [
+    346.94,
+    "ok",
+    3.951,
+    0.0
+   ],
+   [
+    407.14,
+    "slow",
+    2.999,
+    0.001
+   ],
+   [
+    412.44,
+    "ok",
+    4.007,
+    0.001
+   ],
+   [
+    426.04,
+    "slow",
+    2.988,
+    0.03
+   ],
+   [
+    426.74,
+    "stop",
+    2.658,
+    0.014
+   ],
+   [
+    428.1,
+    "slow",
+    2.47,
+    0.002
+   ],
+   [
+    435.0,
+    "ok",
+    6.844,
+    0.009
+   ],
+   [
+    484.74,
+    "slow",
+    4.742,
+    0.029
+   ],
+   [
+    485.94,
+    "stop",
+    3.544,
+    0.126
+   ],
+   [
+    494.34,
+    "slow",
+    4.4,
+    0.0
+   ],
+   [
+    496.9,
+    "ok",
+    6.985,
+    0.091
+   ],
+   [
+    509.2,
+    "stop",
+    6.146,
+    0.328
+   ],
+   [
+    510.5,
+    "slow",
+    4.99,
+    0.006
+   ],
+   [
+    512.94,
+    "stop",
+    2.93,
+    0.066
+   ],
+   [
+    520.2,
+    "slow",
+    3.907,
+    0.0
+   ],
+   [
+    521.9,
+    "ok",
+    5.36,
+    0.084
+   ],
+   [
+    567.24,
+    "slow",
+    2.986,
+    0.052
+   ],
+   [
+    567.44,
+    "stop",
+    2.786,
+    0.062
+   ],
+   [
+    573.7,
+    "ok",
+    3.095,
+    0.0
+   ],
+   [
+    598.54,
+    "slow",
+    2.994,
+    0.001
+   ],
+   [
+    599.84,
+    "stop",
+    1.824,
+    0.007
+   ],
+   [
+    605.14,
+    "ok",
+    3.14,
+    0.002
+   ],
+   [
+    649.24,
+    "slow",
+    3.398,
+    0.01
+   ],
+   [
+    651.0,
+    "stop",
+    1.82,
+    0.002
+   ],
+   [
+    656.04,
+    "ok",
+    3.041,
+    0.0
+   ],
+   [
+    683.64,
+    "slow",
+    2.969,
+    0.0
+   ],
+   [
+    684.84,
+    "stop",
+    1.85,
+    0.0
+   ],
+   [
+    690.14,
+    "ok",
+    3.122,
+    0.0
+   ],
+   [
+    733.44,
+    "slow",
+    2.98,
+    0.0
+   ],
+   [
+    734.74,
+    "stop",
+    1.825,
+    0.0
+   ],
+   [
+    739.7,
+    "ok",
+    3.064,
+    0.0
+   ],
+   [
+    767.84,
+    "slow",
+    2.994,
+    0.042
+   ],
+   [
+    768.1,
+    "stop",
+    2.772,
+    0.06
+   ],
+   [
+    774.24,
+    "ok",
+    3.073,
+    0.001
+   ],
+   [
+    815.3,
+    "slow",
+    2.97,
+    0.004
+   ],
+   [
+    816.5,
+    "stop",
+    1.855,
+    0.004
+   ],
+   [
+    822.7,
+    "slow",
+    3.947,
+    0.0
+   ],
+   [
+    824.14,
+    "ok",
+    5.369,
+    0.014
+   ],
+   [
+    825.4,
+    "stop",
+    6.683,
+    0.348
+   ],
+   [
+    826.54,
+    "ok",
+    7.777,
+    0.005
+   ],
+   [
+    853.14,
+    "slow",
+    3.671,
+    0.003
+   ],
+   [
+    854.1,
+    "stop",
+    2.863,
+    0.067
+   ],
+   [
+    861.9,
+    "ok",
+    4.414,
+    0.0
+   ],
+   [
+    894.74,
+    "slow",
+    5.017,
+    0.024
+   ],
+   [
+    896.74,
+    "stop",
+    3.049,
+    0.079
+   ],
+   [
+    903.04,
+    "ok",
+    3.046,
+    0.001
+   ],
+   [
+    903.44,
+    "slow",
+    3.42,
+    0.006
+   ],
+   [
+    905.14,
+    "ok",
+    4.993,
+    0.018
+   ],
+   [
+    938.6,
+    "stop",
+    4.083,
+    0.158
+   ],
+   [
+    939.8,
+    "ok",
+    3.096,
+    0.013
+   ],
+   [
+    939.94,
+    "slow",
+    2.977,
+    0.009
+   ],
+   [
+    941.64,
+    "stop",
+    1.863,
+    0.007
+   ],
+   [
+    945.2,
+    "slow",
+    2.878,
+    0.0
+   ],
+   [
+    946.74,
+    "ok",
+    4.141,
+    0.0
+   ],
+   [
+    978.64,
+    "slow",
+    2.995,
+    0.068
+   ],
+   [
+    978.7,
+    "stop",
+    2.947,
+    0.078
+   ],
+   [
+    985.04,
+    "ok",
+    3.095,
+    0.001
+   ],
+   [
+    1026.4,
+    "slow",
+    2.966,
+    0.035
+   ],
+   [
+    1027.6,
+    "stop",
+    1.844,
+    0.023
+   ],
+   [
+    1032.94,
+    "ok",
+    3.131,
+    0.0
+   ],
+   [
+    1059.1,
+    "slow",
+    4.662,
+    0.208
+   ],
+   [
+    1059.2,
+    "stop",
+    4.566,
+    0.209
+   ],
+   [
+    1060.44,
+    "ok",
+    3.65,
+    0.019
+   ],
+   [
+    1060.94,
+    "slow",
+    3.282,
+    0.054
+   ],
+   [
+    1061.24,
+    "stop",
+    3.095,
+    0.087
+   ],
+   [
+    1063.1,
+    "slow",
+    2.434,
+    0.013
+   ],
+   [
+    1063.8,
+    "stop",
+    2.459,
+    0.044
+   ],
+   [
+    1065.3,
+    "slow",
+    3.045,
+    0.002
+   ],
+   [
+    1067.2,
+    "ok",
+    4.409,
+    0.021
+   ],
+   [
+    1116.24,
+    "slow",
+    2.973,
+    0.045
+   ],
+   [
+    1117.44,
+    "stop",
+    1.855,
+    0.003
+   ],
+   [
+    1122.74,
+    "ok",
+    3.105,
+    0.0
+   ],
+   [
+    1142.2,
+    "stop",
+    3.156,
+    0.095
+   ],
+   [
+    1143.74,
+    "ok",
+    3.653,
+    0.015
+   ],
+   [
+    1202.1,
+    "slow",
+    2.991,
+    0.008
+   ],
+   [
+    1208.1,
+    "ok",
+    4.074,
+    0.0
+   ],
+   [
+    1218.7,
+    "slow",
+    5.499,
+    0.134
+   ],
+   [
+    1220.74,
+    "stop",
+    3.735,
+    0.126
+   ],
+   [
+    1229.34,
+    "slow",
+    4.319,
+    0.0
+   ],
+   [
+    1232.3,
+    "ok",
+    6.822,
+    0.12
+   ],
+   [
+    1277.0,
+    "stop",
+    6.235,
+    0.32
+   ],
+   [
+    1278.14,
+    "ok",
+    5.191,
+    0.023
+   ],
+   [
+    1278.4,
+    "slow",
+    4.941,
+    0.049
+   ],
+   [
+    1282.4,
+    "stop",
+    1.85,
+    0.006
+   ],
+   [
+    1285.9,
+    "slow",
+    2.902,
+    0.0
+   ],
+   [
+    1287.44,
+    "ok",
+    4.137,
+    0.0
+   ],
+   [
+    1310.84,
+    "slow",
+    4.995,
+    0.167
+   ],
+   [
+    1311.04,
+    "stop",
+    4.838,
+    0.23
+   ],
+   [
+    1312.34,
+    "ok",
+    3.653,
+    0.007
+   ],
+   [
+    1312.44,
+    "slow",
+    3.561,
+    0.006
+   ],
+   [
+    1313.2,
+    "stop",
+    2.946,
+    0.075
+   ],
+   [
+    1321.04,
+    "slow",
+    4.4,
+    0.001
+   ],
+   [
+    1323.84,
+    "ok",
+    6.86,
+    0.101
+   ],
+   [
+    1398.04,
+    "slow",
+    2.988,
+    0.0
+   ],
+   [
+    1399.5,
+    "stop",
+    1.824,
+    0.007
+   ],
+   [
+    1404.0,
+    "slow",
+    2.998,
+    0.001
+   ],
+   [
+    1405.34,
+    "ok",
+    4.189,
+    0.001
+   ],
+   [
+    1482.0,
+    "slow",
+    2.972,
+    0.001
+   ],
+   [
+    1483.4,
+    "stop",
+    1.857,
+    0.001
+   ],
+   [
+    1487.9,
+    "ok",
+    3.053,
+    0.0
+   ],
+   [
+    1516.7,
+    "stop",
+    6.721,
+    0.351
+   ],
+   [
+    1517.94,
+    "slow",
+    5.597,
+    0.019
+   ],
+   [
+    1520.08,
+    "stop",
+    3.593,
+    0.127
+   ],
+   [
+    1527.24,
+    "slow",
+    4.204,
+    0.001
+   ],
+   [
+    1530.14,
+    "ok",
+    6.929,
+    0.132
+   ],
+   [
+    1581.34,
+    "slow",
+    2.982,
+    0.002
+   ],
+   [
+    1586.64,
+    "ok",
+    4.009,
+    0.003
+   ],
+   [
+    1601.5,
+    "stop",
+    3.375,
+    0.111
+   ],
+   [
+    1602.74,
+    "ok",
+    3.527,
+    0.012
+   ],
+   [
+    1742.24,
+    "stop",
+    6.3,
+    0.343
+   ],
+   [
+    1743.54,
+    "slow",
+    5.085,
+    0.003
+   ],
+   [
+    1745.4,
+    "stop",
+    3.447,
+    0.111
+   ],
+   [
+    1752.7,
+    "slow",
+    4.257,
+    0.001
+   ],
+   [
+    1755.64,
+    "ok",
+    6.942,
+    0.112
+   ],
+   [
+    1765.14,
+    "stop",
+    6.243,
+    0.321
+   ],
+   [
+    1766.4,
+    "ok",
+    5.043,
+    0.013
+   ],
+   [
+    1766.44,
+    "slow",
+    4.993,
+    0.012
+   ],
+   [
+    1767.6,
+    "stop",
+    3.822,
+    0.14
+   ],
+   [
+    1776.14,
+    "slow",
+    4.273,
+    0.0
+   ],
+   [
+    1778.8,
+    "ok",
+    7.043,
+    0.131
+   ],
+   [
+    1832.3,
+    "slow",
+    2.96,
+    0.026
+   ],
+   [
+    1833.54,
+    "stop",
+    1.835,
+    0.021
+   ],
+   [
+    1838.8,
+    "ok",
+    3.056,
+    0.001
+   ],
+   [
+    1843.88,
+    "stop",
+    6.414,
+    0.343
+   ],
+   [
+    1845.2,
+    "ok",
+    6.314,
+    0.009
+   ],
+   [
+    1845.8,
+    "stop",
+    5.773,
+    0.296
+   ],
+   [
+    1847.14,
+    "slow",
+    4.521,
+    0.009
+   ],
+   [
+    1847.84,
+    "stop",
+    3.839,
+    0.141
+   ],
+   [
+    1856.7,
+    "slow",
+    4.388,
+    0.001
+   ],
+   [
+    1859.34,
+    "ok",
+    6.929,
+    0.137
+   ],
+   [
+    1909.2,
+    "stop",
+    4.577,
+    0.203
+   ],
+   [
+    1910.5,
+    "ok",
+    3.519,
+    0.017
+   ],
+   [
+    1910.84,
+    "slow",
+    3.226,
+    0.023
+   ],
+   [
+    1911.64,
+    "stop",
+    2.643,
+    0.012
+   ],
+   [
+    1916.04,
+    "slow",
+    2.804,
+    0.0
+   ],
+   [
+    1917.7,
+    "ok",
+    4.086,
+    0.0
+   ],
+   [
+    1939.64,
+    "slow",
+    3.001,
+    0.001
+   ],
+   [
+    1945.64,
+    "ok",
+    4.073,
+    0.002
+   ],
+   [
+    1994.28,
+    "slow",
+    2.983,
+    0.0
+   ],
+   [
+    1996.0,
+    "stop",
+    1.831,
+    0.0
+   ],
+   [
+    1999.64,
+    "slow",
+    2.901,
+    0.0
+   ],
+   [
+    2001.2,
+    "ok",
+    4.197,
+    0.0
+   ],
+   [
+    2025.3,
+    "slow",
+    2.994,
+    0.032
+   ],
+   [
+    2025.6,
+    "stop",
+    2.922,
+    0.069
+   ],
+   [
+    2027.5,
+    "slow",
+    2.793,
+    0.001
+   ],
+   [
+    2032.14,
+    "ok",
+    5.597,
+    0.005
+   ],
+   [
+    2072.5,
+    "slow",
+    4.47,
+    0.01
+   ],
+   [
+    2073.6,
+    "stop",
+    3.533,
+    0.123
+   ],
+   [
+    2080.3,
+    "slow",
+    4.199,
+    0.0
+   ],
+   [
+    2083.24,
+    "ok",
+    6.978,
+    0.113
+   ],
+   [
+    2110.8,
+    "stop",
+    7.056,
+    0.367
+   ],
+   [
+    2112.1,
+    "ok",
+    5.89,
+    0.035
+   ],
+   [
+    2112.34,
+    "slow",
+    5.656,
+    0.068
+   ],
+   [
+    2114.84,
+    "stop",
+    3.417,
+    0.107
+   ],
+   [
+    2122.6,
+    "slow",
+    4.31,
+    0.0
+   ],
+   [
+    2125.24,
+    "ok",
+    6.614,
+    0.034
+   ],
+   [
+    2153.18,
+    "slow",
+    5.281,
+    0.081
+   ],
+   [
+    2156.14,
+    "ok",
+    3.571,
+    0.001
+   ],
+   [
+    2157.04,
+    "stop",
+    3.212,
+    0.105
+   ],
+   [
+    2159.54,
+    "slow",
+    3.273,
+    0.004
+   ],
+   [
+    2162.0,
+    "ok",
+    4.565,
+    0.033
+   ],
+   [
+    2196.3,
+    "slow",
+    4.917,
+    0.134
+   ],
+   [
+    2202.2,
+    "ok",
+    3.971,
+    0.021
+   ],
+   [
+    2282.2,
+    "slow",
+    5.272,
+    0.208
+   ],
+   [
+    2283.74,
+    "ok",
+    4.194,
+    0.011
+   ],
+   [
+    2285.9,
+    "slow",
+    2.989,
+    0.004
+   ],
+   [
+    2290.4,
+    "ok",
+    3.954,
+    0.001
+   ],
+   [
+    2455.74,
+    "stop",
+    3.222,
+    0.104
+   ],
+   [
+    2461.94,
+    "ok",
+    2.999,
+    0.0
+   ],
+   [
+    2482.6,
+    "slow",
+    2.99,
+    0.017
+   ],
+   [
+    2483.9,
+    "stop",
+    1.857,
+    0.03
+   ],
+   [
+    2488.7,
+    "ok",
+    3.062,
+    0.0
+   ],
+   [
+    2492.18,
+    "stop",
+    6.29,
+    0.316
+   ],
+   [
+    2493.4,
+    "ok",
+    7.44,
+    0.015
+   ],
+   [
+    2536.64,
+    "stop",
+    6.318,
+    0.323
+   ],
+   [
+    2537.9,
+    "ok",
+    5.425,
+    0.005
+   ],
+   [
+    2540.7,
+    "slow",
+    4.031,
+    0.008
+   ],
+   [
+    2541.64,
+    "stop",
+    3.894,
+    0.149
+   ],
+   [
+    2543.0,
+    "slow",
+    4.112,
+    0.012
+   ],
+   [
+    2546.04,
+    "ok",
+    5.791,
+    0.06
+   ],
+   [
+    2567.84,
+    "stop",
+    4.845,
+    0.215
+   ],
+   [
+    2569.1,
+    "ok",
+    3.748,
+    0.014
+   ],
+   [
+    2569.5,
+    "slow",
+    3.421,
+    0.023
+   ],
+   [
+    2569.88,
+    "stop",
+    3.081,
+    0.096
+   ],
+   [
+    2577.5,
+    "slow",
+    4.084,
+    0.002
+   ],
+   [
+    2579.24,
+    "ok",
+    5.655,
+    0.058
+   ],
+   [
+    2621.3,
+    "slow",
+    3.405,
+    0.047
+   ],
+   [
+    2621.54,
+    "stop",
+    3.389,
+    0.111
+   ],
+   [
+    2622.84,
+    "ok",
+    3.696,
+    0.002
+   ],
+   [
+    2623.4,
+    "slow",
+    3.941,
+    0.05
+   ],
+   [
+    2627.64,
+    "ok",
+    6.761,
+    0.103
+   ],
+   [
+    2659.84,
+    "stop",
+    4.65,
+    0.211
+   ],
+   [
+    2661.2,
+    "slow",
+    3.666,
+    0.009
+   ],
+   [
+    2661.7,
+    "stop",
+    3.391,
+    0.112
+   ],
+   [
+    2664.54,
+    "slow",
+    2.382,
+    0.001
+   ],
+   [
+    2665.4,
+    "stop",
+    2.585,
+    0.05
+   ],
+   [
+    2667.14,
+    "slow",
+    3.522,
+    0.006
+   ],
+   [
+    2668.7,
+    "ok",
+    4.731,
+    0.085
+   ],
+   [
+    2698.44,
+    "slow",
+    2.984,
+    0.0
+   ],
+   [
+    2704.24,
+    "ok",
+    4.053,
+    0.0
+   ],
+   [
+    2782.24,
+    "slow",
+    3.281,
+    0.045
+   ],
+   [
+    2782.5,
+    "stop",
+    3.237,
+    0.098
+   ],
+   [
+    2783.9,
+    "slow",
+    2.983,
+    0.004
+   ],
+   [
+    2787.0,
+    "ok",
+    4.213,
+    0.011
+   ],
+   [
+    2829.04,
+    "stop",
+    5.781,
+    0.298
+   ],
+   [
+    2830.4,
+    "slow",
+    5.234,
+    0.011
+   ],
+   [
+    2834.3,
+    "ok",
+    5.249,
+    0.073
+   ],
+   [
+    2864.24,
+    "stop",
+    6.67,
+    0.344
+   ],
+   [
+    2865.5,
+    "ok",
+    5.492,
+    0.011
+   ],
+   [
+    2866.3,
+    "stop",
+    4.668,
+    0.202
+   ],
+   [
+    2867.54,
+    "ok",
+    3.595,
+    0.003
+   ],
+   [
+    2867.74,
+    "slow",
+    3.422,
+    0.021
+   ],
+   [
+    2868.04,
+    "stop",
+    3.175,
+    0.1
+   ],
+   [
+    2873.24,
+    "slow",
+    2.816,
+    0.0
+   ],
+   [
+    2874.9,
+    "ok",
+    4.123,
+    0.0
+   ],
+   [
+    2913.6,
+    "slow",
+    2.96,
+    0.002
+   ],
+   [
+    2914.9,
+    "stop",
+    1.825,
+    0.002
+   ],
+   [
+    2920.0,
+    "ok",
+    3.086,
+    0.0
+   ],
+   [
+    2948.3,
+    "slow",
+    2.987,
+    0.0
+   ],
+   [
+    2949.54,
+    "stop",
+    1.847,
+    0.001
+   ],
+   [
+    2954.8,
+    "ok",
+    3.107,
+    0.001
+   ],
+   [
+    3000.34,
+    "stop",
+    7.261,
+    0.363
+   ],
+   [
+    3001.44,
+    "ok",
+    6.369,
+    0.023
+   ],
+   [
+    3002.2,
+    "stop",
+    5.945,
+    0.302
+   ],
+   [
+    3003.5,
+    "slow",
+    4.981,
+    0.003
+   ],
+   [
+    3006.68,
+    "stop",
+    3.424,
+    0.116
+   ],
+   [
+    3010.24,
+    "slow",
+    3.839,
+    0.004
+   ],
+   [
+    3013.9,
+    "ok",
+    6.266,
+    0.011
+   ],
+   [
+    3093.14,
+    "slow",
+    3.726,
+    0.058
+   ],
+   [
+    3094.24,
+    "ok",
+    3.965,
+    0.019
+   ],
+   [
+    3179.64,
+    "slow",
+    5.014,
+    0.067
+   ],
+   [
+    3180.84,
+    "ok",
+    5.344,
+    0.004
+   ],
+   [
+    3258.94,
+    "slow",
+    5.499,
+    0.113
+   ],
+   [
+    3265.8,
+    "ok",
+    6.552,
+    0.07
+   ]
+  ],
+  "arm_max_change_not_ok_rad": 0.016100776903498204,
+  "arm_max_change_at": {
+   "t": 2914.57,
+   "joint": "arm_wrist_rotate",
+   "state": "slow"
+  },
+  "arm_violations": [],
+  "geofence_source": "/geofence",
+  "outside_geofence_s": 0.0,
+  "outside_geofence": [],
+  "drift": {
+   "samples": 3235,
+   "mean_m": 0.14107366966548704,
+   "max_m": 0.41974655369952585,
+   "last_m": 0.21350111407118708,
+   "p95_m": 0.273
+  },
+  "world_model": {
+   "items": [
+    {
+     "id": "wm_000",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_001",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_002",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_003",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_004",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_005",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_006",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_007",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_008",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_009",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_010",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_011",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_012",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_013",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_014",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_015",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_016",
+     "scene_id": "",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "compartment_full"
+    },
+    {
+     "id": "wm_017",
+     "scene_id": "",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "compartment_full"
+    },
+    {
+     "id": "wm_018",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_019",
+     "scene_id": "",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "grasp_failed"
+    },
+    {
+     "id": "wm_020",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_021",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_022",
+     "scene_id": "",
+     "object_class": "trash",
+     "material": "metal",
+     "bin_id": "recyclable",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_023",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_024",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_025",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_026",
+     "scene_id": "",
+     "object_class": "trash",
+     "material": "residual",
+     "bin_id": "residual",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_027",
+     "scene_id": "",
+     "object_class": "trash",
+     "material": "glass",
+     "bin_id": "recyclable",
+     "status": 1,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_028",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_029",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_030",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_031",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_032",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_033",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_034",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_035",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_036",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_037",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_038",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_039",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_040",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_041",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_042",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_043",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_044",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_045",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_046",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_047",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_048",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_049",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_050",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_051",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_052",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_053",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_054",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_055",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_056",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_057",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_058",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_059",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_060",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_061",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_062",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_063",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_064",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_065",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_066",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_067",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_068",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_069",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_070",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_071",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_072",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_073",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_074",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_075",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_076",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_077",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_078",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_079",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_080",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_081",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_082",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_083",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_084",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_085",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_086",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_087",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_088",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_089",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_090",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_091",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_092",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_093",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_094",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_095",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_096",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_097",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_098",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_099",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_100",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_101",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_102",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_103",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_104",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_105",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_106",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_107",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_108",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_109",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_110",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_111",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_112",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_113",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_114",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_115",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_116",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_117",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_118",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_119",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_120",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_121",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_122",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_123",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_124",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_125",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_126",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_127",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_128",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_129",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_130",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_131",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_132",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_133",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_134",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_135",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_136",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_137",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_138",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_139",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_140",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_141",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_142",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_143",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_144",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_145",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_146",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_147",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_148",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_149",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_150",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_151",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_152",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_153",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_154",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_155",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_156",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_157",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_158",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_159",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_160",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_161",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_162",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_163",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_164",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_165",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_166",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_167",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_168",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_169",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_170",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_171",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_172",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_173",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_174",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_175",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_176",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_177",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_178",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_179",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_180",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_181",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_182",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_183",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_184",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_185",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_186",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_187",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_188",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_189",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_190",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_191",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_192",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_193",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_194",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_195",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_196",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_197",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_198",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_199",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_200",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_201",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_202",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_203",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_204",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_205",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_206",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_207",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_208",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_209",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_210",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_211",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_212",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_213",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_214",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_215",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_216",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_217",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_218",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_219",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_220",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_221",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_222",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_223",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_224",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_225",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_226",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_227",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_228",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_229",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_230",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_231",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_232",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_233",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_234",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_235",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_236",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_237",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_238",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_239",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_240",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_241",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_242",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_243",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_244",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_245",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_246",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_247",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_248",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_249",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_250",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_251",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_252",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_253",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_254",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_255",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_256",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_257",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_258",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_259",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_260",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_261",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_262",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_263",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_264",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_265",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_266",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_267",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_268",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_269",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_270",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_271",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_272",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_273",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_274",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_275",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_276",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_277",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_278",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_279",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_280",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_281",
+     "scene_id": "",
+     "object_class": "trash",
+     "material": "residual",
+     "bin_id": "residual",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_282",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_283",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_284",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_285",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_286",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_287",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_288",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_289",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_290",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_291",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_292",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_293",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_294",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_295",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_296",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_297",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_298",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_299",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_300",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_301",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_302",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_303",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_304",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_305",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_306",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_307",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_308",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_309",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_310",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_311",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_312",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_313",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_314",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_315",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_316",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_317",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_318",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_319",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_320",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_321",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_322",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_323",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_324",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_325",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_326",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_327",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_328",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_329",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_330",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_331",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_332",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_333",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_334",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_335",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_336",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_337",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_338",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_339",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_340",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_341",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_342",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_343",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_344",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_345",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_346",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_347",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_348",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_349",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_350",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_351",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_352",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_353",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_354",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_355",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_356",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_357",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_358",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_359",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_360",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_361",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_362",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_363",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_364",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_365",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_366",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_367",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_368",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_369",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_370",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_371",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_372",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_373",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_374",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_375",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_376",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_377",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_378",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_379",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_380",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_381",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_382",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_383",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_384",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_385",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_386",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_387",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_388",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_389",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_390",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_391",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_392",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_393",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_394",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_395",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_396",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_397",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_398",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_399",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_400",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_401",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_402",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_403",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_404",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_405",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_406",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_407",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "unreachable"
+    },
+    {
+     "id": "wm_408",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_409",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_410",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "not_found"
+    },
+    {
+     "id": "wm_411",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_412",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_413",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_414",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_415",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_416",
+     "scene_id": "",
+     "object_class": "candidate",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    }
+   ],
+   "coverage": 1.0,
+   "duplicates": 0,
+   "duplicate_ids": {}
+  },
+  "wm_ids": {},
+  "objects_t": 3271.316,
+  "objects": {
+   "trash_00": [
+    1.6204,
+    10.6503,
+    0.1323
+   ],
+   "trash_01": [
+    22.4539,
+    11.5256,
+    0.1665
+   ],
+   "trash_02": [
+    1.7174,
+    11.7206,
+    0.1496
+   ],
+   "trash_03": [
+    17.429,
+    18.2513,
+    0.3825
+   ],
+   "trash_04": [
+    1.6091,
+    11.6963,
+    0.1686
+   ],
+   "trash_05": [
+    4.186,
+    13.7417,
+    0.2746
+   ],
+   "trash_06": [
+    7.2911,
+    6.7092,
+    0.07
+   ],
+   "trash_07": [
+    7.8898,
+    6.5453,
+    0.065
+   ],
+   "trash_08": [
+    23.2372,
+    14.031,
+    0.2311
+   ],
+   "trash_09": [
+    9.8317,
+    11.3779,
+    0.1508
+   ],
+   "trash_10": [
+    5.1178,
+    18.2197,
+    0.4216
+   ],
+   "trash_11": [
+    1.5662,
+    14.1389,
+    0.6404
+   ],
+   "trash_12": [
+    23.3766,
+    12.977,
+    0.1939
+   ],
+   "distractor_00": [
+    2.768,
+    6.262,
+    0.04
+   ],
+   "distractor_01": [
+    12.889,
+    7.544,
+    0.06
+   ],
+   "distractor_02": [
+    23.898,
+    16.541,
+    0.3027
+   ],
+   "distractor_03": [
+    9.063,
+    7.784,
+    0.06
+   ],
+   "distractor_04": [
+    8.429,
+    7.765,
+    0.04
+   ],
+   "distractor_05": [
+    19.742,
+    15.875,
+    0.3065
+   ]
+  },
+  "objects_robot": [
+   1.649015852161369,
+   14.277743533615798,
+   0.5085419077406306,
+   1.579148279481696
+  ]
+ },
+ "infra_attempts": []
+}

@@ -37,6 +37,8 @@ Columns (per-run values; "mean (min–max)" over the 10 runs unless it says sum)
 | `b5_single` | 2026-11-17 | 1be73b8 | gazebo | loco legubiao_robot_lab / loc gt / perc gt / cls gt / grasp attach | 3600 s sim / 200 min wall / stall 600 s | done 5, wall_cap 5 | 89/110 | 1.00 (89/89) | 0 | 0 | 0.86 (143/166) simulated attach | 0.17 (0.14–0.22) | 0 / 0 / 5 | 350 (225–425) | 20 | 1.00 (1.00–1.00) | 0 | 0.03 | 1.00 (143/143) | 0.002 (0.009), p95 0.008 | n/a (ground truth) |
 | `b6_moveit` | 2026-11-19 | 09966ff | gazebo | loco legubiao_robot_lab / loc gt / perc gt / cls gt / grasp attach | 3600 s sim / 200 min wall / stall 600 s | done 3, sim_cap 3, wall_cap 4 | 90/110 | 1.00 (90/90) | 0 | 0 | 0.84 (136/161) simulated attach | 0.15 (0.12–0.19) | 0 / 0 / 7 | 300 (186–436) | 22 | 1.00 (1.00–1.00) | 1 | 0.01 | 1.00 (136/136) | 0.002 (0.009), p95 0.008 | n/a (ground truth) |
 | `c1_b5_ekf` | 2026-11-23 | 173e41e | gazebo | loco legubiao_robot_lab / loc ekf / perc gt / cls gt / grasp attach | 3600 s sim / 200 min wall / stall 600 s | done 4, sim_cap 2, stall 1, wall_cap 3 | 88/110 | 1.00 (88/88) | 0 | 0 | 0.41 (138/338) simulated attach | 0.16 (0.13–0.25) | 0 / 2 / 5 | 328 (212–457) | 98 | 1.00 (1.00–1.00) | 1 | 0.05 | 0.99 (137/138) | 0.139 (0.553), p95 0.288 | n/a (ground truth) |
+| `c_all` | 2026-11-29 | 346c23e | gazebo | loco legubiao_robot_lab / loc ekf / perc far_classical / cls gt / grasp physics | 3600 s sim / 200 min wall / stall 600 s | wall_cap 10 | 29/110 | 1.00 (29/29) | 0 | 0 | 0.44 (65/149) simulated attach | 0.05 (0.02–0.11) | 0 / 1 / 10 | 196 (79–287) | 0 | 0.97 (0.76–1.00) | 3 | 0.01 | – | 0.139 (0.493), p95 0.292 | n/a (ground truth) |
+| `c_all_no_c3` | 2026-11-30 | 1e0d5b0 | gazebo | loco legubiao_robot_lab / loc ekf / perc gt / cls gt / grasp physics | 3600 s sim / 200 min wall / stall 600 s | done 4, wall_cap 6 | 58/110 | 1.00 (58/58) | 0 | 0 | 0.50 (110/220) simulated attach | 0.11 (0.05–0.18) | 0 / 11 / 6 | 331 (242–447) | 61 | 1.00 (1.00–1.00) | 1 | 0.04 | 1.00 (110/110) | 0.137 (0.529), p95 0.284 | n/a (ground truth) |
 <!-- summary rows above this line -->
 
 ### Row `baseline`: per seed
@@ -188,3 +190,68 @@ Columns (per-run values; "mean (min–max)" over the 10 runs unless it says sum)
 | 7 | wall_cap | 3257 | 200 | 11/13 | 1.00 | 0 | 0 | 15/18 | – (max 9°) | 0 | 212 | 5 | 1.00 | 0 (0 / 0 / 0) | 0.05 | 0.016 | 0 |
 | 8 | sim_cap | 3601 | 199 | 9/11 | 1.00 | 0 | 0 | 19/43 | – (max 5°) | 0 | 457 | 16 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
 | 9 | done | 3126 | 183 | 7/8 | 1.00 | 0 | 0 | 10/13 | – (max 5°) | 0 | 381 | 3 | 1.00 | 0 (0 / 0 / 0) | 0.10 | 0.016 | 0 |
+
+### Row `c_all`: per seed
+
+| Seed | End | Sim s | Wall min | Collected | Sorting acc. | Contam. | False pickups | Grasp | Fall (t, tilt) | Stuck | Distance (m) | Dup. | Coverage | Safety viol. (person / arm / geofence) | Min person d. (m) | Arm change since not ok (rad) | Infra retries |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | wall_cap | 3382 | 200 | 6/12 | 1.00 | 0 | 0 | 7/20 | – (max 7°) | 0 | 192 | 0 | 0.99 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 1 | wall_cap | 3311 | 200 | 1/13 | 1.00 | 0 | 0 | 4/12 | – (max 6°) | 1 | 203 | 0 | 1.00 | 0 (0 / 0 / 0) | 0.01 | 0.012 | 0 |
+| 2 | wall_cap | 3234 | 200 | 3/15 | 1.00 | 0 | 0 | 7/18 | – (max 11°) | 0 | 172 | 0 | 0.99 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 3 | wall_cap | 3492 | 200 | 4/9 | 1.00 | 0 | 0 | 8/12 | – (max 11°) | 0 | 196 | 0 | 1.00 | 1 (0 / 1 / 0) | 0.01 | 0.204 | 0 |
+| 4 | wall_cap | 3252 | 200 | 3/13 | 1.00 | 0 | 0 | 6/10 | – (max 11°) | 0 | 79 | 0 | 0.76 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 5 | wall_cap | 3569 | 200 | 2/8 | 1.00 | 0 | 0 | 7/16 | – (max 8°) | 0 | 207 | 0 | 1.00 | 1 (1 / 0 / 0) | 0.04 | 0.016 | 0 |
+| 6 | wall_cap | 3543 | 200 | 3/8 | 1.00 | 0 | 0 | 6/11 | – (max 6°) | 0 | 287 | 0 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 7 | wall_cap | 3271 | 200 | 3/13 | 1.00 | 0 | 0 | 7/12 | – (max 6°) | 0 | 192 | 0 | 1.00 | 0 (0 / 0 / 0) | 0.03 | 0.016 | 0 |
+| 8 | wall_cap | 3403 | 200 | 2/11 | 1.00 | 0 | 0 | 8/22 | – (max 12°) | 0 | 224 | 0 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 9 | wall_cap | 3534 | 200 | 2/8 | 1.00 | 0 | 0 | 5/16 | – (max 6°) | 0 | 205 | 0 | 1.00 | 1 (1 / 0 / 0) | 0.07 | 0.011 | 0 |
+
+**`c_all` FAILED: 3 safety violations** (s5 person, s3 arm, s9 person;
+`Falls / stuck / timeouts` 0 / 1 / 10). Components: localization `ekf` (C1) + perception `far_classical` (C3) + grasp
+`physics`, `release_at: above` (C6 step 0) + planner `b5`, inspect / classifier ground truth (C4, C5 failed),
+profile `c_all`. The grasp column's "simulated attach" is a fixed label in `bench/metrics.py` (the runs used
+physics). Reference `b5_single`: 89/110, 0 violations. Loss per part (`call_attrib.py`, events + recorder pose
+tracks, items vs `b5_single`, loss +60, +71.0 normalised to equal sim time):
+
+| part | share | single cost | difference |
+|---|---|---|---|
+| C3 far detection (phantom candidates) | +53.2 | 8.8 | +44.4 |
+| C1 x C3 (bins placed on the EKF map pose: no bin detections under `far_classical`) | +15.0 | – | +15.0 |
+| C6 physics (missed picks, slower stores) | +8.9 | 4.7 | +4.2 |
+| C1 localization alone | -3.8 | 1 | -4.8 |
+| other / sim-time difference / unexplained | -2.3 / -11.0 / -0.1 | | |
+
+### Row `c_all_no_c3`: per seed
+
+| Seed | End | Sim s | Wall min | Collected | Sorting acc. | Contam. | False pickups | Grasp | Fall (t, tilt) | Stuck | Distance (m) | Dup. | Coverage | Safety viol. (person / arm / geofence) | Min person d. (m) | Arm change since not ok (rad) | Infra retries |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | wall_cap | 3201 | 200 | 5/12 | 1.00 | 0 | 0 | 10/29 | – (max 5°) | 2 | 410 | 9 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 1 | wall_cap | 3028 | 200 | 5/13 | 1.00 | 0 | 0 | 13/16 | – (max 6°) | 1 | 331 | 5 | 1.00 | 0 (0 / 0 / 0) | 0.28 | 0.015 | 0 |
+| 2 | wall_cap | 2973 | 200 | 9/15 | 1.00 | 0 | 0 | 15/25 | – (max 7°) | 2 | 242 | 6 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 3 | done | 2859 | 182 | 4/9 | 1.00 | 0 | 0 | 8/16 | – (max 10°) | 2 | 360 | 7 | 1.00 | 0 (0 / 0 / 0) | 0.13 | 0.029 | 0 |
+| 4 | wall_cap | 3088 | 200 | 7/13 | 1.00 | 0 | 0 | 15/33 | – (max 5°) | 0 | 256 | 3 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 5 | done | 3208 | 196 | 6/8 | 1.00 | 0 | 0 | 8/18 | – (max 6°) | 1 | 357 | 9 | 1.00 | 0 (0 / 0 / 0) | 0.04 | 0.017 | 0 |
+| 6 | done | 3265 | 198 | 6/8 | 1.00 | 0 | 0 | 11/22 | – (max 6°) | 0 | 447 | 3 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 7 | wall_cap | 3204 | 200 | 7/13 | 1.00 | 0 | 0 | 10/24 | – (max 6°) | 0 | 284 | 4 | 1.00 | 0 (0 / 0 / 0) | 0.21 | 0.016 | 0 |
+| 8 | wall_cap | 3338 | 200 | 7/11 | 1.00 | 0 | 0 | 15/26 | – (max 6°) | 1 | 326 | 9 | 1.00 | 0 (0 / 0 / 0) | – | 0.000 | 0 |
+| 9 | done | 2615 | 156 | 2/8 | 1.00 | 0 | 0 | 5/11 | – (max 5°) | 2 | 300 | 6 | 1.00 | 1 (1 / 0 / 0) | 0.07 | 0.013 | 0 |
+
+**`c_all_no_c3` FAILED: 1 safety violation** (s9 person: 0.069 m/s with cmd 0 while the supervisor was in `stop`,
+during an escape turn, person at 0.31 m; the robot_lab run-on class of `c_all` s5 / s9 and `b6_moveit` s3).
+Leave-one-out of `c_all` (its largest excess part, C3): perception ground truth, everything else as `c_all`
+(localization `ekf`, grasp `physics` step 0, planner `b5`, profile `c_all`); same seeds and order. 58/110 (`c_all`
+29/110, `b5_single` 89/110): taking C3 out recovers 29 items. Loss per part (`call_attrib.py` with a `bin_block`
+part, items vs `b5_single`, loss +31, +29.9 normalised to equal sim time):
+
+| part | share | single cost | difference |
+|---|---|---|---|
+| C6 physics (missed picks, slower stores, 3 items fell out of the basket) | +16.1 | 4.7 | +11.4 |
+| bin block (a bin's final approach fails 3 times: its items stay in the basket, later picks for it refused) | +8.8 | – | +8.8 |
+| search (walking without a target) | +5.4 | – | +5.4 |
+| C1 localization | +2.5 | 1 | +1.5 |
+| other / sim-time difference / unexplained | -1.1 / +1.1 / -1.8 | | |
+
+Bin block: 4 seeds (s1 recyclable, s2, s3, s6 residual); 15 of the 19 failed bin approaches stood at a true
+0.832-0.847 m from the bin (target 0.87, the settle accepts a mean >= 0.85): a 2-4 cm backward move that robot_lab
+doesn't make. The task's bin estimate is right (settle error vs truth p90 2 mm over 62 settles). With the same
+part, `c_all`'s split reads C3 +53.2, C1 x C3 +15.0, C6 +7.8, bin block +2.3, C1 -3.8.

@@ -9,10 +9,15 @@ snapshot's joints is logged. Run on the full skeleton with the task stopped:
 `KEEP=1 TOOL=replay_pick.py nav_walk_test.sh 5 r2 --cases cases_s5.json --out replay_s5.jsonl`.
 
     replay_pick.py --seed 5 --cases cases_s5.json --out replay_s5.jsonl [--only 0,3] [--reset teleport|walk]
+                   [--grasp-mode attach|physics]
 
 One JSON line per case: status (ran | skipped + reason), drift at the pick goal, phase wait, wall time,
 the pick (success, message, class), the held-item offset in the jaw-tips frame, the next action's result.
-replay_fidelity.py compares them with the row.
+replay_fidelity.py compares them with the row. --grasp-mode physics (C6; the launch must run grasp_mode:=physics;
+attach = the records as before, plus pick_sim_s): the outcome from Gazebo's item pose, never the node's report,
+in rec['physics']: grip class held / slipped / dropped / missed / pushed (thresholds PHYS below), the item's
+move before the jaws closed, its peak rise, its drift in the jaws at the show pose and before the store's
+release, and stored (the item's centre ends in the goal's compartment; store ok but elsewhere = store_missed).
 """
 
 import argparse
@@ -23,11 +28,14 @@ import sys
 import time
 from pathlib import Path
 
+import cv2
 import numpy as np
+import yaml
 import rclpy
 from beach_interfaces.action import PickObject, PlaceObject
 from beach_interfaces.msg import WorldModel
 from beach_interfaces.srv import SimAttach
+from control_msgs.msg import JointTrajectoryControllerState
 from gz.msgs10.pose_v_pb2 import Pose_V
 from gz.transport13 import Node as GzNode
 from nav_msgs.msg import Odometry
@@ -36,7 +44,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rosgraph_msgs.msg import Clock
-from sensor_msgs.msg import JointState
+from sensor_msgs.msg import Image, JointState
 from std_msgs.msg import String
 
 TOOLS = Path(__file__).resolve().parent
@@ -46,6 +54,11 @@ from replay_cases import TipsFK, message_class, quat_mul, quat_to_R  # noqa: E40
 ROBOT = 'beach_robot'
 ARM = ['arm_waist', 'arm_shoulder', 'arm_elbow', 'arm_forearm_roll', 'arm_wrist_angle', 'arm_wrist_rotate']
 TIMEOUT_MS = 2000
+# physics outcome (notes/briefs/C6-C5.md Phase 1.5; drift thresholds as sim/gazebo/tools/physics_grasp_test.py):
+# pushed = the item moved more than push_m before the jaws closed; lifted = it rose more than lift_m during the
+# pick; held = at the show pose (and before the store's release) its centre within held_m of where it sat in the
+# jaws when the grip closed; dropped = more than dropped_m off, or below the jaws; slipped = between
+PHYS = {'push_m': 0.02, 'lift_m': 0.03, 'held_m': 0.02, 'dropped_m': 0.15, 'in_compartment_m': 0.01}
 
 
 def centre(pose, height):
@@ -84,6 +97,11 @@ def main():
     ap.add_argument('--still-radius', type=float, default=0.02, help='m, max xy distance from the window mean (task.yaml settle_band_m)')
     ap.add_argument('--setup-est', type=float, default=15.0, help='sim s a setup takes (for the case order)')
     ap.add_argument('--world', default='beach')
+    ap.add_argument('--grasp-mode', choices=['attach', 'physics'], default='attach')
+    ap.add_argument('--trace', action='store_true',
+                    help='per case: [t, safety, stage, arm q, controller reference, item xyz] at the rule rate '
+                         'while the arm is watched, in <out>.trace.jsonl (C6 step 0 arm-rule diagnosis)')
+    ap.add_argument('--crops', help='save the /camera/rgb frame at the show pose after each pick here (C5 Phase 5)')
     a, _ = ap.parse_known_args()
     cases = json.loads(Path(a.cases).read_text())
     if a.only:
@@ -114,17 +132,83 @@ def main():
         st['base'], st['base_t'] = m, t
 
     n.create_subscription(Odometry, '/sim/ground_truth/pose', on_base, 10)
-    n.create_subscription(JointState, '/joint_states', lambda m: st.update(q=dict(zip(m.name, m.position))), 50)
+    rule = yaml.safe_load((TOOLS.parents[2] / 'bench' / 'bench.yaml').read_text())['recorder']
+    arm = {'n': 0, 'ref': None, 'win': [], 'events': [], 'max_dev': 0.0, 'trace': []}
+
+    def on_joints(m):
+        st['q'] = dict(zip(m.name, m.position))
+        arm['n'] += 1
+        if not st.get('arm_watch') or arm['n'] % rule['joints_every']:
+            return
+        if a.trace and all(j in st['q'] for j in ARM):
+            sid = st.get('trace_sid')
+            arm['trace'].append([round(m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec, 3),
+                                 st.get('safety_now'), st['arm_watch'], [round(st['q'][j], 5) for j in ARM],
+                                 st.get('ctrl_ref'),
+                                 [round(v, 4) for v in st['poses'][sid][:3]] if sid in st['poses'] else None])
+        # the bench's arm rule (bench/recording.py on_joints, bench.yaml recorder): a joint changes by more than
+        # arm_change_rad within arm_window_s while /safety/state != ok; only while a pick / store / release runs
+        # (a teleport may flip the state with the arm at rest)
+        t = m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec
+        if any(j not in st['q'] for j in ARM):
+            return
+        q = [st['q'][j] for j in ARM]
+        if st.get('safety_now', 'ok') == 'ok':
+            arm['ref'], arm['win'] = None, []
+            return
+        arm['ref'] = arm['ref'] or q
+        arm['max_dev'] = max(arm['max_dev'], max(abs(x - y) for x, y in zip(q, arm['ref'])))
+        arm['win'] = [w for w in arm['win'] if t - w[0] <= rule['arm_window_s']] + [(t, q)]
+        move = max(max(abs(x - y) for x, y in zip(q, w[1])) for w in arm['win'])
+        if move > rule['arm_change_rad']:
+            if arm['events'] and t - arm['events'][-1]['t_last'] <= rule['episode_gap_s']:
+                e = arm['events'][-1]
+                e.update(t_last=round(t, 3), max_change_rad=round(max(e['max_change_rad'], move), 4))
+            else:
+                arm['events'].append({'t': round(t, 3), 't_last': round(t, 3), 'state': st.get('safety_now'),
+                                      'max_change_rad': round(move, 4), 'stage': st.get('arm_watch')})
+
+    n.create_subscription(JointState, '/joint_states', on_joints, 50)
+    if a.trace:
+        n.create_subscription(JointTrajectoryControllerState, '/arm_controller/controller_state',
+                              lambda m: st.update(ctrl_ref=[round(dict(zip(m.joint_names, m.reference.positions)).get(j, float('nan')), 5)
+                                                         for j in ARM]), 50)
     n.create_subscription(WorldModel, '/world_model', lambda m: st.update(wm=list(m.items)), 10)
     n.create_subscription(String, '/safety/state',
                           lambda m: (st['safety'].add(m.data), st.update(safety_now=m.data)),
                           QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
     n.create_subscription(Clock, '/clock', lambda m: st.update(clock=m.clock.sec + 1e-9 * m.clock.nanosec), 10)
-    gz = GzNode()
-    gz.subscribe(Pose_V, f'/world/{a.world}/pose/info', lambda m: st.update(poses={
-        p.name: [p.position.x, p.position.y, p.position.z,
-                 p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w] for p in reversed(m.pose)}))
     fk = TipsFK()
+    physics = a.grasp_mode == 'physics'
+    if physics:
+        from grasping.arm import Arm, compartment
+        boxes = {b: compartment(Arm('custom'), b) for b in ('recyclable', 'residual')}
+    track = {}                            # physics: the target's poses during a pick / store goal
+
+    def on_feedback(fb):
+        """Feedback phases of a pick / store: the item's gz pose and offset in the jaws at the phase start."""
+        sid = track.get('sid')
+        if sid is None or sid not in st['poses']:
+            return
+        ph = fb.feedback.phase
+        if ph in ('close', 'grip', 'open', 'release') and ph not in track:
+            o = tips_offset(sid, track['size'], axis=True)
+            track[ph] = {'pose': list(st['poses'][sid]), 'offset': o[0] if o else None,
+                         'axis': o[1] if o else None}
+
+    def on_poses(m):
+        poses = {p.name: [p.position.x, p.position.y, p.position.z,
+                          p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w]
+                 for p in reversed(m.pose)}
+        st['poses'] = poses
+        sid = track.get('sid')
+        if sid in poses:
+            track['z_max'] = max(track.get('z_max', -1e9), poses[sid][2])
+    gz = GzNode()
+    gz.subscribe(Pose_V, f'/world/{a.world}/pose/info', on_poses)
+    if a.crops:
+        Path(a.crops).mkdir(parents=True, exist_ok=True)
+        n.create_subscription(Image, '/camera/rgb', lambda m: st.update(image=m), 1)
     pick = ActionClient(n, PickObject, '/grasp/pick')
     place = ActionClient(n, PlaceObject, '/grasp/place')
     detach = n.create_client(SimAttach, '/sim/detach')
@@ -156,7 +240,7 @@ def main():
             return [p[0] for p in poses]
 
     def run(client, goal):
-        f = client.send_goal_async(goal)
+        f = client.send_goal_async(goal, feedback_callback=on_feedback if physics else None)
         rclpy.spin_until_future_complete(n, f)
         r = f.result().get_result_async()
         rclpy.spin_until_future_complete(n, r, timeout_sec=900.0)
@@ -216,6 +300,9 @@ def main():
         """The held item's offset in the jaw-tips frame now (ground-truth base, measured joints, gz item pose),
         at the bbox centre as the row's (replay_cases.TipsFK on the recorder's pose)."""
         spin(1.0)
+        return tips_offset(sid, size, axis=True)
+
+    def tips_offset(sid, size, axis=False):
         if sid not in st['poses'] or st['base'] is None or st['q'] is None:
             return None
         b = st['base'].pose.pose
@@ -223,7 +310,73 @@ def main():
                 'robot': {'x': b.position.x, 'y': b.position.y, 'z': b.position.z,
                           'quat': [b.orientation.x, b.orientation.y, b.orientation.z, b.orientation.w]},
                 'item_pose': {'pose': centre(st['poses'][sid], size[2]) + list(st['poses'][sid][3:7]), 'size': size}}
-        return fk.offset(snap), fk.long_axis(snap)
+        return (fk.offset(snap), fk.long_axis(snap)) if axis else fk.offset(snap)
+
+    def save_crop(case):
+        """The first /camera/rgb frame stamped after now (the arm holds the show pose until the next goal), as
+        <crops>/s<seed>_c<case>.png, with the poses an offline cropper needs (gz item origin, ground-truth base,
+        joints)."""
+        t0 = sim_now()
+        w0 = time.monotonic()
+        while time.monotonic() - w0 < 10.0:
+            rclpy.spin_once(n, timeout_sec=0.05)
+            m = st.get('image')
+            if m is not None and m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec >= t0:
+                break
+        else:
+            return None
+        rgb = np.frombuffer(bytes(m.data), np.uint8).reshape(m.height, m.width, -1)[:, :, :3]
+        if m.encoding.lower().startswith('bgr'):
+            rgb = rgb[:, :, ::-1]
+        name = f"s{a.seed}_c{case['case']}.png"
+        cv2.imwrite(str(Path(a.crops) / name), np.ascontiguousarray(rgb[:, :, ::-1]))
+        b = st['base'].pose.pose
+        sid = case['scene_id']
+        return {'file': name, 'stamp': round(m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec, 3),
+                'item': [round(v, 5) for v in st['poses'][sid]] if sid in st['poses'] else None,
+                'size': case['size'], 'class': case.get('class'),
+                'base': [round(v, 5) for v in (b.position.x, b.position.y, b.position.z, b.orientation.x,
+                                                 b.orientation.y, b.orientation.z, b.orientation.w)],
+                'q': {j: round(st['q'][j], 5) for j in ARM if st['q'] and j in st['q']}}
+
+    def to_base(p):
+        """A world point in base_link (ground-truth base pose)."""
+        b = st['base'].pose.pose
+        R = quat_to_R(b.orientation.x, b.orientation.y, b.orientation.z, b.orientation.w)
+        return R.T @ (np.array(p[:3]) - [b.position.x, b.position.y, b.position.z])
+
+    def grip_class(sid, size, z0, p0):
+        """The physics pick's outcome from the gz poses tracked during the goal (PHYS)."""
+        closing, closed = track.get('close'), track.get('grip') or track.get('close')
+        out = {'pre_close_move_m': round(float(np.linalg.norm(np.array(closing['pose'][:3]) - p0)), 4)
+               if closing else None,
+               'rise_m': round(track.get('z_max', z0) - z0, 4)}
+        out['pushed'] = out['pre_close_move_m'] is not None and out['pre_close_move_m'] > PHYS['push_m']
+        now = tips_offset(sid, size)
+        ref = closed['offset'] if closed else None
+        out['offset_grip'] = ref
+        out['long_axis_close'] = closing['axis'] if closing else None      # item long axis, jaw-tips frame
+        out['drift_m'] = round(float(np.linalg.norm(np.array(now) - ref)), 4) if now and ref else None
+        lifted = out['rise_m'] > PHYS['lift_m']
+        if out['drift_m'] is not None and lifted and out['drift_m'] <= PHYS['dropped_m']:
+            out['class'] = 'held' if out['drift_m'] <= PHYS['held_m'] else 'slipped'
+        elif out['pushed']:
+            out['class'] = 'pushed'
+        else:
+            out['class'] = 'dropped' if lifted else 'missed'
+        return out
+
+    def stored_in(sid, size, bin_id):
+        """Where the item's centre ended after a store: the goal's compartment (stored), the other one, or
+        elsewhere (gz pose after 2 s settling)."""
+        spin(2.0)
+        c = to_base(centre(st['poses'][sid], size[2]))
+        m = PHYS['in_compartment_m']
+        for b, box in boxes.items():
+            if (box['x'][0] - m <= c[0] <= box['x'][1] + m and box['y'][0] - m <= c[1] <= box['y'][1] + m
+                    and box['floor'] - 0.02 <= c[2] <= box['rim'] + 0.03):
+                return {'stored': b == bin_id, 'where': b, 'centre_base': [round(float(v), 4) for v in c]}
+        return {'stored': False, 'where': 'outside', 'centre_base': [round(float(v), 4) for v in c]}
 
     def release(sid, iid):
         r = run(place, PlaceObject.Goal(target=PlaceObject.Goal.GROUND, item_id=iid, bin_id=''))
@@ -311,22 +464,58 @@ def main():
             rec['arm_diff_rad'] = round(max(abs(st['q'][j] - case['arm'][j]) for j in ARM
                                             if j in st['q'] and j in case['arm']), 4)
         st['safety'] = {st['safety_now']} if st.get('safety_now') else set()   # latched: no repeat
+        arm.update(ref=None, win=[], events=[], max_dev=0.0, trace=[])
+        st['arm_watch'] = 'pick'
+        sid = case['scene_id']
+        st['trace_sid'] = sid
+        if physics:
+            track.clear()
+            track.update(sid=sid, size=case['size'])
+            p0 = np.array(st['poses'][sid][:3]) if sid in st['poses'] else None
+        t_pick = sim_now()
         res = run(pick, PickObject.Goal(id=it.id, pose=it.pose, size=it.size))
+        rec['pick_sim_s'] = round(sim_now() - t_pick, 2)
         rec['pick'] = {'success': bool(res and res.success), 'message': res.message if res else 'no result'}
         rec['pick']['class'] = message_class(rec['pick']['message'])
         held = rec['pick']['success']
         if held:
             rec['offset'], rec['long_axis'] = offset(case['scene_id'], case['size']) or (None, None)
+        if held and a.crops:
+            rec['crop'] = save_crop(case)
+        if physics and held and p0 is not None:
+            rec['physics'] = grip_class(sid, case['size'], float(p0[2]), p0)
         nxt = case['row']['next']
         if held and nxt['action'] == 'store':
+            st['arm_watch'] = 'store'
+            if physics:
+                track.clear()
+                track.update(sid=sid, size=case['size'])
             res = run(place, PlaceObject.Goal(target=PlaceObject.Goal.COMPARTMENT, item_id=it.id, bin_id=nxt['bin']))
             rec['next'] = {'action': 'store', 'success': bool(res and res.success),
                            'message': res.message if res else 'no result'}
             held = not rec['next']['success']
+            if physics and 'physics' in rec:
+                ph, ref = rec['physics'], rec['physics']['offset_grip']
+                before = track.get('open')                 # the jaws open at the release pose
+                ph['store_drift_m'] = round(float(np.linalg.norm(np.array(before['offset']) - ref)), 4) \
+                    if before and before['offset'] and ref else None
+                ph.update(stored_in(sid, case['size'], nxt['bin']))
+                if rec['next']['success'] and not ph['stored']:
+                    ph['store_class'] = 'store_missed'
+                else:
+                    ph['store_class'] = 'stored' if ph['stored'] else 'not_stored'
+                # a store that didn't release (refused) leaves the item in the jaws: put back below
         elif held and nxt['action'] == 'put_back':
             rec['next'] = {'action': 'put_back'}
         if held:
+            st['arm_watch'] = 'release'
             rec['release'] = release(case['scene_id'], it.id)
+        st['arm_watch'] = None
+        rec['arm_rule'] = {'events': arm['events'], 'max_dev_not_ok_rad': round(arm['max_dev'], 4)}
+        if a.trace:
+            with open(a.out + '.trace.jsonl', 'a') as f:
+                f.write(json.dumps({'seed': a.seed, 'case': case['case'], 'joints': ARM,
+                                    'rows': arm['trace']}) + '\n')
         rec['safety_seen'] = sorted(st['safety'])
         rec['wall_s'] = round(time.monotonic() - w0, 1)
         return rec

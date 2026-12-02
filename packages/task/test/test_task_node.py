@@ -236,3 +236,18 @@ def test_map_bin_goal_z_under_a_planar_map_pose(monkeypatch, on, localization):
     finally:
         rclpy.shutdown()
         (REPO / 'results' / 'runs' / 'test_map_goal_z.jsonl').unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize('profile', ['', 'c_all'])
+def test_row_profile_reaches_the_task(monkeypatch, profile):
+    """c_all: PROFILE=c_all (BEACH_PROFILE) sets the escape trail in odom; without a profile it is task.yaml's map."""
+    monkeypatch.setenv('BEACH_PROFILE', profile)
+    rclpy.init()
+    try:
+        task = TaskNode(parameter_overrides=[Parameter('repo', value=str(REPO)), Parameter('seed', value=3),
+                                             Parameter('run_id', value='test_row_profile')])
+        assert task.task.cfg['escape']['trail_frame'] == ('odom' if profile else 'map')
+        task.destroy_node()
+    finally:
+        rclpy.shutdown()
+        (REPO / 'results' / 'runs' / 'test_row_profile.jsonl').unlink(missing_ok=True)

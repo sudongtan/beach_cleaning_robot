@@ -58,6 +58,19 @@ def test_geometry_cache_does_not_reuse_a_dead_state(arm, col):
         assert np.allclose(2 * np.asarray(box.halfSide), size), (i, box.halfSide)
 
 
+def test_drop_rests_the_item_at_the_given_pose(arm, col):
+    """C6 release_at above: a `release` leaves the item at the jaws (lowered release: it rests there); a `drop`
+    at the point above the spot puts it where the jaws would have lowered it, not in the air between them."""
+    from grasping.sequence import Step
+    held = State(held={'id': 'i', 'R': np.eye(3), 'p': np.zeros(3), 'size': (0.06, 0.06, 0.06)})
+    high, low = np.asarray(arm.poses['up']['arm'], dtype=float), np.asarray(CFG['show_pose'], dtype=float)
+    _, _, rel = col.check_steps([Step('release', 'i', 'release')], high, held)
+    _, _, drop = col.check_steps([Step('drop', list(low), 'release')], high, held)
+    assert np.allclose(rel.items['i']['centre'], arm.pose(high, TIPS)[0])
+    assert np.allclose(drop.items['i']['centre'], arm.pose(low, TIPS)[0])
+    assert rel.held is None and drop.held is None
+
+
 def test_named_moves_are_clear(arm, col):
     """Checked once at node start: every move between the named poses, empty basket, nothing held."""
     q = {**{k: v['arm'] for k, v in arm.poses.items()}, 'show': CFG['show_pose']}

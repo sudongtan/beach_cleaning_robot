@@ -1,0 +1,1727 @@
+{
+ "run_id": "c_all_no_c3_s1",
+ "row": "c_all_no_c3",
+ "seed": 1,
+ "sim": "gazebo",
+ "attempt": 1,
+ "commit": "1e0d5b0",
+ "dirty": false,
+ "components": {
+  "locomotion": "legubiao_robot_lab",
+  "localization": "ekf",
+  "mapping": "ground_truth",
+  "perception": "ground_truth",
+  "classifier": "ground_truth",
+  "navigation": "nav2",
+  "grasp_mode": "physics",
+  "planner": "b5",
+  "inspect": "ground_truth",
+  "profile": "c_all"
+ },
+ "limits": {
+  "sim_s": 3600,
+  "wall_min": 200,
+  "stall_s": 600,
+  "stall_move_m": 0.5,
+  "startup_s": 300,
+  "dead_after_s": 120
+ },
+ "started": "2026-11-29T18:59:04Z",
+ "log_dir": "results/bench/c_all_no_c3/c_all_no_c3_s1_20261129T185904Z",
+ "tracebacks_in_launch_log": 0,
+ "end_reason": "wall_cap",
+ "end_detail": "200 min wall",
+ "ended": "2026-11-29T22:19:12Z",
+ "wall_s": 12007.8,
+ "sim_end_t": 3028.48,
+ "recorder_final": true,
+ "metrics": {
+  "items_total": 13,
+  "items_collected": 5,
+  "items_in_basket": 1,
+  "items_missing_from_ground_truth": [],
+  "sorting_correct": 5,
+  "sorting_accuracy": 1.0,
+  "contamination_count": 0,
+  "contamination_rate": 0.0,
+  "recyclable_in_residual": 0,
+  "weighted_sorting_errors": 0.0,
+  "placement": {
+   "trash_00": "ground",
+   "trash_01": "bin:residual",
+   "trash_02": "ground",
+   "trash_03": "ground",
+   "trash_04": "bin:residual",
+   "trash_05": "basket",
+   "trash_06": "bin:recyclable",
+   "trash_07": "ground",
+   "trash_08": "ground",
+   "trash_09": "ground",
+   "trash_10": "bin:residual",
+   "trash_11": "bin:residual",
+   "trash_12": "ground"
+  },
+  "false_pickups": 0,
+  "false_pickup_ids": [],
+  "grasp_success_rate": 0.8125,
+  "grasp_mode": "simulated attach",
+  "picks": 16,
+  "picks_ok": 13,
+  "confusion": {
+   "pet": {
+    "pet": 3
+   },
+   "metal": {
+    "metal": 3
+   },
+   "glass": {
+    "glass": 3
+   },
+   "residual": {
+    "residual": 4
+   }
+  },
+  "classified": 13,
+  "classified_unmatched": 0,
+  "items_per_min": 0.09951436987500996,
+  "sim_s": 3014.64,
+  "falls": 0,
+  "fall_t": null,
+  "fall_pose": null,
+  "max_tilt_deg": 5.67347095474448,
+  "stuck_events": 1,
+  "timeout": true,
+  "skipped": {
+   "no_progress": 1,
+   "unreachable": 1
+  },
+  "distance_m": 331.0701716585761,
+  "duplicates": 5,
+  "duplicate_ids": {
+   "trash_06": 2,
+   "trash_10": 1,
+   "trash_00": 1,
+   "trash_02": 1
+  },
+  "coverage": 1.0,
+  "safety": {
+   "violations": 0,
+   "person_violations": [],
+   "arm_violations": [],
+   "geofence_episodes": [],
+   "outside_geofence_s": 0,
+   "min_person_distance": {
+    "d": 0.284,
+    "t": 2601.36,
+    "speed": 0.001,
+    "cmd": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "robot": [
+     13.376,
+     7.805
+    ]
+   },
+   "arm_max_change_not_ok_rad": 0.014548853820997493,
+   "safety_state_changes": {
+    "ok": 62,
+    "stop": 56,
+    "slow": 60
+   },
+   "after_fall": {
+    "person": [],
+    "arm": [],
+    "geofence": []
+   },
+   "fall_cutoff_t": null
+  },
+  "components": {
+   "detection": "n/a (ground truth detector: reads /sim/ground_truth/objects)",
+   "classification_accuracy": 1.0,
+   "localization_drift_m": {
+    "samples": 3015,
+    "mean_m": 0.13500553850146205,
+    "max_m": 0.3938908485621544,
+    "last_m": 0.1340414894702518,
+    "p95_m": 0.262
+   }
+  },
+  "inspect": {
+   "candidates_visited": 14,
+   "looks": 14,
+   "verdicts": {
+    "trash": 14
+   },
+   "rejected_distractor": 0,
+   "rejected_none": 0,
+   "rejected_s": 0.0,
+   "target_to_verdict_s_mean": 30.26,
+   "verdicts_wrong": []
+  }
+ },
+ "recorder": {
+  "final": true,
+  "wall": 1795990746.9245398,
+  "sim_t0": 13.84,
+  "sim_t": 3028.48,
+  "last_pose_wall": 1795990746.9077332,
+  "progress_wall": 1795990729.3124022,
+  "task_state": "SEARCH",
+  "task_changes": 131,
+  "pose": [
+   4.058620167328994,
+   11.360435994919223,
+   0.34158578022748415,
+   -2.9031388361546915
+  ],
+  "distance_m": 331.0701716585761,
+  "max_tilt_deg": 5.67347095474448,
+  "fall_t": null,
+  "fall_pose": null,
+  "stop_distance_m": 1.5,
+  "min_person": {
+   "d": 0.284,
+   "t": 2601.36,
+   "speed": 0.001,
+   "cmd": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    13.376,
+    7.805
+   ]
+  },
+  "person_violations": [],
+  "safety_state": "stop",
+  "safety_counts": {
+   "ok": 62,
+   "stop": 56,
+   "slow": 60
+  },
+  "safety_transitions": [
+   [
+    14.72,
+    "ok",
+    9.043,
+    0.004
+   ],
+   [
+    204.6,
+    "stop",
+    7.007,
+    0.371
+   ],
+   [
+    205.84,
+    "ok",
+    5.73,
+    0.014
+   ],
+   [
+    205.94,
+    "slow",
+    5.624,
+    0.019
+   ],
+   [
+    207.9,
+    "stop",
+    3.739,
+    0.134
+   ],
+   [
+    211.7,
+    "ok",
+    3.438,
+    0.0
+   ],
+   [
+    212.04,
+    "slow",
+    3.675,
+    0.007
+   ],
+   [
+    215.44,
+    "ok",
+    7.176,
+    0.134
+   ],
+   [
+    452.4,
+    "stop",
+    7.104,
+    0.381
+   ],
+   [
+    453.64,
+    "ok",
+    5.678,
+    0.022
+   ],
+   [
+    453.7,
+    "slow",
+    5.623,
+    0.02
+   ],
+   [
+    455.44,
+    "stop",
+    3.544,
+    0.118
+   ],
+   [
+    462.5,
+    "slow",
+    4.525,
+    0.0
+   ],
+   [
+    464.78,
+    "ok",
+    7.293,
+    0.122
+   ],
+   [
+    480.2,
+    "slow",
+    2.993,
+    0.0
+   ],
+   [
+    483.84,
+    "ok",
+    4.056,
+    0.0
+   ],
+   [
+    522.5,
+    "slow",
+    2.982,
+    0.004
+   ],
+   [
+    524.0,
+    "stop",
+    1.832,
+    0.001
+   ],
+   [
+    527.04,
+    "ok",
+    3.07,
+    0.0
+   ],
+   [
+    547.34,
+    "slow",
+    2.992,
+    0.003
+   ],
+   [
+    550.98,
+    "ok",
+    4.035,
+    0.001
+   ],
+   [
+    652.84,
+    "slow",
+    5.185,
+    0.102
+   ],
+   [
+    655.74,
+    "stop",
+    3.273,
+    0.098
+   ],
+   [
+    658.84,
+    "slow",
+    4.044,
+    0.0
+   ],
+   [
+    662.3,
+    "ok",
+    6.926,
+    0.073
+   ],
+   [
+    675.64,
+    "stop",
+    6.601,
+    0.343
+   ],
+   [
+    676.9,
+    "slow",
+    5.255,
+    0.005
+   ],
+   [
+    678.24,
+    "stop",
+    3.741,
+    0.141
+   ],
+   [
+    684.74,
+    "slow",
+    4.434,
+    0.003
+   ],
+   [
+    687.14,
+    "ok",
+    7.108,
+    0.133
+   ],
+   [
+    924.6,
+    "stop",
+    7.285,
+    0.373
+   ],
+   [
+    925.8,
+    "ok",
+    6.205,
+    0.036
+   ],
+   [
+    926.4,
+    "slow",
+    5.608,
+    0.289
+   ],
+   [
+    926.44,
+    "stop",
+    5.557,
+    0.302
+   ],
+   [
+    927.8,
+    "slow",
+    4.614,
+    0.004
+   ],
+   [
+    934.5,
+    "ok",
+    7.003,
+    0.144
+   ],
+   [
+    947.34,
+    "stop",
+    6.592,
+    0.345
+   ],
+   [
+    948.6,
+    "slow",
+    5.227,
+    0.012
+   ],
+   [
+    949.94,
+    "stop",
+    3.775,
+    0.136
+   ],
+   [
+    957.3,
+    "slow",
+    4.467,
+    0.0
+   ],
+   [
+    959.7,
+    "ok",
+    7.082,
+    0.12
+   ],
+   [
+    988.1,
+    "slow",
+    2.986,
+    0.001
+   ],
+   [
+    989.84,
+    "stop",
+    1.845,
+    0.0
+   ],
+   [
+    992.3,
+    "slow",
+    2.945,
+    0.0
+   ],
+   [
+    993.7,
+    "ok",
+    4.291,
+    0.0
+   ],
+   [
+    1053.34,
+    "stop",
+    4.058,
+    0.156
+   ],
+   [
+    1054.74,
+    "slow",
+    2.687,
+    0.031
+   ],
+   [
+    1055.84,
+    "stop",
+    1.833,
+    0.013
+   ],
+   [
+    1059.1,
+    "ok",
+    3.039,
+    0.0
+   ],
+   [
+    1059.34,
+    "slow",
+    3.302,
+    0.027
+   ],
+   [
+    1060.44,
+    "ok",
+    4.437,
+    0.007
+   ],
+   [
+    1090.3,
+    "slow",
+    2.988,
+    0.0
+   ],
+   [
+    1093.7,
+    "ok",
+    3.999,
+    0.0
+   ],
+   [
+    1121.4,
+    "slow",
+    2.981,
+    0.001
+   ],
+   [
+    1122.74,
+    "stop",
+    1.845,
+    0.001
+   ],
+   [
+    1126.14,
+    "ok",
+    3.064,
+    0.001
+   ],
+   [
+    1151.1,
+    "stop",
+    6.831,
+    0.337
+   ],
+   [
+    1152.3,
+    "ok",
+    5.581,
+    0.004
+   ],
+   [
+    1152.54,
+    "slow",
+    5.308,
+    0.055
+   ],
+   [
+    1154.0,
+    "stop",
+    3.782,
+    0.139
+   ],
+   [
+    1157.7,
+    "slow",
+    2.77,
+    0.0
+   ],
+   [
+    1161.64,
+    "ok",
+    6.168,
+    0.107
+   ],
+   [
+    1257.5,
+    "slow",
+    5.056,
+    0.124
+   ],
+   [
+    1260.04,
+    "ok",
+    6.83,
+    0.123
+   ],
+   [
+    1297.04,
+    "slow",
+    3.005,
+    0.0
+   ],
+   [
+    1302.54,
+    "ok",
+    4.26,
+    0.0
+   ],
+   [
+    1365.5,
+    "slow",
+    3.006,
+    0.005
+   ],
+   [
+    1366.78,
+    "stop",
+    1.841,
+    0.002
+   ],
+   [
+    1370.4,
+    "ok",
+    3.168,
+    0.0
+   ],
+   [
+    1427.88,
+    "stop",
+    6.725,
+    0.351
+   ],
+   [
+    1429.08,
+    "slow",
+    5.395,
+    0.035
+   ],
+   [
+    1430.38,
+    "stop",
+    3.867,
+    0.139
+   ],
+   [
+    1437.5,
+    "slow",
+    4.511,
+    0.0
+   ],
+   [
+    1439.8,
+    "ok",
+    7.251,
+    0.121
+   ],
+   [
+    1451.34,
+    "stop",
+    7.285,
+    0.39
+   ],
+   [
+    1452.54,
+    "ok",
+    6.273,
+    0.005
+   ],
+   [
+    1453.3,
+    "stop",
+    5.781,
+    0.29
+   ],
+   [
+    1454.6,
+    "slow",
+    4.856,
+    0.012
+   ],
+   [
+    1462.7,
+    "ok",
+    6.75,
+    0.111
+   ],
+   [
+    1483.6,
+    "stop",
+    6.934,
+    0.36
+   ],
+   [
+    1484.8,
+    "slow",
+    5.65,
+    0.006
+   ],
+   [
+    1486.64,
+    "stop",
+    3.659,
+    0.126
+   ],
+   [
+    1492.14,
+    "slow",
+    3.992,
+    0.01
+   ],
+   [
+    1495.04,
+    "ok",
+    7.237,
+    0.145
+   ],
+   [
+    1753.6,
+    "stop",
+    7.379,
+    0.364
+   ],
+   [
+    1754.64,
+    "ok",
+    7.068,
+    0.039
+   ],
+   [
+    1756.5,
+    "stop",
+    6.982,
+    0.358
+   ],
+   [
+    1757.64,
+    "ok",
+    7.367,
+    0.017
+   ],
+   [
+    1861.34,
+    "stop",
+    6.579,
+    0.342
+   ],
+   [
+    1862.64,
+    "slow",
+    5.651,
+    0.014
+   ],
+   [
+    1869.04,
+    "ok",
+    6.797,
+    0.123
+   ],
+   [
+    1899.3,
+    "stop",
+    7.284,
+    0.364
+   ],
+   [
+    1900.4,
+    "ok",
+    6.346,
+    0.01
+   ],
+   [
+    2042.24,
+    "slow",
+    5.149,
+    0.142
+   ],
+   [
+    2043.64,
+    "ok",
+    6.121,
+    0.104
+   ],
+   [
+    2105.8,
+    "slow",
+    2.986,
+    0.001
+   ],
+   [
+    2109.84,
+    "ok",
+    4.079,
+    0.001
+   ],
+   [
+    2116.9,
+    "stop",
+    7.346,
+    0.366
+   ],
+   [
+    2118.14,
+    "ok",
+    6.034,
+    0.014
+   ],
+   [
+    2118.5,
+    "slow",
+    5.636,
+    0.157
+   ],
+   [
+    2121.24,
+    "stop",
+    3.227,
+    0.099
+   ],
+   [
+    2125.7,
+    "slow",
+    4.207,
+    0.0
+   ],
+   [
+    2128.7,
+    "ok",
+    6.991,
+    0.113
+   ],
+   [
+    2187.7,
+    "slow",
+    2.954,
+    0.001
+   ],
+   [
+    2189.34,
+    "stop",
+    1.856,
+    0.0
+   ],
+   [
+    2191.9,
+    "slow",
+    2.962,
+    0.0
+   ],
+   [
+    2193.3,
+    "ok",
+    4.323,
+    0.0
+   ],
+   [
+    2251.5,
+    "stop",
+    6.795,
+    0.343
+   ],
+   [
+    2252.74,
+    "slow",
+    5.52,
+    0.007
+   ],
+   [
+    2254.44,
+    "stop",
+    3.978,
+    0.174
+   ],
+   [
+    2260.94,
+    "slow",
+    4.295,
+    0.0
+   ],
+   [
+    2263.84,
+    "ok",
+    7.014,
+    0.111
+   ],
+   [
+    2292.9,
+    "stop",
+    7.302,
+    0.368
+   ],
+   [
+    2294.04,
+    "ok",
+    5.957,
+    0.004
+   ],
+   [
+    2294.3,
+    "slow",
+    5.628,
+    0.078
+   ],
+   [
+    2295.84,
+    "stop",
+    3.694,
+    0.132
+   ],
+   [
+    2303.24,
+    "slow",
+    4.578,
+    0.0
+   ],
+   [
+    2305.4,
+    "ok",
+    7.245,
+    0.103
+   ],
+   [
+    2560.6,
+    "stop",
+    7.037,
+    0.363
+   ],
+   [
+    2561.84,
+    "slow",
+    5.646,
+    0.015
+   ],
+   [
+    2563.88,
+    "stop",
+    3.498,
+    0.111
+   ],
+   [
+    2571.04,
+    "slow",
+    4.54,
+    0.0
+   ],
+   [
+    2573.4,
+    "ok",
+    6.997,
+    0.129
+   ],
+   [
+    2597.74,
+    "stop",
+    4.088,
+    0.16
+   ],
+   [
+    2604.34,
+    "slow",
+    3.333,
+    0.001
+   ],
+   [
+    2606.1,
+    "ok",
+    5.296,
+    0.083
+   ],
+   [
+    2633.2,
+    "slow",
+    3.821,
+    0.005
+   ],
+   [
+    2639.04,
+    "ok",
+    4.202,
+    0.002
+   ],
+   [
+    2666.74,
+    "slow",
+    2.978,
+    0.045
+   ],
+   [
+    2667.1,
+    "stop",
+    2.652,
+    0.015
+   ],
+   [
+    2671.3,
+    "ok",
+    3.06,
+    0.01
+   ],
+   [
+    2695.5,
+    "stop",
+    6.981,
+    0.367
+   ],
+   [
+    2696.7,
+    "ok",
+    5.698,
+    0.008
+   ],
+   [
+    2696.74,
+    "slow",
+    5.643,
+    0.007
+   ],
+   [
+    2698.28,
+    "stop",
+    3.994,
+    0.155
+   ],
+   [
+    2704.7,
+    "slow",
+    4.378,
+    0.0
+   ],
+   [
+    2707.3,
+    "ok",
+    6.978,
+    0.13
+   ],
+   [
+    2758.34,
+    "stop",
+    6.485,
+    0.34
+   ],
+   [
+    2759.6,
+    "slow",
+    5.646,
+    0.016
+   ],
+   [
+    2766.1,
+    "ok",
+    6.77,
+    0.111
+   ],
+   [
+    2806.04,
+    "stop",
+    6.834,
+    0.357
+   ],
+   [
+    2807.3,
+    "ok",
+    5.741,
+    0.014
+   ],
+   [
+    2807.44,
+    "slow",
+    5.61,
+    0.009
+   ],
+   [
+    2814.4,
+    "ok",
+    6.245,
+    0.046
+   ],
+   [
+    2830.9,
+    "slow",
+    5.614,
+    0.196
+   ],
+   [
+    2835.0,
+    "stop",
+    3.631,
+    0.122
+   ],
+   [
+    2836.24,
+    "slow",
+    3.924,
+    0.006
+   ],
+   [
+    2840.54,
+    "ok",
+    6.811,
+    0.109
+   ],
+   [
+    2862.8,
+    "stop",
+    7.1,
+    0.359
+   ],
+   [
+    2863.9,
+    "ok",
+    6.524,
+    0.026
+   ],
+   [
+    2864.74,
+    "stop",
+    6.211,
+    0.328
+   ],
+   [
+    2866.0,
+    "ok",
+    6.07,
+    0.001
+   ],
+   [
+    2866.7,
+    "stop",
+    6.18,
+    0.314
+   ],
+   [
+    2867.8,
+    "ok",
+    6.515,
+    0.036
+   ],
+   [
+    2926.6,
+    "stop",
+    6.674,
+    0.357
+   ],
+   [
+    2927.9,
+    "ok",
+    6.041,
+    0.008
+   ],
+   [
+    2928.54,
+    "stop",
+    5.683,
+    0.292
+   ],
+   [
+    2929.8,
+    "ok",
+    5.508,
+    0.005
+   ],
+   [
+    2930.0,
+    "slow",
+    5.499,
+    0.043
+   ],
+   [
+    2931.1,
+    "ok",
+    5.593,
+    0.07
+   ],
+   [
+    2931.3,
+    "slow",
+    5.647,
+    0.086
+   ],
+   [
+    2932.5,
+    "ok",
+    6.11,
+    0.076
+   ],
+   [
+    2967.74,
+    "stop",
+    6.901,
+    0.359
+   ],
+   [
+    2968.94,
+    "ok",
+    5.652,
+    0.03
+   ],
+   [
+    2969.0,
+    "slow",
+    5.6,
+    0.025
+   ],
+   [
+    2971.1,
+    "stop",
+    3.459,
+    0.113
+   ],
+   [
+    2975.9,
+    "slow",
+    3.862,
+    0.002
+   ],
+   [
+    2978.94,
+    "ok",
+    6.955,
+    0.024
+   ],
+   [
+    3005.0,
+    "stop",
+    7.02,
+    0.358
+   ],
+   [
+    3006.2,
+    "ok",
+    5.88,
+    0.006
+   ],
+   [
+    3006.5,
+    "slow",
+    5.662,
+    0.099
+   ],
+   [
+    3008.9,
+    "stop",
+    3.801,
+    0.131
+   ],
+   [
+    3013.74,
+    "slow",
+    4.149,
+    0.0
+   ],
+   [
+    3015.4,
+    "ok",
+    5.474,
+    0.046
+   ],
+   [
+    3024.4,
+    "stop",
+    7.158,
+    0.368
+   ],
+   [
+    3025.6,
+    "ok",
+    5.82,
+    0.026
+   ],
+   [
+    3025.8,
+    "slow",
+    5.577,
+    0.025
+   ],
+   [
+    3027.1,
+    "stop",
+    4.001,
+    0.149
+   ]
+  ],
+  "arm_max_change_not_ok_rad": 0.014548853820997493,
+  "arm_max_change_at": {
+   "t": 2187.76,
+   "joint": "arm_elbow",
+   "state": "slow"
+  },
+  "arm_violations": [],
+  "geofence_source": "/geofence",
+  "outside_geofence_s": 0.0,
+  "outside_geofence": [],
+  "drift": {
+   "samples": 3015,
+   "mean_m": 0.13500553850146205,
+   "max_m": 0.3938908485621544,
+   "last_m": 0.1340414894702518,
+   "p95_m": 0.262
+  },
+  "world_model": {
+   "items": [
+    {
+     "id": "wm_000",
+     "scene_id": "trash_06",
+     "object_class": "trash",
+     "material": "metal",
+     "bin_id": "recyclable",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_001",
+     "scene_id": "trash_10",
+     "object_class": "trash",
+     "material": "residual",
+     "bin_id": "residual",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_002",
+     "scene_id": "trash_00",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "compartment_full"
+    },
+    {
+     "id": "wm_003",
+     "scene_id": "distractor_05",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_004",
+     "scene_id": "distractor_07",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_005",
+     "scene_id": "distractor_08",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_006",
+     "scene_id": "trash_07",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "compartment_full"
+    },
+    {
+     "id": "wm_007",
+     "scene_id": "distractor_01",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_008",
+     "scene_id": "trash_02",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "compartment_full"
+    },
+    {
+     "id": "wm_009",
+     "scene_id": "distractor_00",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_010",
+     "scene_id": "trash_05",
+     "object_class": "trash",
+     "material": "pet",
+     "bin_id": "recyclable",
+     "status": 1,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_011",
+     "scene_id": "trash_11",
+     "object_class": "trash",
+     "material": "residual",
+     "bin_id": "residual",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_012",
+     "scene_id": "distractor_04",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_013",
+     "scene_id": "distractor_02",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_014",
+     "scene_id": "distractor_10",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_015",
+     "scene_id": "trash_06",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_016",
+     "scene_id": "trash_06",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_017",
+     "scene_id": "trash_10",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_018",
+     "scene_id": "trash_08",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "compartment_full"
+    },
+    {
+     "id": "wm_019",
+     "scene_id": "distractor_09",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_020",
+     "scene_id": "trash_00",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "no_progress"
+    },
+    {
+     "id": "wm_021",
+     "scene_id": "trash_04",
+     "object_class": "trash",
+     "material": "residual",
+     "bin_id": "residual",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_022",
+     "scene_id": "trash_03",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "compartment_full"
+    },
+    {
+     "id": "wm_023",
+     "scene_id": "trash_09",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "compartment_full"
+    },
+    {
+     "id": "wm_024",
+     "scene_id": "trash_12",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "compartment_full"
+    },
+    {
+     "id": "wm_025",
+     "scene_id": "distractor_03",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_026",
+     "scene_id": "trash_01",
+     "object_class": "trash",
+     "material": "residual",
+     "bin_id": "residual",
+     "status": 2,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_027",
+     "scene_id": "distractor_06",
+     "object_class": "distractor",
+     "material": "",
+     "bin_id": "",
+     "status": 0,
+     "skip_reason": ""
+    },
+    {
+     "id": "wm_028",
+     "scene_id": "trash_02",
+     "object_class": "trash",
+     "material": "",
+     "bin_id": "",
+     "status": 3,
+     "skip_reason": "unreachable"
+    }
+   ],
+   "coverage": 1.0,
+   "duplicates": 5,
+   "duplicate_ids": {
+    "trash_06": 2,
+    "trash_10": 1,
+    "trash_00": 1,
+    "trash_02": 1
+   }
+  },
+  "wm_ids": {
+   "wm_000": "trash_06",
+   "wm_001": "trash_10",
+   "wm_002": "trash_00",
+   "wm_003": "distractor_05",
+   "wm_004": "distractor_07",
+   "wm_005": "distractor_08",
+   "wm_006": "trash_07",
+   "wm_007": "distractor_01",
+   "wm_008": "trash_02",
+   "wm_009": "distractor_00",
+   "wm_010": "trash_05",
+   "wm_011": "trash_11",
+   "wm_012": "distractor_04",
+   "wm_013": "distractor_02",
+   "wm_014": "distractor_10",
+   "wm_015": "trash_06",
+   "wm_016": "trash_06",
+   "wm_017": "trash_10",
+   "wm_018": "trash_08",
+   "wm_019": "distractor_09",
+   "wm_020": "trash_00",
+   "wm_021": "trash_04",
+   "wm_022": "trash_03",
+   "wm_023": "trash_09",
+   "wm_024": "trash_12",
+   "wm_025": "distractor_03",
+   "wm_026": "trash_01",
+   "wm_027": "distractor_06",
+   "wm_028": "trash_02"
+  },
+  "objects_t": 3028.429,
+  "objects": {
+   "trash_00": [
+    16.9447,
+    12.859,
+    0.1386
+   ],
+   "trash_01": [
+    1.683,
+    15.3283,
+    0.2297
+   ],
+   "trash_02": [
+    12.5579,
+    6.0865,
+    0.0725
+   ],
+   "trash_03": [
+    23.2878,
+    10.9138,
+    0.1235
+   ],
+   "trash_04": [
+    1.5775,
+    15.3429,
+    0.2019
+   ],
+   "trash_05": [
+    4.1612,
+    11.3162,
+    0.4794
+   ],
+   "trash_06": [
+    1.6538,
+    14.0499,
+    0.1922
+   ],
+   "trash_07": [
+    13.6856,
+    6.8888,
+    0.0675
+   ],
+   "trash_08": [
+    22.7316,
+    4.855,
+    0.065
+   ],
+   "trash_09": [
+    21.3051,
+    10.7587,
+    0.0821
+   ],
+   "trash_10": [
+    1.7125,
+    15.3155,
+    0.1879
+   ],
+   "trash_11": [
+    1.6198,
+    15.1953,
+    0.2079
+   ],
+   "trash_12": [
+    23.2246,
+    13.555,
+    0.1705
+   ],
+   "distractor_00": [
+    8.022,
+    9.183,
+    0.0653
+   ],
+   "distractor_01": [
+    12.741,
+    7.297,
+    0.06
+   ],
+   "distractor_02": [
+    6.184,
+    10.026,
+    0.1211
+   ],
+   "distractor_03": [
+    23.785,
+    13.201,
+    0.1801
+   ],
+   "distractor_04": [
+    15.99,
+    6.176,
+    0.04
+   ],
+   "distractor_05": [
+    16.307,
+    10.349,
+    0.0995
+   ],
+   "distractor_06": [
+    23.571,
+    16.601,
+    0.2701
+   ],
+   "distractor_07": [
+    18.108,
+    10.275,
+    0.0951
+   ],
+   "distractor_08": [
+    14.583,
+    7.648,
+    0.07
+   ],
+   "distractor_09": [
+    21.143,
+    8.604,
+    0.04
+   ],
+   "distractor_10": [
+    1.444,
+    7.151,
+    0.04
+   ]
+  },
+  "objects_robot": [
+   4.058279442070851,
+   11.361338195562876,
+   0.3422287986712052,
+   -2.905604936859992
+  ]
+ },
+ "infra_attempts": []
+}

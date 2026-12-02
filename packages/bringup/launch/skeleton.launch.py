@@ -40,7 +40,7 @@ IMPLEMENTATIONS = {
 INSPECT = {'off': None, 'ground_truth': ('perception', 'ground_truth_inspector')}
 CANDIDATES_ONLY = ('far_classical',)   # perception implementations whose detections are all `candidate`
 NAVIGATION = ('nav2',)
-GRASP_MODES = ('attach',)          # physics: not implemented yet (decisions 2026-10-30)
+GRASP_MODES = ('attach', 'physics')   # physics: C6 (contact grasps, planner b5 only)
 # arm paths -> grasping executable: b5 = B5's node (straight moves), b6 = MoveIt 2 paths (grasping.moveit_node);
 # scripted / moveit: the names rows b5_single and b6_moveit ran with
 PLANNERS = {'b5': 'grasping', 'b6': 'grasping_moveit', 'scripted': 'grasping', 'moveit': 'grasping_moveit'}
@@ -81,6 +81,8 @@ def launch_setup(context):
         raise RuntimeError(f"grasp_mode:={cfg['grasp_mode']} not available ({', '.join(GRASP_MODES)})")
     if cfg['planner'] not in PLANNERS:
         raise RuntimeError(f"planner:={cfg['planner']} unknown (available: {', '.join(PLANNERS)})")
+    if cfg['grasp_mode'] == 'physics' and PLANNERS[cfg['planner']] != 'grasping':
+        raise RuntimeError('grasp_mode:=physics runs with planner:=b5 only (C6)')
 
     if cfg['inspect'] not in INSPECT:
         raise RuntimeError(f"inspect:={cfg['inspect']} unknown (available: {', '.join(INSPECT)})")

@@ -1,6 +1,7 @@
 """Graspability, IK reach envelope, pick plans, compartments and the bin (robot model from the
 xacro; needs a sourced ROS environment with beach_description built and Pinocchio)."""
 
+import math
 from pathlib import Path
 
 import numpy as np
@@ -73,6 +74,65 @@ def test_pick_plan_phases(arm):
     for q in plan.values():
         axis = arm.fk(q, TIPS)[1]
         assert np.degrees(np.arccos(-axis[2])) <= CFG['approach_max_tilt_deg'] + 0.5
+
+
+def test_physics_pick_plan_has_a_grasp_pose(arm):
+    """grasp_tip_height (C6): jaw tips that far above the item's bottom; None = the attach plan."""
+    centre, h = (0.48, 0.0, -0.285 + 0.033), 0.066
+    assert set(plan_pick(arm, centre, h, CFG)[2]) == {'hover', 'above', 'lift'}
+    ok, why, plan = plan_pick(arm, centre, h, CFG, grasp_tip_height=0.005)
+    assert ok, why
+    tips = arm.fk(plan['grasp'], TIPS)[0]
+    assert tips[2] == pytest.approx(centre[2] - h / 2 + 0.005, abs=CFG['ik_tolerance_m'])
+    assert tips[:2] == pytest.approx(centre[:2], abs=CFG['ik_tolerance_m'])
+    assert np.degrees(np.arccos(-arm.fk(plan['grasp'], TIPS)[1][2])) <= CFG['approach_max_tilt_deg'] + 0.5
+    spread = np.asarray(CFG['pick_joint_spread_rad'])
+    assert np.all(np.abs(np.asarray(plan['grasp']) - plan['hover']) <= spread + 1e-9)
+
+
+@pytest.mark.parametrize('deg', [0, 45, 90, 150])
+def test_jaw_axis_turns_every_pick_phase(arm, deg):
+    """jaw_axis (C6 step 1): every phase's jaws open along it, the tips where the plan without it puts them;
+    None = off: the plan of grasp_tip_height alone."""
+    centre, h = (0.48, 0.03, -0.285 + 0.033), 0.066
+
+    def plan(**kw):                                       # the IK restarts draw from the arm's generator:
+        arm.rng = np.random.default_rng(0)                # the same draws for every plan compared
+        return plan_pick(arm, centre, h, CFG, grasp_tip_height=0.005, **kw)
+    off = plan()[2]
+    none = plan(jaw_axis=None)[2]
+    assert none.keys() == off.keys()
+    for p in off:
+        assert np.allclose(none[p], off[p])
+    axis = (np.cos(np.radians(deg)), np.sin(np.radians(deg)))
+    ok, why, plan = plan(jaw_axis=axis)
+    assert ok, why
+    for p, q in plan.items():
+        a = arm.jaw_axis(q)
+        assert abs(a[0] * axis[0] + a[1] * axis[1]) >= np.cos(np.radians(5)), p
+        assert arm.fk(q, TIPS)[0] == pytest.approx(arm.fk(off[p], TIPS)[0], abs=0.002), p
+    for p in ('above', 'lift', 'grasp'):                  # no half turn of the wrist between the phases
+        assert abs(plan[p][-1] - plan['hover'][-1]) <= np.radians(10), p
+
+
+def test_keep_jaws_descends_without_turning_the_jaws(arm):
+    """keep_jaws (C6 step 0): above, lift and grasp open along hover's jaw direction; off: the IK's own wrist."""
+    turned = []
+    grid = [(x, y, -0.252) for x in np.arange(0.36, 0.62, 0.04) for y in np.arange(-0.24, 0.25, 0.06)]
+    for centre in [c for c in grid if in_envelope(c[0], c[1], CFG)]:
+        for keep in (False, True):
+            arm.rng = np.random.default_rng(0)
+            ok, why, plan = plan_pick(arm, centre, 0.066, CFG, grasp_tip_height=0.005, keep_jaws=keep)
+            assert ok, why
+            h = arm.jaw_axis(plan['hover'])
+            worst = max(math.degrees(math.acos(min(1.0, abs(float(h[:2] @ arm.jaw_axis(plan[p])[:2])) /
+                                                   np.linalg.norm(h[:2]) / np.linalg.norm(arm.jaw_axis(plan[p])[:2]))))
+                        for p in ('above', 'lift', 'grasp'))
+            if keep:
+                assert worst <= 5, (centre, worst)
+            else:
+                turned.append(worst)
+    assert max(turned) > 5                                 # off: some plan turns the jaws on the way down
 
 
 @pytest.mark.parametrize('spread', ['config', None])

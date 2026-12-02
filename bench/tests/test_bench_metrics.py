@@ -316,12 +316,25 @@ def test_components_reach_make_run():
     """B4: the launched implementations are bench.yaml's components (or --components overrides)."""
     comps = {'locomotion': 'legubiao', 'localization': 'ground_truth', 'perception': 'ground_truth',
              'classifier': 'ground_truth', 'navigation': 'nav2', 'grasp_mode': 'attach'}
-    assert make_vars(comps) == ['LOCO=legubiao', 'LOC=ground_truth', 'PERC=ground_truth', 'CLS=ground_truth']
+    assert make_vars(comps) == ['LOCO=legubiao', 'LOC=ground_truth', 'PERC=ground_truth', 'CLS=ground_truth',
+                                'GRASP=attach']
     over = parse_components('localization=ekf, perception=yoloe', comps)
     assert over['localization'] == 'ekf' and over['perception'] == 'yoloe' and comps['localization'] == 'ground_truth'
     assert parse_components('', comps) == comps
     with pytest.raises(SystemExit):
         parse_components('lidar=on', comps)
+
+
+def test_c_all_components_reach_make_run():
+    """c_all: grasp mode, close look and the config profile reach `make run` (before: grasp_mode, inspect and
+    profile were reported in the row but never launched); bench.yaml's defaults launch what the Makefile does."""
+    cfg = yaml.safe_load(open(BENCH / 'bench.yaml'))['bench']['components']
+    assert {'grasp_mode': 'attach', 'inspect': 'off', 'profile': ''}.items() <= cfg.items()
+    assert {'GRASP=attach', 'INSPECT=off', 'PROFILE='} <= set(make_vars(cfg))
+    row = parse_components('localization=ekf,perception=far_classical,grasp_mode=physics,inspect=ground_truth,'
+                           'profile=c_all', cfg)
+    assert {'LOC=ekf', 'PERC=far_classical', 'GRASP=physics', 'INSPECT=ground_truth', 'PROFILE=c_all'} <= set(
+        make_vars(row))
 
 
 def test_drift_percentile():

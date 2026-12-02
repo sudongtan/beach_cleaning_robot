@@ -6,6 +6,9 @@ item the even views calibrate and the odd views judge. own is fitted on the cali
 (so its calibration confidence is optimistic; the judged half isn't). The threshold is the lowest
 one with contamination <= the limit in config/perception.yaml on the calibration half, and only the
 judged half counts. Writes results/c4/<name>.json.
+C5 (C6-C5 Phase 5): a manifest from training/c5_crops.py carries `split` (tune | judged, fixed by mesh before any
+score); then that split is used instead of the views, --box sets the crop box and --out-dir the result folder;
+--item-box M crops each frame to its own item box (the manifest's `box`, px) scaled by M per side (off: one box).
 
 Run from the repo root with a Python that has perception on its path, for clip with open_clip:
   python3 training/material_eval.py --crops DIR --mode own --save
@@ -25,8 +28,22 @@ from perception.material_logic import (NearestCentroids, best, choose_threshold,
                                        contamination, crop, split_views, to_bins)
 
 
-def read(rows, root, box):
-    return [crop(cv2.cvtColor(cv2.imread(str(root / r['file'])), cv2.COLOR_BGR2RGB), box) for r in rows]
+def item_crop_box(px_box, margin, width, height):
+    """A manifest item box [u0 v0 u1 v1] (px) scaled by margin per side about its centre, clipped to the frame,
+    as crop()'s image fractions."""
+    u0, v0, u1, v1 = px_box
+    cu, cv, hw, hh = (u0 + u1) / 2, (v0 + v1) / 2, (u1 - u0) * margin / 2, (v1 - v0) * margin / 2
+    return {'u': [max(0.0, (cu - hw) / width), min(1.0, (cu + hw) / width)],
+            'v': [max(0.0, (cv - hh) / height), min(1.0, (cv + hh) / height)]}
+
+
+def read(rows, root, box, item_margin=None):
+    out = []
+    for r in rows:
+        img = cv2.cvtColor(cv2.imread(str(root / r['file'])), cv2.COLOR_BGR2RGB)
+        b = box if item_margin is None else item_crop_box(r['box'], item_margin, img.shape[1], img.shape[0])
+        out.append(crop(img, b))
+    return out
 
 
 def predict(probs_of, images, classes):
@@ -46,14 +63,24 @@ def main():
     ap.add_argument('--name', help='result file name (default: the mode)')
     ap.add_argument('--save', action='store_true', help='own: write the model to the path in the config')
     ap.add_argument('--calibration-only', action='store_true', help='numbers of the calibration half; the judged half stays closed')
+    ap.add_argument('--box', help='crop box u0,u1,v0,v1 (image fractions; default: config perception.yaml)')
+    ap.add_argument('--out-dir', type=Path, help='result folder (default: <repo>/results/c4)')
+    ap.add_argument('--item-box', type=float, help='crop each frame to its manifest box x this per side (C5)')
     args = ap.parse_args()
 
     cfg = config.load(args.repo)
     mc, sorting = cfg['perception']['material_classifier'], cfg['sorting']
     classes = sorted(cfg['materials'])
     rows = json.load(open(args.crops / 'manifest.json'))
-    cal, judged = split_views(rows)
-    cal_img, judged_img = read(cal, args.crops, mc['crop']), read(judged, args.crops, mc['crop'])
+    if all('split' in r for r in rows):
+        cal, judged = [r for r in rows if r['split'] == 'tune'], [r for r in rows if r['split'] == 'judged']
+    else:
+        cal, judged = split_views(rows)
+    box = mc['crop']
+    if args.box:
+        u0, u1, v0, v1 = (float(x) for x in args.box.split(','))
+        box = {'u': [u0, u1], 'v': [v0, v1]}
+    cal_img, judged_img = read(cal, args.crops, box, args.item_box), read(judged, args.crops, box, args.item_box)
 
     if args.mode == 'clip':
         probs_of = ClipBackend(mc['clip'], classes).probs
@@ -87,7 +114,8 @@ def main():
               'accuracy': float(np.mean([p == t for p, t in zip(pred, truth)])),
               'confusion_rows_true_columns_predicted': confusion(truth, pred, classes).tolist(),
               'median_latency_ms': ms, 'passed': rate is not None and rate <= limit}
-    out = args.repo / 'results' / 'c4' / f'{args.name or args.mode}.json'
+    result['crop_box'] = box if args.item_box is None else {'item_box_margin': args.item_box}
+    out = (args.out_dir or args.repo / 'results' / 'c4') / f'{args.name or args.mode}.json'
     out.parent.mkdir(parents=True, exist_ok=True)
     json.dump(result, open(out, 'w'), indent=2)
     print(json.dumps(result, indent=2))

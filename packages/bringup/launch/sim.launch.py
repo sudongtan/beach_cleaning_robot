@@ -38,7 +38,7 @@ def launch_setup(context):
         PythonLaunchDescriptionSource(
             os.path.join(get_package_share_directory(f'sim_bridge_{sim}'), 'launch', f'{sim}.launch.py')),
         launch_arguments={k: cfg[k] for k in ('world', 'scene', 'headless', 'basket_load_kg', 'variant',
-                                              'locomotion')}.items())
+                                              'locomotion', 'wrist_ft')}.items())
 
     skeleton = cfg['skeleton'] == 'true'
     if skeleton and not cfg['scene']:
@@ -64,7 +64,7 @@ def launch_setup(context):
             PythonLaunchDescriptionSource(
                 os.path.join(get_package_share_directory('bringup'), 'launch', 'skeleton.launch.py')),
             launch_arguments={'seed': str(seed), 'run_id': cfg['run_id'], 'clock_topic': CLOCK,
-                              'locomotion': loco, 'planner': cfg['planner'], 'inspect': cfg['inspect'],
+                              'locomotion': loco, 'planner': cfg['planner'], 'grasp_mode': cfg['grasp_mode'], 'inspect': cfg['inspect'],
                               **{c: cfg[c] for c in SKELETON_COMPONENTS}}.items()))
     if cfg['rviz'] == 'true':
         nodes.append(Node(package='rviz2', executable='rviz2', output='log',
@@ -91,6 +91,10 @@ def generate_launch_description():
         *[DeclareLaunchArgument(c, default_value='ground_truth', description=f'{c} implementation (skeleton)')
           for c in SKELETON_COMPONENTS],
         DeclareLaunchArgument('planner', default_value='b5', description='arm paths: b5 | b6 (skeleton)'),
+        DeclareLaunchArgument('grasp_mode', default_value='attach',
+                              description='attach | physics (C6; skeleton)'),
+        DeclareLaunchArgument('wrist_ft', default_value='false',
+                              description='true: wrist force/torque sensor on /arm/wrist_ft (C6 step 2)'),
         DeclareLaunchArgument('inspect', default_value='off', description='close look: off | ground_truth (skeleton, C4)'),
         DeclareLaunchArgument('skeleton', default_value='false',
                               description='true: also start the A2 skeleton (skeleton.launch.py) for the scene'),

@@ -337,10 +337,12 @@ class Collision:
                     state = state.copy()
                     state.fingers = fb
                 q = qb
-            elif step.kind == 'attach':
+            elif step.kind in ('attach', 'grip'):        # grip: physics mode (C6), held by the jaws
                 state = self.attach(q, state, step.value)
-            elif step.kind == 'detach':
+            elif step.kind in ('detach', 'release'):
                 state = self.detach(q, state)
+            elif step.kind == 'drop':                    # let go above the spot: the item rests where the
+                state = self.detach(np.asarray(step.value, dtype=float), state)   # jaws would have lowered it
         return None, q, state
 
 
