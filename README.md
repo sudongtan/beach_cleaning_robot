@@ -5,9 +5,10 @@
 > ✅ **Project complete (2026-12-02).** The whole loop runs on its own, unattended. Parts A and B are done on ground truth: the best row (`b5_single`) collected 89 of 110 items, all in the correct bin, with no falls and no safety violations. B5 added a collision check to every arm move, because the arm safety rule kept tripping at the bins; B6 compared arm planners (MoveIt 2 against our own), and MoveIt was no better, so our planner stays the default and MoveIt stays selectable. **Part C, which replaced ground truth with real components, is done, and its final row failed.** Three parts passed their own checks: the EKF (C1), a depth-only far detector of our own (C3: 90 % of the trash within 4 m, where a pretrained text-prompted model found 11 %), and picks by contact physics (C6: 2 items fewer than the simulated attach on 71 replayed picks). Close detection (C4) and the material classifier (C5) failed their checks. With the three passed parts real at once, the robot collected 29 of 110 items, with 3 safety violations; with the far detector back on ground truth, 58 of 110, with 1. Each part costs far more together than it did alone, and three of the four safety violations come from one known gap: the walking policy can keep moving briefly after a stop during a turn. Every item that reached a bin was still in the right one. The same pipeline also runs in NVIDIA Isaac Sim, shown on two scenes rather than benchmarked. See [Progress](#progress).
 
 <p align="center">
-  <a href="results/portfolio/grasp_s5.mp4"><img src="results/portfolio/grasp_s5.gif" width="45%" alt="Two physics grasps in Gazebo: the gripper lifts a can and stores it; on a tray the jaws close beside the item and lift nothing"></a>
+  <a href="results/portfolio/grasp_s5_success.mp4"><img src="results/portfolio/grasp_s5_success.gif" width="45%" alt="Physics grasp in Gazebo, success: the gripper closes on a can, lifts it and stores it in the basket"></a>
+  <a href="results/portfolio/grasp_s5_failure.mp4"><img src="results/portfolio/grasp_s5_failure.gif" width="45%" alt="Physics grasp in Gazebo, failure: on a tray the jaws close beside the item and lift nothing"></a>
   <br>
-  <sub>Two grasps with contact physics in Gazebo (seed 5, 4x; click for the video): a can lifted and stored, then a tray the jaws close beside and leave on the sand.</sub>
+  <sub>Grasps with contact physics in Gazebo (seed 5, 4x; click for the videos). Left, success: a can lifted and stored. Right, failure: the jaws close beside a tray and leave it on the sand.</sub>
 </p>
 
 <p align="center">
