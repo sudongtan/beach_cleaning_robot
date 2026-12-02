@@ -2,7 +2,36 @@
 
 The [README](../README.md#progress) has the short version. This page has the details per phase: what was built, what the benchmark rows showed and what went wrong along the way. All numbers come from the run logs and from [`results/results.md`](../results/results.md).
 
-**Contents:** [Summary by part](#summary-by-part) · [Components](#components-what-was-built-and-what-would-come-next) · [Part A](#part-a-gazebo-pipeline--benchmark) · [Part B](#part-b-real-upgrades) · [Part C](#part-c-ground-truth--real) · [Part D](#part-d-isaac-sim-optional) · [Engineering notes](#engineering-notes)
+**Contents:** [At a glance](#at-a-glance) · [Summary by part](#summary-by-part) · [Components](#components-what-was-built-and-what-would-come-next) · [Part A](#part-a-gazebo-pipeline--benchmark) · [Part B](#part-b-real-upgrades) · [Part C](#part-c-ground-truth--real) · [Part D](#part-d-isaac-sim) · [Engineering notes](#engineering-notes)
+
+## At a glance
+
+Each step changes one thing, gets a benchmark row (or an offline check) and is judged against the row before. A row passes with zero safety violations; C3–C6 were measured offline, without a row, and report their numbers. ✅ passed · ❌ failed.
+
+| Phase | Goal | Method | Result |
+|---|---|---|---|
+| **A0** Setup | A legged robot that can walk, pick and carry | Unitree Go2 + WidowX 250 arm + two-compartment basket (own xacro), legubiao walking controller, Gazebo Harmonic | ✅ Walks on `/cmd_vel`, as steady with 6 kg on its back as without |
+| **A1** Beach world | Varied, repeatable beach scenes | Seeded generator: dunes, dry and wet sand, 8–15 trash items, shells / rocks / seaweed / driftwood, two bins, a walking person; sensors bridged to ROS 2 | ✅ 10 benchmark scenes plus dev scenes |
+| **A1 add-on** Trash visuals | Trash a camera can recognise | Textured, realistic meshes; sizes and collisions unchanged | ✅ 1.45 % frame-rate cost |
+| **A2** Walking skeleton | The whole loop running end to end | Every component as a ground-truth baseline, a rule-based safety supervisor, a task state machine | ✅ First unattended run collected and sorted all 6 items of a dev scene |
+| **A3** Benchmark | A repeatable score | `make bench`: 10 seeded scenes overnight, metrics from the simulator's final state | ✅ Baseline row: 17/110 collected, 0 safety violations; 7 runs end in a fall, 3 in a stall |
+| **B1** Bin rim height | Release items over the real bin rim | Rim height from the terrain under each bin | ✅ 12/110: all 10 runs fell, most before any placement |
+| **B2** Both bins from one spot | Remove the risky walk between the bins | One sideways step between the bins | ❌ 39/110; 1 safety violation (the robot crept on after a stop) |
+| **B3** Navigation stalls | No Nav2 "collision ahead" stalls | Get to a spot with room to turn before each Nav2 goal | ✅ 39/110, no stalls, 0 violations; 7 runs still fell |
+| **B4** Walking controller | Stop the falls | Fall test over candidate controllers; winner: the learned `robot_lab` policy, calibrated for the task's small moves | ✅ 75/110, no falls; 3 runs stuck beside a bin |
+| **B5** Collision-checked arm | No arm contact the planner never checked | Every arm move checked along its whole path (5 mm clearance) against body, basket, stored items and bin; one item per compartment | ✅ **89/110, 0 falls, 0 violations: the reference row**; 5 runs hit the time cap |
+| **B6** Arm planner comparison | Does MoveIt 2 beat our planner? | MoveIt 2 (`planner:=b6`), every path re-checked by B5's check | ❌ 90/110 in 14 % more time; 1 violation from the walking policy's sway after a stop. Our planner stays the default |
+| **B7** Stop model | Cover that sway in the safety supervisor | +0.5 s stopping time while the robot moves or just moved | ✅ Offline check on 182 recorded stops; no row |
+| **C1** Localization | A real position estimate instead of ground truth | EKF over noisy GNSS, leg odometry and IMU (`localization:=ekf`) | ❌ 88/110, drift p95 0.29 m; 1 violation (a bin rim pushed the arm after an escape). |
+| **C3** Far detection | Flag anything worth a closer look, 1–4 m away | Own depth detector: fit the sand plane, flag blobs above it (`perception:=far_classical`), against the text-prompted YOLOE | ✅ 90 % of trash found within 4 m (YOLOE: 11 %), 1.4 % of flags on bare sand, 9.6 % frame-rate cost |
+| **C4** Close detection | Litter or not, and the exact pick pose, from 0.6–1.1 m | Own shape and colour features for the verdict, pick pose from depth | ❌ 96 % of trash kept, 9 % of distractors let through; pick pose within the gripper's limits on 75 % of views |
+| **C5** Classifier | Material of the held item, which sets the bin | Zero-shot MobileCLIP against an own colour classifier, on close-ups in the show pose | ❌ Recyclables sent to the recyclable bin: 49 % (own), 0 % (CLIP); contamination 0 % (own) |
+| **C6** Physics grasping | Hold items by contact forces instead of a simulated attach | Scripted pick in physics; grasp options, checks and `simple_grasping` added on top; 71 replayed picks each | ✅ (plain physics pick) Items stored: attach 38, plain physics pick 36, grasp options 37 / 36, `simple_grasping` 34 |
+| **C all** Final row | Every part that passed (C1, C3, C6) real at once | One row against B5's, plus one row with the far detector back on ground truth | ❌ 29/110, 3 violations; without the far detector 58/110, 1. The far detector was the part taken out because it cost the most time: each of its ~280 false flags an hour took a walk and a close look (~7 s), about half of every run, and every run ended at the time cap, so the lost time was lost items (about 53) |
+| **D0** Isaac preparation | Everything the port needs, in NVIDIA Isaac Sim 6.2 | Scenes in USD, the same walking policy file, arm picks in attach mode | ✅ Walks within 17–26 % of Gazebo's speed; 9/9 picks stored; $1.07 of GPU |
+| **D1** Isaac port + comparison | The same pipeline in Isaac, and how much the simulator changes the result | Changes only in the simulator layer; a 2-seed side-by-side demo instead of a full row (~60 GPU h) | ✅ Seed 3: Isaac level with Gazebo at sim 1500 s (5 items placed each, 0 falls, 0 violations) at half the simulation speed. Seed 6: the run ended at spawn in Isaac (the fall check was live before the robot had stood up). [Results and video](../results/d1/demo/README.md) |
+
+**One change per row, where possible.** Each row is meant to isolate one upgrade. In practice a benchmark row takes 20–30 hours (10 scenes on a laptop CPU at about a quarter of real time), and one run often uncovers several connected problems: fixing one exposes the next. So some rows carry more than one change, B5 most of all: the collision check, the one-item basket it forced, the arm and bin fixes from the localization work, and that work's stricter geofence margins, which came along only because B5 was built on top of it. Such a row measures the bundle, not each part. To keep the parts apart anyway, every fix is a config switch that can be turned off, each was first checked in an isolated test or a single development run, and [B5's section](#b5-collision-checked-arm-moves-row-b5_single) lists what each row adds against the row before.
 
 ## Summary by part
 
